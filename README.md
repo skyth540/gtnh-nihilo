@@ -1,5 +1,9 @@
 # GTNH Nihilo
 
+<p align="center"><img src="docs/images/logo.png" width="160" alt="GTNH Nihilo"></p>
+
+<p align="center"><b><a href="https://www.curseforge.com/minecraft/mc-mods/gtnh-nihilo">Download on CurseForge</a></b></p>
+
 GT New Horizons from nothing. GTNH Nihilo turns GT New Horizons into a void skyblock: you start on one tree and
 one dirt block, and every material in the pack stays reachable, all the way to the Stargate, without breaking GTNH's
 tier gates.
@@ -10,6 +14,8 @@ voltage. Every feature can be switched off.
 
 Requires GT New Horizons 2.9.2. Minecraft 1.7.10, Forge 10.13.4.1614. The file name carries the GTNH version a build is
 for (`gtnhnihilo-2.9.2-1.0.0.jar`); builds follow GTNH's updates.
+
+![A starting island with sluices, barrels and crucibles](docs/images/island.png)
 
 ## What's in it
 
