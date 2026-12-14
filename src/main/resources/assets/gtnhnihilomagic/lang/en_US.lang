@@ -1,0 +1,53 @@
+# GTNH Nihilo magic integration (com.skyth.gtnhnihilo.magic). Own resource domain so it stays apart from the main lang file.
+
+# ---- Thaumcraft: GTNH Nihilo tab ----
+tc.research_category.GTNHNIHILO=GTNH Nihilo
+
+tc.research_name.NIHILO_VOID=Thaumaturgy in the Void
+tc.research_text.NIHILO_VOID=[GTNH Nihilo] Nodes, shards and other sources
+tc.research_page.NIHILO_VOID.1=A void world has no ore veins, no wild aura nodes and no Magical Forest. This page lists where each of them comes from instead.<BR><BR>Your first aura node: grow a Silverwood. Saplings come from the Vending Machine. A grown Silverwood can bring a pure node with it, and a pure node slowly turns the land around it into Magical Forest, where pechs and wisps live. The Choice also gives you a jarred node. Once you know Infusion, the Node Seed plants nodes of the aspects you pick.
+tc.research_page.NIHILO_VOID.2=Shards, amber and cinnabar: a Void Extractor standing in the Twilight Forest gives the Twilight veins (the infused stones, amber, cinnabar) as raw ores. A sluice in the Twilight Forest with a Steel Mesh or better washes them out of gravel. Process them like any raw ore.<BR><BR>Later, Botania's Orechid turns stone into Thaumcraft's infused stones, amber and cinnabar, and Blood Magic meteors bring shards with them.
+tc.research_page.NIHILO_VOID.3=Everything GTNH Nihilo makes carries aspects. Dust melts down to Terra and Perditio in the Alchemical Furnace. Meshes, sluices, barrels, crucibles, Reclamation Bone Meal and the biome catalysts scan like what they are made of.
+tc.research_page.NIHILO_VOID.4=The other arts help too.<BR><BR>Blood Magic: the Ritual of the Sifting Tide gives each block washed by a sluice near its master stone a 25% chance of a second roll, 40 LP for each roll.<BR><BR>Botania: with an Alchemy Catalyst, a mana pool turns dirt into podzol, podzol into mycelium and mud into quicksand.<BR><BR>Witchery: the Book of Biomes needs mycelium, podzol and quicksand. See Soils of the Wilds.
+
+tc.research_name.NIHILO_SOILS=Soils of the Wilds
+tc.research_text.NIHILO_SOILS=[GTNH Nihilo] Mycelium, podzol, quicksand
+tc.research_page.NIHILO_SOILS.1=Witchery's Book of Biomes asks for mycelium, podzol and quicksand. None of them forms in a void world.<BR><BR>The crucible makes them from dirt and sand. Dirt with Herba, Tenebrae and Perditio makes mycelium. Dirt with Arbor and Herba makes podzol. Sand with Aqua and Vinculum makes quicksand.<BR><BR>A mana pool with an Alchemy Catalyst also makes them.
+
+tc.research_name.NIHILO_TAINT=Controlled Corruption
+tc.research_text.NIHILO_TAINT=[GTNH Nihilo] Tainted goo and tendrils
+tc.research_page.NIHILO_TAINT.1=Tainted goo and taint tendrils normally drop only from taint mobs in a tainted biome.<BR><BR>Here they are made in the crucible. A slime ball with Praecantatio, Perditio and Limus makes tainted goo. String with Praecantatio, Perditio, Motus and Bestia makes a taint tendril. No taint is needed.
+
+tc.research_name.NIHILO_TWILIGHT=Twilight Grafting
+tc.research_text.NIHILO_TWILIGHT=[GTNH Nihilo] The four magic trees
+tc.research_page.NIHILO_TWILIGHT.1=The saplings of the Twilight Forest's four magic trees are only found in its structures, which do not generate in a void world.<BR><BR>A Robust Twilight Oak sapling comes from Thaumic Tinkerer's Herba infused seeds. Infuse it with two liveroots and four other items to get one of the four saplings: clocks and gold plates for the Tree of Time, transformation powder and thaumium plates for the Tree of Transformation, diamond pickaxes and steel plates for the Miner's Tree, chests, a comparator and a hopper for the Sorting Tree.
+tc.research_page.NIHILO_TWILIGHT.2=Tree of Time: its core speeds up the blocks around it.<BR><BR>Tree of Transformation: its core turns the land around it into Enchanted Forest.<BR><BR>Miner's Tree: its core digs the ores out of the stone around it.<BR><BR>Sorting Tree: its core sorts the chests around it.<BR><BR>They are big trees: leave room around the sapling.
+
+tc.research_name.NIHILO_NODE_SEED=Node Seed
+tc.research_text.NIHILO_NODE_SEED=[GTNH Nihilo] Aura nodes of the aspects you choose
+tc.research_page.NIHILO_NODE_SEED.1=A void world has no wild aura nodes. A Silverwood or The Choice gives you a node, but not the aspects you choose.<BR><BR>Infuse a Greatwood sapling with 2 salis mundus, 2 thaumium plates and phials of essentia to make a Node Seed. The phials set the aspects of the node it grows.
+tc.research_page.NIHILO_NODE_SEED.2=Each filled phial on the altar gives the seed 16 of its aspect, at most 32 of one aspect, and from 1 to 8 phials in all: one aspect or eight, as you choose. The salis mundus and thaumium always go with them, and each extra pair of phials makes the infusion a little less stable.<BR><BR>Use the seed on any block and a small pale node grows in the air beside it, holding exactly those aspects. Pale nodes recharge slowly. Stabilizers, jars and wands work on it as on any other node.
+
+# ---- Botania: Lexica Botania entry ----
+gtnhnihilo.lexicon.voidBotany=Botany in the Void
+gtnhnihilo.lexicon.voidBotany.0=Botania already answers several things a void world is missing. This entry lists where to look, and adds alchemy for the soils the void never makes.
+gtnhnihilo.lexicon.voidBotany.1=The &1Orechid&0 turns stone into ores. In this pack it places vanilla ores and Thaumcraft's infused stones, amber and cinnabar, never GregTech ores. A cobblestone generator with lava flowing onto water makes the stone it needs. The &1Orechid Ignem&0 does the same with netherrack in the Nether; the Stone Barrel makes netherrack from lava and glowstone dust.
+gtnhnihilo.lexicon.voidBotany.2=The &1Loonium&0 gives items from the dungeon chest loot tables. The &1Hiveacynth&0 turns mana into bees, another way to get the first hives. &1Mana Conjuration&0 copies netherrack, soul sand, gravel, glowstone and quartz.
+gtnhnihilo.lexicon.voidBotany.3=The &1Gaia Guardian&0 wants a solid arena: build a flat platform at least 25 blocks across around the beacon, with nothing above it.
+gtnhnihilo.lexicon.voidBotany.4=With an &1Alchemy Catalyst&0, a mana pool turns dirt into podzol, podzol into mycelium, and Biomes O' Plenty mud into quicksand. Witchery's Book of Biomes needs all three.
+
+# ---- Blood Magic ----
+ritual.GTNHNihiloSiftingTide.name=Ritual of the Sifting Tide
+
+# ---- Node Seed item ----
+item.gtnhnihilo.node_seed.name=Node Seed
+gtnhnihilo.tooltip.node_seed_blank=Blank. Infuse it with phials of essentia.
+gtnhnihilo.tooltip.node_seed_blank2=Each phial adds %s of its aspect, at most %s of one
+gtnhnihilo.tooltip.node_seed=Use on a block: grows a small pale aura node of
+gtnhnihilo.tooltip.node_seed2=Plants into the air beside the face you click
+gtnhnihilo.node_seed.empty=This Node Seed is blank. Infuse it with phials of essentia first.
+
+tc.research_name.NIHILO_BIOME_SHRINE=Biome Shrine
+tc.research_text.NIHILO_BIOME_SHRINE=[GTNH Nihilo] Changing a chunk's biome
+tc.research_page.NIHILO_BIOME_SHRINE.1=The Overworld is all plains. The Biome Shrine changes the biome of a chunk.<BR><BR>Biome Catalysts are made in an MV Mixer.<BR><BR>Put 8 Biome Catalysts on the shrine, then build a 5x5 ring around it, at the shrine's height: 8 of each of that biome's two blocks, in any order. NEI shows the two blocks for each biome. Use a wand on the shrine to start the ritual. It uses up the catalysts and the ring.
+tc.research_page.NIHILO_BIOME_SHRINE.2=A bigger ritual covers more land, at a worse rate.<BR><BR>48 catalysts and a second ring at 7x7 (12 of each block): 2x2 chunks.<BR>112 catalysts and a third ring at 9x9 (16 of each block): 3x3 chunks.<BR><BR>It only works in the Overworld.

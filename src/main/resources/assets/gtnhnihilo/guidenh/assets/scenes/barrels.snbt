@@ -1,0 +1,1 @@
+{size:[3,1,1],palette:[0:{Name:"gtnhnihilo:barrel"}],blocks:[0:{pos:[0,0,0],state:0,nbt:{id:"gtnhnihilo:barrel",FluidName:"water",Amount:600}},1:{pos:[2,0,0],state:0,meta:1,nbt:{id:"gtnhnihilo:barrel",FluidName:"lava",Amount:1000}}]}

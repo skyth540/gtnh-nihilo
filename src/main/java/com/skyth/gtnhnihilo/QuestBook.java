@@ -1,0 +1,110 @@
+package com.skyth.gtnhnihilo;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import org.apache.commons.io.FileUtils;
+import org.apache.commons.io.IOUtils;
+
+/**
+ * Optional quest book rework. The jar carries the reworked BetterQuesting DefaultQuests folder (built from the pack's
+ * quest folder). With {@link Config#questBook} on, it replaces config/betterquesting/DefaultQuests at startup and keeps
+ * the original next to it; turning the option off puts the original back. New worlds pick the default quests up by
+ * themselves; existing worlds need "/bq_admin default load".
+ */
+public final class QuestBook {
+
+    private static final String ZIP = "/assets/gtnhnihilo/questbook.zip";
+    private static final String MARKER = "gtnhnihilo-questbook.txt";
+    private static final String BACKUP = "DefaultQuests-original";
+
+    private QuestBook() {}
+
+    /** Called in preInit, before BetterQuesting reads its default quests. */
+    public static void sync(File configDir) {
+        File bq = new File(configDir, "betterquesting");
+        File target = new File(bq, "DefaultQuests");
+        File backup = new File(bq, BACKUP);
+        File marker = new File(bq, MARKER);
+        try {
+            if (!Config.questBook) {
+                if (marker.isFile()) restore(target, backup, marker);
+                return;
+            }
+            String version = fingerprint();
+            if (version == null) {
+                GTNHNihilo.LOG.warn("questBook is on, but this jar carries no quest book");
+                return;
+            }
+            if (marker.isFile() && version.equals(read(marker)) && target.isDirectory()) return;
+            bq.mkdirs();
+            if (target.isDirectory() && !backup.exists() && !marker.isFile()) {
+                if (!target.renameTo(backup)) FileUtils.copyDirectory(target, backup);
+            }
+            FileUtils.deleteDirectory(target);
+            extract(bq);
+            Files.write(marker.toPath(), version.getBytes(StandardCharsets.UTF_8));
+            GTNHNihilo.LOG.info(
+                "Installed the GTNH Nihilo quest book into {} (original kept in {}). New worlds use it; for an existing world run /bq_admin default load.",
+                target,
+                backup);
+        } catch (IOException e) {
+            GTNHNihilo.LOG.error("Could not install the GTNH Nihilo quest book", e);
+        }
+    }
+
+    private static void restore(File target, File backup, File marker) throws IOException {
+        if (backup.isDirectory()) {
+            FileUtils.deleteDirectory(target);
+            if (!backup.renameTo(target)) {
+                FileUtils.copyDirectory(backup, target);
+                FileUtils.deleteDirectory(backup);
+            }
+            GTNHNihilo.LOG.info("questBook is off: put the original default quests back.");
+        }
+        Files.delete(marker.toPath());
+    }
+
+    private static void extract(File into) throws IOException {
+        String root = into.getCanonicalPath() + File.separator;
+        try (InputStream in = GTNHNihilo.class.getResourceAsStream(ZIP); ZipInputStream zip = new ZipInputStream(in)) {
+            ZipEntry e;
+            while ((e = zip.getNextEntry()) != null) {
+                File out = new File(into, e.getName());
+                if (!out.getCanonicalPath()
+                    .startsWith(root)) continue; // never write outside the quest folder
+                if (e.isDirectory()) {
+                    out.mkdirs();
+                    continue;
+                }
+                out.getParentFile()
+                    .mkdirs();
+                try (OutputStream os = new FileOutputStream(out)) {
+                    IOUtils.copy(zip, os);
+                }
+            }
+        }
+    }
+
+    /** CRC of the packed quest book, so a changed book is installed again; null if the jar has none. */
+    private static String fingerprint() throws IOException {
+        try (InputStream in = GTNHNihilo.class.getResourceAsStream(ZIP)) {
+            if (in == null) return null;
+            java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+            byte[] buf = new byte[65536];
+            for (int n; (n = in.read(buf)) > 0;) crc.update(buf, 0, n);
+            return Long.toHexString(crc.getValue());
+        }
+    }
+
+    private static String read(File f) throws IOException {
+        return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim();
+    }
+}

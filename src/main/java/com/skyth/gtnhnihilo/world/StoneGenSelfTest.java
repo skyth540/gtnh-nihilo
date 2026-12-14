@@ -1,0 +1,366 @@
+package com.skyth.gtnhnihilo.world;
+
+import java.util.HashSet;
+import java.util.Set;
+
+import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
+
+import com.mojang.authlib.GameProfile;
+import com.skyth.gtnhnihilo.Config;
+import com.skyth.gtnhnihilo.content.SkyContent;
+import com.skyth.gtnhnihilo.content.SkyFluids;
+import com.skyth.gtnhnihilo.content.TileBarrel;
+import com.skyth.gtnhnihilo.recipe.Stacks;
+import com.skyth.gtnhnihilo.recipe.StoneGenTable;
+import com.skyth.gtnhnihilo.steam.SkySteam;
+import com.skyth.gtnhnihilo.voidmine.VoidTables;
+
+import gregtech.api.objects.GTUODimension;
+import gregtech.api.objects.GTUOFluid;
+import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.util.GTRecipe;
+
+/**
+ * Self-test of stone generation by dimension: in-world generators per dimension, use-up of valuable
+ * signature fluids, Stone Barrel rows, chorus juice and its first flower, fluid blocks and buckets. Called from
+ * {@code SelfTest}.
+ */
+public final class StoneGenSelfTest {
+
+    public interface Check {
+
+        void check(String name, boolean ok, String detail);
+    }
+
+    private StoneGenSelfTest() {}
+
+    public static void run(WorldServer ow, int x, int y, int z, Check c) {
+        if (!Config.stoneGeneration) return;
+        Fluid blood = FluidRegistry.getFluid("blood");
+        Fluid juice = SkyFluids.chorusJuice;
+
+        // ---- fluids: every in-world fluid has a world block and a bucket; gases have no bucket of ours ----
+        StringBuilder noBlock = new StringBuilder(), noBucket = new StringBuilder(), gasBucket = new StringBuilder();
+        for (String n : StoneGenTable.worldFluids()) {
+            Fluid f = FluidRegistry.getFluid(n);
+            if (f == null) continue; // its mod is absent: the row just doesn't work
+            if (f.getBlock() == null) noBlock.append(n)
+                .append(' ');
+            ItemStack b = SkyFluids.filledBucket(f);
+            if (f.isGaseous()) {
+                if (b != null && b.getItem() == SkyFluids.bucket) gasBucket.append(n)
+                    .append(' ');
+            } else if (b == null) noBucket.append(n)
+                .append(' ');
+        }
+        c.check(
+            "every liquid stone-generation fluid has a world block and a bucket",
+            noBlock.length() == 0 && noBucket.length() == 0,
+            "no block: " + noBlock + " no bucket: " + noBucket);
+        c.check("no gas gets a GTNH Nihilo bucket", gasBucket.length() == 0, gasBucket.toString());
+        Fluid methane = FluidRegistry.getFluid("methane");
+        StoneGenTable.Row titan = StoneGenTable.row("titan");
+        java.util.List<Fluid> titanFluids = titan == null ? java.util.Collections.emptyList() : titan.catalystFluids();
+        Fluid liquidMethane = titanFluids.isEmpty() ? null : titanFluids.get(0);
+        c.check(
+            "Titan's methane is liquefied: a bucketable liquid, in the world and the barrel, Vacuum Freezer recipe",
+            methane == null || titan == null
+                || methane.isGaseous() && liquidMethane != null
+                    && !liquidMethane.isGaseous()
+                    && liquidMethane.getBlock() != null
+                    && SkyFluids.filledBucket(liquidMethane) != null
+                    && titan.formsInWorld()
+                    && titan.inBarrel()
+                    && com.skyth.gtnhnihilo.content.LiquefiedGases.hasFreezerRecipe(methane, liquidMethane),
+            "liquid " + (liquidMethane == null ? "none" : liquidMethane.getName()));
+        StringBuilder gasRows = new StringBuilder();
+        for (StoneGenTable.Row r : StoneGenTable.allRows())
+            for (Fluid f : r.catalystFluids()) if (f.isGaseous()) gasRows.append(r.where)
+                .append(' ');
+        c.check(
+            "no stone-generation row asks for a gas (all liquefied) "
+                + com.skyth.gtnhnihilo.content.LiquefiedGases.all(),
+            gasRows.length() == 0,
+            gasRows.toString());
+        StringBuilder wide = new StringBuilder();
+        for (String l : com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.nei(
+            "In the world, Alpha Centauri Bb only: flowing Molten Copper touching an Unknown Liquid source block. A bucket makes ~8.",
+            "Void Pump on Barnarda C (UHV)."))
+            if (com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.textWidth(l)
+                > com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.NEI_WIDTH)
+                wide.append(l)
+                    .append('|');
+        c.check("NEI descriptions wrap to the panel", wide.length() == 0, wide.toString());
+        // the planets' signature fluids come from Void Pumps (molten obsidian: the Amun-Ra worlds have none)
+        Set<String> pumped = new HashSet<>();
+        for (GTUODimension d : VoidTables.uoDimensions()
+            .values())
+            for (GTUOFluid f : d.getFluids()
+                .values()) pumped.add(f.Registry);
+        StringBuilder notPumped = new StringBuilder();
+        for (StoneGenTable.Row r : StoneGenTable.allRows()) {
+            if (r.body() == null) continue;
+            for (String cat : r.catalysts)
+                if (!pumped.contains(cat) && !"molten.obsidian".equals(cat)) notPumped.append(r.where)
+                    .append(':')
+                    .append(cat)
+                    .append(' ');
+            if (!"lava".equals(r.hot) && !pumped.contains(r.hot)) notPumped.append(r.where)
+                .append(":hot ")
+                .append(r.hot)
+                .append(' ');
+        }
+        c.check("planet signature + hot fluids are Void Pump fluids", notPumped.length() == 0, notPumped.toString());
+
+        // ---- Overworld: vanilla generator unchanged; blood is just water here ----
+        ow.theChunkProviderServer.loadChunk(x >> 4, z >> 4);
+        c.check(
+            "Overworld: flowing lava + water source -> cobblestone",
+            form(ow, x, y, z, Blocks.water) == Blocks.cobblestone,
+            String.valueOf(ow.getBlock(x, y, z)));
+        if (blood != null && blood.getBlock() != null) c.check(
+            "Overworld: flowing lava + blood -> cobblestone, not netherrack",
+            form(ow, x + 3, y, z, blood.getBlock()) == Blocks.cobblestone,
+            String.valueOf(ow.getBlock(x + 3, y, z)));
+        if (juice != null && juice.getBlock() != null) c.check(
+            "Overworld: flowing lava + chorus juice -> cobblestone, like water",
+            form(ow, x + 6, y, z, juice.getBlock()) == Blocks.cobblestone,
+            String.valueOf(ow.getBlock(x + 6, y, z)));
+        Fluid acidOw = FluidRegistry.getFluid("sulfuricacid");
+        if (acidOw != null && acidOw.getBlock() instanceof SkyFluids.BlockSkyFluid) {
+            ow.setBlock(x + 9, y, z, acidOw.getBlock(), 0, 3);
+            c.check(
+                "Overworld: Io's sulfuric acid boils off instead of standing",
+                ow.isAirBlock(x + 9, y, z),
+                String.valueOf(ow.getBlock(x + 9, y, z)));
+        }
+        if (juice != null && juice.getBlock() != null) {
+            ow.setBlock(x + 9, y, z + 3, juice.getBlock(), 0, 3);
+            c.check(
+                "Overworld: chorus juice stands (it makes cobblestone here)",
+                ow.getBlock(x + 9, y, z + 3) == juice.getBlock(),
+                String.valueOf(ow.getBlock(x + 9, y, z + 3)));
+            ow.setBlockToAir(x + 9, y, z + 3);
+        }
+        for (int i = 0; i <= 9; i += 3) clear(ow, x + i, y, z);
+
+        // ---- Nether: lava + blood -> netherrack in the world, blood kept ----
+        WorldServer nether = MinecraftServer.getServer()
+            .worldServerForDimension(-1);
+        if (blood != null && blood.getBlock() != null && nether != null) {
+            int nx = 3000, nz = 3000;
+            nether.theChunkProviderServer.loadChunk(nx >> 4, nz >> 4);
+            int kept = 0;
+            boolean all = true;
+            for (int i = 0; i < 10; i++) {
+                all &= form(nether, nx, 100, nz, blood.getBlock()) == Blocks.netherrack;
+                if (nether.getBlock(nx + 1, 100, nz) == blood.getBlock()) kept++;
+            }
+            c.check("Nether: flowing lava + blood -> netherrack, blood stays", all && kept == 10, "kept " + kept);
+            c.check(
+                "Nether: the Steam Stone Generator's blood recipe works here, not in the Overworld",
+                bloodRecipeWorks(nether) && !bloodRecipeWorks(ow),
+                "");
+            clear(nether, nx, 100, nz);
+        }
+
+        // ---- End: chorus juice -> end stone, the source used up ~1 in 12 ----
+        WorldServer end = MinecraftServer.getServer()
+            .worldServerForDimension(1);
+        if (juice != null && end != null) {
+            int ex = 3000, ez = 3000;
+            end.theChunkProviderServer.loadChunk(ex >> 4, ez >> 4);
+            int made = 0, used = 0, tries = 240;
+            for (int i = 0; i < tries; i++) {
+                if (form(end, ex, 100, ez, juice.getBlock()) == Blocks.end_stone) made++;
+                if (end.getBlock(ex + 1, 100, ez) != juice.getBlock()) used++;
+            }
+            int per = StoneGenTable.row(StoneGenTable.END).perBucket;
+            c.check(
+                "End: flowing lava + chorus juice -> end stone; source used ~1 in " + per,
+                made == tries && used >= tries / per / 3 && used <= tries * 3 / per,
+                "made " + made + "/" + tries + ", sources used " + used);
+            // a flowing (non-source) juice block does nothing: valuable stones need the source
+            clear(end, ex, 100, ez);
+            end.setBlock(ex + 1, 100, ez, juice.getBlock(), 3, 2);
+            end.setBlock(ex, 100, ez, Blocks.flowing_lava, 2, 3);
+            c.check(
+                "End: flowing chorus juice doesn't make end stone",
+                end.getBlock(ex, 100, ez) != Blocks.end_stone,
+                String.valueOf(end.getBlock(ex, 100, ez)));
+            clear(end, ex, 100, ez);
+            if (SkyContent.barrel != null) barrel(end, ex, 102, ez, juice, FluidRegistry.LAVA, "End", c);
+            // the first chorus flower: Reclamation Bone Meal on end stone
+            ItemStack flower = com.skyth.gtnhnihilo.content.ItemReclamationBoneMeal.chorusFlower();
+            if (flower != null && SkyContent.reclamationBoneMeal != null) {
+                end.setBlock(ex, 110, ez, Blocks.end_stone);
+                EntityPlayer p = FakePlayerFactory.get(end, new GameProfile(null, "[SkyStoneTest]"));
+                ItemStack meal = new ItemStack(SkyContent.reclamationBoneMeal, 2);
+                boolean used1 = meal.getItem()
+                    .onItemUse(meal, p, end, ex, 110, ez, 1, 0.5f, 1f, 0.5f);
+                ItemStack lotus = com.skyth.gtnhnihilo.content.ItemReclamationBoneMeal.enderlotus();
+                boolean grew = lotus != null
+                    && end.getBlock(ex, 111, ez) == net.minecraft.block.Block.getBlockFromItem(lotus.getItem())
+                    && end.getBlockMetadata(ex, 111, ez) == lotus.getItemDamage();
+                c.check(
+                    "Reclamation Bone Meal on end stone in the End drops a chorus flower or grows an Enderlotus",
+                    used1 && meal.stackSize == 1 && (grew || dropped(end, ex, 111, ez, flower)),
+                    "used=" + used1 + " left=" + meal.stackSize + " above=" + end.getBlock(ex, 111, ez));
+                end.setBlockToAir(ex, 111, ez);
+                end.setBlockToAir(ex, 110, ez);
+            }
+        }
+        // chorus juice from the Fluid Extractor
+        ItemStack fruit = Stacks.resolve("etfuturum:chorus_fruit", 1);
+        boolean extract = false;
+        if (fruit != null && juice != null) for (GTRecipe r : RecipeMaps.fluidExtractionRecipes.getAllRecipes()) {
+            if (r.mInputs.length == 1 && r.mInputs[0] != null
+                && r.mInputs[0].getItem() == fruit.getItem()
+                && r.mFluidOutputs.length == 1
+                && r.mFluidOutputs[0] != null
+                && r.mFluidOutputs[0].getFluid() == juice) extract = true;
+        }
+        c.check("Fluid Extractor: chorus fruit -> chorus juice", extract, "");
+
+        // ---- planets: the body's own fluid, the source used up ----
+        WorldServer mars = world("mars");
+        Fluid chloro = FluidRegistry.getFluid("chlorobenzene");
+        if (mars != null && chloro != null && chloro.getBlock() != null) {
+            int mx = 3000, mz = 3000;
+            mars.theChunkProviderServer.loadChunk(mx >> 4, mz >> 4);
+            ItemStack stone = PlanetStones.byName("mars")
+                .stack(1);
+            Block got = form(mars, mx, 100, mz, chloro.getBlock());
+            c.check(
+                "Mars: flowing lava + chlorobenzene -> Mars stone",
+                stone != null && got == Block.getBlockFromItem(stone.getItem())
+                    && mars.getBlockMetadata(mx, 100, mz) == stone.getItemDamage(),
+                got + ":" + mars.getBlockMetadata(mx, 100, mz));
+            c.check(
+                "Mars: flowing lava + water is still plain cobblestone",
+                form(mars, mx + 3, 100, mz, Blocks.water) == Blocks.cobblestone,
+                String.valueOf(mars.getBlock(mx + 3, 100, mz)));
+            clear(mars, mx, 100, mz);
+            clear(mars, mx + 3, 100, mz);
+            if (SkyContent.barrel != null && Config.planetStoneBarrel)
+                barrel(mars, mx, 102, mz, chloro, FluidRegistry.LAVA, "Mars", c);
+        }
+        // Io: its own molten lead is the hot half (Forge fluid block hook)
+        WorldServer io = world("iojupiter");
+        Fluid lead = FluidRegistry.getFluid("molten.lead"), acid = FluidRegistry.getFluid("sulfuricacid");
+        if (io != null && lead != null && acid != null && lead.getBlock() != null && acid.getBlock() != null) {
+            int mx = 3000, mz = 3000;
+            io.theChunkProviderServer.loadChunk(mx >> 4, mz >> 4);
+            io.setBlock(mx + 1, 100, mz, acid.getBlock(), 0, 2);
+            io.setBlock(mx, 100, mz, lead.getBlock(), 2, 3);
+            ItemStack stone = PlanetStones.byName("iojupiter")
+                .stack(1);
+            c.check(
+                "Io: flowing molten lead + sulfuric acid -> Io stone",
+                stone != null && io.getBlock(mx, 100, mz) == Block.getBlockFromItem(stone.getItem()),
+                String.valueOf(io.getBlock(mx, 100, mz)));
+            clear(io, mx, 100, mz);
+        }
+        // Mercury: its own molten iron is the hot half, liquid helium-3 the signature fluid
+        WorldServer mercury = world("mercury");
+        Fluid iron = FluidRegistry.getFluid("molten.iron"),
+            he3 = FluidRegistry.getFluid(com.skyth.gtnhnihilo.content.LiquefiedGases.signature("helium-3"));
+        if (mercury != null && iron != null && he3 != null && iron.getBlock() != null && he3.getBlock() != null) {
+            int mx = 3000, mz = 3000;
+            mercury.theChunkProviderServer.loadChunk(mx >> 4, mz >> 4);
+            mercury.setBlock(mx + 1, 100, mz, he3.getBlock(), 0, 2);
+            mercury.setBlock(mx, 100, mz, iron.getBlock(), 2, 3);
+            ItemStack stone = PlanetStones.byName("mercury")
+                .stack(1);
+            c.check(
+                "Mercury: flowing molten iron + liquid helium-3 -> Mercury stone",
+                stone != null && mercury.getBlock(mx, 100, mz) == Block.getBlockFromItem(stone.getItem()),
+                he3.getName() + " " + mercury.getBlock(mx, 100, mz));
+            clear(mercury, mx, 100, mz);
+        }
+    }
+
+    /** Signature source east of x, flowing lava placed at x; returns what is at x then. */
+    private static Block form(World w, int x, int y, int z, Block catalyst) {
+        w.setBlockToAir(x, y, z);
+        w.setBlock(x + 1, y, z, catalyst, 0, 2);
+        w.setBlock(x, y, z, Blocks.flowing_lava, 2, 3);
+        return w.getBlock(x, y, z);
+    }
+
+    private static void clear(World w, int x, int y, int z) {
+        for (int dx = -2; dx <= 3; dx++) for (int dy = -2; dy <= 2; dy++)
+            for (int dz = -2; dz <= 2; dz++) w.setBlock(x + dx, y + dy, z + dz, Blocks.air, 0, 2);
+    }
+
+    private static boolean dropped(World w, int x, int y, int z, ItemStack want) {
+        for (Object o : w.getEntitiesWithinAABB(
+            net.minecraft.entity.item.EntityItem.class,
+            net.minecraft.util.AxisAlignedBB.getBoundingBox(x - 1, y - 1, z - 1, x + 2, y + 2, z + 2))) {
+            net.minecraft.entity.item.EntityItem e = (net.minecraft.entity.item.EntityItem) o;
+            ItemStack s = e.getEntityItem();
+            boolean ok = s != null && s.getItem() == want.getItem();
+            e.setDead();
+            if (ok) return true;
+        }
+        return false;
+    }
+
+    private static boolean bloodRecipeWorks(World w) {
+        if (!Config.steamMachines || SkySteam.STONE == null) return false;
+        for (GTRecipe r : SkySteam.STONE.getAllRecipes())
+            if (StoneGenTable.NETHER.equals(r.getMetadata(SkySteam.WHERE))) return SkySteam.worksIn(r, w);
+        return false;
+    }
+
+    /** Stone Barrel: water refused, the place's fluid taken and used per block with the hot fluid. */
+    private static void barrel(World w, int x, int y, int z, Fluid cat, Fluid hot, String where, Check c) {
+        w.setBlock(x, y - 1, z, Blocks.cobblestone);
+        w.setBlock(x, y, z, SkyContent.barrel, 1, 3);
+        TileBarrel b = (TileBarrel) w.getTileEntity(x, y, z);
+        b.fill(null, new FluidStack(hot, 1000), true);
+        int water = b.fill(null, new FluidStack(FluidRegistry.WATER, 1000), true);
+        int took = b.fill(null, new FluidStack(cat, 1000), true);
+        StoneGenTable.Row r = b.stoneRow();
+        for (int t = 0; t < (r == null ? 0 : r.barrelTicks()) + 20; t++) b.updateEntity();
+        ItemStack out = b.output, want = r == null ? null : r.output();
+        c.check(
+            "Stone Barrel in " + where + ": water refused, " + cat.getName() + " used per block",
+            water == 0 && took == 1000
+                && r != null
+                && out != null
+                && want != null
+                && out.getItem() == want.getItem()
+                && out.getItemDamage() == want.getItemDamage()
+                && b.mix.getFluidAmount() == 1000 - r.barrelCatalyst()
+                && b.tank.getFluidAmount() == 1000 - StoneGenTable.HOT_PER_BLOCK,
+            "water " + water
+                + " took "
+                + took
+                + " out "
+                + out
+                + " mix "
+                + b.mix.getFluidAmount()
+                + " hot "
+                + b.tank.getFluidAmount());
+        w.setBlockToAir(x, y, z);
+        w.setBlockToAir(x, y - 1, z);
+    }
+
+    private static WorldServer world(String body) {
+        Integer id = PlanetStones.dimensionId(body);
+        return id == null ? null
+            : MinecraftServer.getServer()
+                .worldServerForDimension(id);
+    }
+}

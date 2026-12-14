@@ -1,0 +1,592 @@
+{
+ "totalTime": 262,
+ "keyframes": [
+  {
+   "time": 0,
+   "label": "The shrine",
+   "camera": {
+    "zoom": 3.2,
+    "rotX": 30,
+    "rotY": 35
+   },
+   "annotations": [
+    {
+     "type": "input",
+     "x": 2.5,
+     "y": 1.6,
+     "z": 2.5,
+     "inputType": "rmb",
+     "item": "gtnhnihilo:biome_catalyst:1"
+    },
+    {
+     "type": "text",
+     "independent": true,
+     "yOffset": 50,
+     "color": "0xFF3FA34D",
+     "maxWidth": 200,
+     "text": "Right-click 8 Forest Catalysts onto the shrine."
+    }
+   ]
+  },
+  {
+   "time": 30,
+   "label": "The ring",
+   "camera": {
+    "rotY": 80
+   },
+   "annotations": [
+    {
+     "type": "text",
+     "independent": true,
+     "yOffset": 50,
+     "color": "0xFF3FA34D",
+     "maxWidth": 200,
+     "text": "A 5x5 ring at the shrine's height: 8 oak logs and 8 oak leaves, in any order."
+    }
+   ]
+  },
+  {
+   "time": 60,
+   "label": "Use a wand",
+   "camera": {
+    "rotY": 125
+   },
+   "annotations": [
+    {
+     "type": "input",
+     "x": 2.5,
+     "y": 1.6,
+     "z": 2.5,
+     "inputType": "rmb",
+     "item": "Thaumcraft:WandCasting"
+    },
+    {
+     "type": "text",
+     "independent": true,
+     "yOffset": 50,
+     "color": "0xFF3FA34D",
+     "text": "Right-click the shrine with a wand."
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:portal.trigger",
+     "volume": 0.6,
+     "pitch": 1.6
+    }
+   ]
+  },
+  {
+   "time": 80,
+   "label": "Charging",
+   "camera": {
+    "rotY": 170,
+    "zoom": 3.6
+   },
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.twinkle",
+     "volume": 0.8,
+     "pitch": 0.8
+    }
+   ],
+   "particles": [
+    {
+     "name": "billboard",
+     "x": 2.5,
+     "y": 1.5,
+     "z": 2.5,
+     "vy": 0.04,
+     "size": 0.08,
+     "time": 30,
+     "amount": 12
+    }
+   ]
+  },
+  {
+   "time": 100,
+   "hidden": true,
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.twinkle",
+     "volume": 0.8,
+     "pitch": 1.0
+    }
+   ]
+  },
+  {
+   "time": 120,
+   "hidden": true,
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.twinkle",
+     "volume": 0.8,
+     "pitch": 1.2
+    }
+   ]
+  },
+  {
+   "time": 140,
+   "hidden": false,
+   "blockChanges": [
+    {
+     "x": 0,
+     "y": 1,
+     "z": 0,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:random.explode",
+     "volume": 0.5,
+     "x": 0.5,
+     "y": 1.5,
+     "z": 0.5
+    },
+    {
+     "sound": "minecraft:ambient.weather.thunder",
+     "volume": 0.6,
+     "pitch": 1.2
+    }
+   ],
+   "label": "The ring is used up",
+   "camera": {
+    "rotY": 260,
+    "zoom": 3.2
+   },
+   "particles": [
+    {
+     "name": "flash",
+     "x": 0.5,
+     "y": 1.5,
+     "z": 0.5,
+     "time": 4,
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "time": 142,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 0,
+     "y": 1,
+     "z": 1,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.blast",
+     "volume": 0.5,
+     "x": 0.5,
+     "y": 1.5,
+     "z": 1.5
+    }
+   ]
+  },
+  {
+   "time": 144,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 0,
+     "y": 1,
+     "z": 2,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.blast",
+     "volume": 0.5,
+     "x": 0.5,
+     "y": 1.5,
+     "z": 2.5
+    }
+   ]
+  },
+  {
+   "time": 146,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 0,
+     "y": 1,
+     "z": 3,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:random.explode",
+     "volume": 0.5,
+     "x": 0.5,
+     "y": 1.5,
+     "z": 3.5
+    }
+   ]
+  },
+  {
+   "time": 148,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 0,
+     "y": 1,
+     "z": 4,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.blast",
+     "volume": 0.5,
+     "x": 0.5,
+     "y": 1.5,
+     "z": 4.5
+    },
+    {
+     "sound": "minecraft:ambient.weather.thunder",
+     "volume": 0.6,
+     "pitch": 1.2
+    }
+   ],
+   "particles": [
+    {
+     "name": "flash",
+     "x": 0.5,
+     "y": 1.5,
+     "z": 4.5,
+     "time": 4,
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "time": 150,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 1,
+     "y": 1,
+     "z": 0,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.blast",
+     "volume": 0.5,
+     "x": 1.5,
+     "y": 1.5,
+     "z": 0.5
+    }
+   ]
+  },
+  {
+   "time": 152,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 1,
+     "y": 1,
+     "z": 4,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:random.explode",
+     "volume": 0.5,
+     "x": 1.5,
+     "y": 1.5,
+     "z": 4.5
+    }
+   ]
+  },
+  {
+   "time": 154,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 2,
+     "y": 1,
+     "z": 0,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.blast",
+     "volume": 0.5,
+     "x": 2.5,
+     "y": 1.5,
+     "z": 0.5
+    }
+   ]
+  },
+  {
+   "time": 156,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 2,
+     "y": 1,
+     "z": 4,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.blast",
+     "volume": 0.5,
+     "x": 2.5,
+     "y": 1.5,
+     "z": 4.5
+    },
+    {
+     "sound": "minecraft:ambient.weather.thunder",
+     "volume": 0.6,
+     "pitch": 1.2
+    }
+   ],
+   "particles": [
+    {
+     "name": "flash",
+     "x": 2.5,
+     "y": 1.5,
+     "z": 4.5,
+     "time": 4,
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "time": 158,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 3,
+     "y": 1,
+     "z": 0,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:random.explode",
+     "volume": 0.5,
+     "x": 3.5,
+     "y": 1.5,
+     "z": 0.5
+    }
+   ]
+  },
+  {
+   "time": 160,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 3,
+     "y": 1,
+     "z": 4,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.blast",
+     "volume": 0.5,
+     "x": 3.5,
+     "y": 1.5,
+     "z": 4.5
+    }
+   ]
+  },
+  {
+   "time": 162,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 4,
+     "y": 1,
+     "z": 0,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.blast",
+     "volume": 0.5,
+     "x": 4.5,
+     "y": 1.5,
+     "z": 0.5
+    }
+   ]
+  },
+  {
+   "time": 164,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 4,
+     "y": 1,
+     "z": 1,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:random.explode",
+     "volume": 0.5,
+     "x": 4.5,
+     "y": 1.5,
+     "z": 1.5
+    },
+    {
+     "sound": "minecraft:ambient.weather.thunder",
+     "volume": 0.6,
+     "pitch": 1.2
+    }
+   ],
+   "particles": [
+    {
+     "name": "flash",
+     "x": 4.5,
+     "y": 1.5,
+     "z": 1.5,
+     "time": 4,
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "time": 166,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 4,
+     "y": 1,
+     "z": 2,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.blast",
+     "volume": 0.5,
+     "x": 4.5,
+     "y": 1.5,
+     "z": 2.5
+    }
+   ]
+  },
+  {
+   "time": 168,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 4,
+     "y": 1,
+     "z": 3,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:fireworks.blast",
+     "volume": 0.5,
+     "x": 4.5,
+     "y": 1.5,
+     "z": 3.5
+    }
+   ]
+  },
+  {
+   "time": 170,
+   "hidden": true,
+   "blockChanges": [
+    {
+     "x": 4,
+     "y": 1,
+     "z": 4,
+     "block": "minecraft:air",
+     "particles": true
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "minecraft:random.explode",
+     "volume": 0.5,
+     "x": 4.5,
+     "y": 1.5,
+     "z": 4.5
+    }
+   ]
+  },
+  {
+   "time": 182,
+   "label": "Done",
+   "camera": {
+    "rotY": 395,
+    "zoom": 3.0
+   },
+   "sounds": [
+    {
+     "sound": "minecraft:random.explode",
+     "volume": 0.9,
+     "pitch": 0.8
+    },
+    {
+     "sound": "minecraft:fireworks.largeBlast",
+     "volume": 0.9
+    },
+    {
+     "sound": "minecraft:fireworks.twinkle_far",
+     "volume": 0.9
+    }
+   ],
+   "particles": [
+    {
+     "preset": "explosion",
+     "x": 2.5,
+     "y": 2.5,
+     "z": 2.5,
+     "time": 10,
+     "power": 2.0
+    }
+   ],
+   "annotations": [
+    {
+     "type": "text",
+     "independent": true,
+     "yOffset": 50,
+     "color": "0xFF3FA34D",
+     "maxWidth": 200,
+     "text": "The chunk is now Forest. The catalyst and the ring are gone."
+    }
+   ]
+  },
+  {
+   "time": 262
+  }
+ ]
+}

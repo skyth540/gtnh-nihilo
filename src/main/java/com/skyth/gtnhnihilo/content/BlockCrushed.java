@@ -1,0 +1,158 @@
+package com.skyth.gtnhnihilo.content;
+
+import java.util.List;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockFalling;
+import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.IIcon;
+
+import com.skyth.gtnhnihilo.recipe.Stacks;
+import com.skyth.gtnhnihilo.world.PlanetStones;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
+/**
+ * Crushed stone blocks: the only form a sluice washes for the Nether, the End and the planets. 2x2 of the
+ * stone's dust in the grid (GT's Compressor already turns 4 netherrack or end stone dust back into stone, so the
+ * grid is the way; planet dusts also compress where nothing else uses them), macerated back to 4 dust.
+ * <p>
+ * Each one is drawn from its own stone's texture with gravel's grain on it, made when the block atlas is stitched
+ * ({@code client.CrushedSprite}), so a resource pack's stones carry over.
+ * <p>
+ * Meta order is save data: only ever append.
+ */
+public class BlockCrushed extends BlockFalling {
+
+    public static final class Entry {
+
+        public final int meta;
+        public final String name;
+        /** The dust 2x2 makes it from (item spec, see {@link Stacks}). */
+        public final String dust;
+        /** Planet body (PlanetStones name) or null. */
+        public final String body;
+        /** galacticgreg DimensionDef enum name of the body, or null. */
+        public final String dimDef;
+
+        Entry(int meta, String name, String dust, String body, String dimDef) {
+            this.meta = meta;
+            this.name = name;
+            this.dust = dust;
+            this.body = body;
+            this.dimDef = dimDef;
+        }
+
+        public ItemStack stack(int n) {
+            return SkyContent.crushed == null ? null : new ItemStack(SkyContent.crushed, n, meta);
+        }
+
+        public ItemStack dustStack(int n) {
+            return Stacks.resolve(dust, n);
+        }
+
+        /** The stone it is crushed from (texture source), or null if its mod is missing. */
+        public ItemStack stone() {
+            if (meta == NETHERRACK) return new ItemStack(Blocks.netherrack);
+            if (meta == END_STONE) return new ItemStack(Blocks.end_stone);
+            PlanetStones.Body b = PlanetStones.byName(body);
+            return b == null ? null : b.stack(1);
+        }
+    }
+
+    public static final int NETHERRACK = 0, END_STONE = 1;
+
+    // spotless:off
+    public static final Entry[] ENTRIES = {
+        new Entry(0, "netherrack", "ore:dustNetherrack", null, null),
+        new Entry(1, "end_stone", "ore:dustEndstone", null, null),
+        // the planet stones whose crushed stone a mesh reaches (rocket tier 4 at most, Tungstensteel)
+        new Entry(2, "moon", "dreamcraft:MoonStoneDust", "moon", "Moon"),
+        new Entry(3, "mars", "dreamcraft:MarsStoneDust", "mars", "Mars"),
+        new Entry(4, "phobos", "dreamcraft:PhobosStoneDust", "phobos", "Phobos"),
+        new Entry(5, "deimos", "dreamcraft:DeimosStoneDust", "deimos", "Deimos"),
+        new Entry(6, "asteroids", "dreamcraft:AsteroidsStoneDust", "asteroids", "Asteroids"),
+        new Entry(7, "ceres", "dreamcraft:CeresStoneDust", "ceres", "Ceres"),
+        new Entry(8, "europa", "dreamcraft:EuropaStoneDust", "europa", "Europa"),
+        new Entry(9, "ganymede", "dreamcraft:GanymedeStoneDust", "ganymed", "Ganymede"),
+        new Entry(10, "callisto", "dreamcraft:CallistoStoneDust", "callisto", "Callisto"),
+        new Entry(11, "io", "dreamcraft:IoStoneDust", "iojupiter", "Io"),
+        new Entry(12, "venus", "dreamcraft:VenusStoneDust", "venus", "Venus"),
+        new Entry(13, "mercury", "dreamcraft:MercuryStoneDust", "mercury", "Mercury") };
+    // spotless:on
+
+    /** Dust in one crushed block; the pools give 4 dusts' worth per block. */
+    public static final int DUST_PER_BLOCK = 4;
+
+    public static Entry entry(int meta) {
+        return ENTRIES[Math.max(0, Math.min(ENTRIES.length - 1, meta))];
+    }
+
+    /** The crushed block of a planet body's galacticgreg DimensionDef name, or null. */
+    public static Entry forDimDef(String dimDef) {
+        for (Entry e : ENTRIES) if (dimDef.equals(e.dimDef)) return e;
+        return null;
+    }
+
+    public BlockCrushed() {
+        super();
+        setHardness(0.6f);
+        setStepSound(soundTypeGravel);
+        setBlockName("gtnhnihilo.crushed");
+        setHarvestLevel("shovel", 0);
+        setCreativeTab(SkyContent.TAB);
+    }
+
+    @Override
+    public int damageDropped(int meta) {
+        return meta;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void getSubBlocks(Item item, CreativeTabs tab, List<ItemStack> list) {
+        for (Entry e : ENTRIES) list.add(new ItemStack(item, 1, e.meta));
+    }
+
+    @SideOnly(Side.CLIENT)
+    private IIcon[] icons;
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void registerBlockIcons(net.minecraft.client.renderer.texture.IIconRegister reg) {
+        icons = new IIcon[ENTRIES.length];
+        for (Entry e : ENTRIES) icons[e.meta] = com.skyth.gtnhnihilo.client.CrushedSprite.register(reg, e);
+        blockIcon = icons[0];
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public IIcon getIcon(int side, int meta) {
+        return icons[Math.max(0, Math.min(icons.length - 1, meta))];
+    }
+
+    /** tile.gtnhnihilo.crushed.netherrack.name etc. */
+    public static class ItemBlockCrushed extends ItemBlock {
+
+        public ItemBlockCrushed(Block block) {
+            super(block);
+            setHasSubtypes(true);
+            setMaxDamage(0);
+        }
+
+        @Override
+        public int getMetadata(int meta) {
+            return meta;
+        }
+
+        @Override
+        public String getUnlocalizedName(ItemStack stack) {
+            return super.getUnlocalizedName() + "." + entry(stack.getItemDamage()).name;
+        }
+    }
+}
