@@ -2,7 +2,7 @@ GTNH Nihilo - texture credits
 
 The code is MIT licensed (see LICENSE). The textures are GTNH Nihilo's own:
 
-  Drawn for GTNH Nihilo: the sieve mesh, the dust block and the mesh items.
+  Drawn for GTNH Nihilo: the sieve mesh, the dust block, the mesh items and the Biome Catalysts.
 
   Edited from Minecraft's own textures, (c) Mojang: the dust block's grain, the sieve mesh's string colours, the
   Chorus Juice animation and the bucket liquid.
