@@ -39,6 +39,6 @@ Look at it with a GT scanner to see how many ores its dimension has, or why it w
 
 &[Every dimension's ore table in NEI](nei:handler?handlerId=gtnhnihilo.recipe.voidores)
 
-<RecipesFor id="gregtech:gt.blockmachines:17420" handlerName="crafting" limit="1" fallbackText="Pumps, motors, circuits, a hull, a cable and a Steel Mesh." />
+<RecipesFor id="gregtech:gt.blockmachines:17420" handlerName="crafting" limit="1" fallbackText="Pumps, motors, circuits, a hull, a cable and an Item Filter." />
 
-Higher tiers use that tier's parts and a finer mesh: Aluminium at MV, Stainless Steel at HV, Titanium at EV.
+Higher tiers use that tier's parts and the same Item Filter.

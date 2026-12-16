@@ -92,6 +92,7 @@ public class BlockBiomeShrine extends BlockShaped implements IWandable {
         if (w.getTileEntity(x, y, z) instanceof TileBiomeShrine t) {
             for (ItemStack s : TileBiomeShrine.stacks(t.catalysts))
                 w.spawnEntityInWorld(new EntityItem(w, x + 0.5, y + 0.5, z + 0.5, s));
+            if (t.token != null) w.spawnEntityInWorld(new EntityItem(w, x + 0.5, y + 0.5, z + 0.5, t.token));
         }
         super.breakBlock(w, x, y, z, b, meta);
     }

@@ -34,4 +34,4 @@ The Kuiper and Mehen belts also work, with the hatch tier those belts need.
 
 &[Every dimension's ore table in NEI](nei:handler?handlerId=gtnhnihilo.recipe.voidores)
 
-<RecipeFor id="gregtech:gt.blockmachines:17425" handlerName="assembler" fallbackText="IV Assembler: IV hull, 4 IV motors, 2 IV pumps, 4 IV circuits, 4 Tungstensteel gears, a Titanium Mesh." />
+<RecipeFor id="gregtech:gt.blockmachines:17425" handlerName="assembler" fallbackText="IV Assembler: IV hull, 4 IV motors, 2 IV pumps, 4 IV circuits, 4 Tungstensteel gears, 4 Item Filters." />

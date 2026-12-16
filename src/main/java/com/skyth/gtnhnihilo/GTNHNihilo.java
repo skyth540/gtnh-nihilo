@@ -55,7 +55,11 @@ public class GTNHNihilo {
         com.skyth.gtnhnihilo.recipe.ToolAssembly.init();
         if (Config.gridToolRules) com.skyth.gtnhnihilo.recipe.GridToolRules.init();
         if (Config.voidMachines) com.skyth.gtnhnihilo.voidmine.SkyVoid.loadComplete(); // after bartworks' tables
-        if (Config.sieving) com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.populateOrePools(); // planet + End pools
+        if (Config.sieving) {
+            com.skyth.gtnhnihilo.content.CrushedStones.init(); // planet stone -> crushed -> dust
+            com.skyth.gtnhnihilo.recipe.SifterVeins.init(); // GT's Sifter: one recipe per vein
+            com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.populateOrePools(); // gravel, sand, netherrack pools
+        }
     }
 
     /**

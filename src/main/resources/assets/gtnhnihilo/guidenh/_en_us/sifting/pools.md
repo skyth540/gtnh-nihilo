@@ -31,17 +31,48 @@ NEI has every table with exact chances, one page per mesh:
   <Tab title="Gravel">
     <ItemImage id="minecraft:gravel" scale="2" align="left" />
 
-    Flint (25%), and every Overworld ore vein except the sand veins, about 0.4 ores a block. Twig finds coal, copper and limonite. String adds iron, gold and redstone. Iron adds tin and diamond. Calcite, salt, apatite and lapis come from gravel too.
+    Flint (25%) and the first ores. Every other Overworld vein comes from the [Sifter](sifter_veins.md).
+
+    String Mesh:
+
+    <Row gap="2">
+      <ItemImage id="gregtech:gt.metaitem.03:5535" />
+      <ItemImage id="gregtech:gt.metaitem.03:5538" />
+      <ItemImage id="gregtech:gt.metaitem.03:5035" />
+      <ItemImage id="gregtech:gt.metaitem.03:5855" />
+      <ItemImage id="gregtech:gt.metaitem.03:5871" />
+      <ItemImage id="gregtech:gt.metaitem.03:5930" />
+      <ItemImage id="gregtech:gt.metaitem.03:5931" />
+      <ItemImage id="gregtech:gt.metaitem.03:5817" />
+      <ItemImage id="gregtech:gt.metaitem.03:5944" />
+    </Row>
+
+    Flint Mesh:
+
+    <Row gap="2">
+      <ItemImage id="gregtech:gt.metaitem.03:5032" />
+      <ItemImage id="gregtech:gt.metaitem.03:5870" />
+      <ItemImage id="gregtech:gt.metaitem.03:5917" />
+      <ItemImage id="gregtech:gt.metaitem.03:5086" />
+      <ItemImage id="gregtech:gt.metaitem.03:5810" />
+    </Row>
+
+    Bronze Mesh:
+
+    <Row gap="2">
+      <ItemImage id="gregtech:gt.metaitem.03:5057" />
+      <ItemImage id="gregtech:gt.metaitem.03:5824" />
+      <ItemImage id="gregtech:gt.metaitem.03:5500" />
+    </Row>
   </Tab>
   <Tab title="Sand">
     <ItemImage id="minecraft:sand" scale="2" align="left" />
 
-    The Overworld's sand veins only: oilsands, mineral sands, cassiterite sand, gypsum, fullers earth and kaolinite. About 0.37 ores a block.
-  </Tab>
-  <Tab title="Dust">
-    <ItemImage id="gtnhnihilo:dust" scale="2" align="left" />
+    Cassiterite sand. The other sand veins come from the [Sifter](sifter_veins.md).
 
-    Clay balls (Twig, 15%), small piles of sulfur and saltpeter (String), and Sky Stone Dust (Steel, 2%) for AE2. No ores.
+    <Row gap="2">
+      <ItemImage id="gregtech:gt.metaitem.03:5937" />
+    </Row>
   </Tab>
   <Tab title="Dirt">
     <ItemImage id="minecraft:dirt" scale="2" align="left" />
@@ -56,12 +87,12 @@ NEI has every table with exact chances, one page per mesh:
   <Tab title="Twilight Gravel">
     <ItemImage id="gtnhnihilo:twilight_gravel" scale="2" align="left" />
 
-    The Twilight Forest's ores, from Twig up. See [Twilight Gravel](twilight_gravel.md).
+    No sluice pool: the Twilight Forest's veins come from the [Sifter](sifter_veins.md). See [Twilight Gravel](twilight_gravel.md).
   </Tab>
   <Tab title="End and planets">
     <ItemImage id="gtnhnihilo:crushed:2" scale="2" align="left" />
 
-    Crushed End Stone and Crushed Planet Stone. See [Crushed Blocks](crushed_blocks.md).
+    No sluice pool: Crushed End Stone and crushed planet stone go in the [Sifter](sifter_veins.md). See [Crushed Blocks](crushed_blocks.md).
   </Tab>
 </ContentTabs>
 
@@ -73,14 +104,17 @@ A Bronze Sluice or better can wash with lava.
   <Tab title="Crushed Netherrack">
     <ItemImage id="gtnhnihilo:crushed:0" scale="2" align="left" />
 
-    Every Nether ore vein, about 0.34 ores a block, from String up. Also glowstone dust (String), and a little raw cobalt, ardite and firestone (Bronze).
+    Glowstone dust (Flint), nether quartz and sulfur. The Nether's other veins, cobalt, ardite and firestone come from the [Sifter](sifter_veins.md).
+
+    <Row gap="2">
+      <ItemImage id="minecraft:glowstone_dust" />
+      <ItemImage id="gregtech:gt.metaitem.03:5522" />
+      <ItemImage id="gregtech:gt.metaitem.03:5022" />
+    </Row>
   </Tab>
   <Tab title="Soul Sand">
     <ItemImage id="minecraft:soul_sand" scale="2" align="left" />
 
-    Nether wart (2%), glowstone dust, glow flower seeds, and the four Natura Nether saplings. String mesh.
+    Nether wart (2%), glowstone dust, glow flower seeds, and the four Natura Nether saplings. Flint Mesh.
   </Tab>
 </ContentTabs>
-
-> [!TIP]
-> Look up an item's recipes in NEI. The Sluice tab shows which block and mesh find it.

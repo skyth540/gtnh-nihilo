@@ -32,10 +32,10 @@ Wash it in water. Each hit is one roll from that structure's chest, with every m
 | Mossy | String | Mineshaft | 1% |
 | Mossy | Bronze | Village Blacksmith | 0.8% |
 | Mossy | Bronze | Vampire book page (Witchery) | 0.3% |
-| Mossy | Steel | Desert Temple | 0.6% |
-| Mossy | Steel | Jungle Temple | 0.6% |
-| Brick | Steel | Stronghold Corridor | 1% |
-| Brick | Steel | Stronghold Storeroom | 1% |
-| Brick | Aluminium | Stronghold Library | 0.6% |
+| Mossy | Bronze | Desert Temple | 0.6% |
+| Mossy | Bronze | Jungle Temple | 0.6% |
+| Brick | Bronze | Stronghold Corridor | 1% |
+| Brick | Bronze | Stronghold Storeroom | 1% |
+| Brick | Bronze | Stronghold Library | 0.6% |
 
 In NEI each chest shows as a chest item whose tooltip lists what it can hold.

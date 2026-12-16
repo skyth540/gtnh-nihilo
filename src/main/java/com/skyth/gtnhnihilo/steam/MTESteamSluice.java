@@ -272,7 +272,7 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
     }
 
     /** Finest mesh each pressure takes, like the hand sluice of its stage: Bronze at low pressure, Steel at high. */
-    public static final int MAX_MESH_LP = ItemMesh.BRONZE, MAX_MESH_HP = ItemMesh.STEEL;
+    public static final int MAX_MESH_LP = ItemMesh.BRONZE, MAX_MESH_HP = ItemMesh.BRONZE;
 
     public int maxMesh() {
         return tier >= 2 ? MAX_MESH_HP : MAX_MESH_LP;

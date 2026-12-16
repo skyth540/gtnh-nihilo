@@ -38,8 +38,10 @@ public class NEIGTNHNihiloConfig implements IConfigureNEI {
                                                                       // tab
         if (SkyContent.sluice == null) return; // sieving off
         // every sluice tier (its tooltip lists the best mesh it takes and what it adds)
-        for (int t = 0; t < com.skyth.gtnhnihilo.content.SluiceTier.COUNT; t++)
-            API.addRecipeCatalyst(SkyContent.sluiceStack(t), SkyRecipeMaps.SLUICE.unlocalizedName);
+        for (int t = 0; t < com.skyth.gtnhnihilo.content.SluiceTier.COUNT; t++) {
+            if (com.skyth.gtnhnihilo.content.SluiceTier.retired(t)) API.hideItem(SkyContent.sluiceStack(t));
+            else API.addRecipeCatalyst(SkyContent.sluiceStack(t), SkyRecipeMaps.SLUICE.unlocalizedName);
+        }
         API.addRecipeCatalyst(new ItemStack(SkyContent.barrel, 1, 0), SkyRecipeMaps.BARREL.unlocalizedName);
         API.addRecipeCatalyst(new ItemStack(SkyContent.barrel, 1, 1), SkyRecipeMaps.BARREL.unlocalizedName);
         API.addRecipeCatalyst(new ItemStack(SkyContent.crucible, 1, 0), SkyRecipeMaps.CRUCIBLE.unlocalizedName);

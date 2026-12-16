@@ -11,21 +11,21 @@ import net.minecraft.world.World;
 import com.skyth.gtnhnihilo.recipe.Stacks;
 
 /**
- * Biome Shrine rules: which blocks each biome's ring is built from, how many catalysts and rings each size takes, and
- * which chunks a ritual covers.
+ * Biome Shrine rules: which blocks each biome's ring is built from, how many catalysts a ritual takes, and which chunk
+ * it covers.
  * <p>
- * A ring is the edge of a square around the shrine at the shrine's own height: 5x5 (16 blocks), then 7x7 (24) and 9x9
- * (32) for the bigger rituals. Each ring is half one of the biome's two blocks and half the other, in any order. The
- * ritual uses up the rings it needs.
+ * The ring is the edge of the 5x5 square around the shrine at the shrine's own height (16 blocks), half one of the
+ * biome's two blocks and half the other, in any order. A ritual changes the shrine's own chunk only and uses up the
+ * ring.
  */
 public final class BiomeShrine {
 
-    /** Catalysts and rings per size: 1 chunk, 2x2 chunks, 3x3 chunks. */
-    public static final int[] CATALYSTS = { 8, 48, 112 };
-    public static final int[] RINGS = { 1, 2, 3 };
-    public static final int[] SIDE = { 1, 2, 3 };
-    /** Most catalysts the shrine holds (the 3x3 ritual). */
-    public static final int MAX_CATALYSTS = 112;
+    /** Catalysts and rings a ritual takes. One size only: the shrine's own chunk. */
+    public static final int[] CATALYSTS = { 8 };
+    public static final int[] RINGS = { 1 };
+    public static final int[] SIDE = { 1 };
+    /** Most catalysts the shrine holds: one ritual's worth. */
+    public static final int MAX_CATALYSTS = 8;
 
     /** One kind of ring block: a block and a metadata mask/value (-1 = any metadata). */
     public static final class Kind {
@@ -45,7 +45,18 @@ public final class BiomeShrine {
             return meta < 0 || (m & mask) == meta;
         }
 
-        /** What NEI and the quest show for it. */
+        /** What NEI's ritual preview lists: n of the block, or water as a fluid (n buckets' worth), not buckets. */
+        public ItemStack nei(int n) {
+            if (block == Blocks.water || block == Blocks.flowing_water)
+                return gregtech.api.util.GTUtility.getFluidDisplayStack(
+                    new net.minecraftforge.fluids.FluidStack(net.minecraftforge.fluids.FluidRegistry.WATER, n * 1000),
+                    true);
+            ItemStack s = display();
+            s.stackSize = n;
+            return s;
+        }
+
+        /** What the quest and the shrine's tooltips show for it. */
         public ItemStack display() {
             if (block == Blocks.water || block == Blocks.flowing_water)
                 return new ItemStack(net.minecraft.init.Items.water_bucket);
@@ -169,33 +180,25 @@ public final class BiomeShrine {
         return msg;
     }
 
-    /** Blocks of each kind a ring needs: half the ring (8, 12, 16). */
+    /** Blocks of each kind a ring needs: half the ring (8 for the 5x5). */
     public static int perKind(int n) {
         return ringPositions(0, 0, 0, n).size() / 2;
     }
 
-    /**
-     * The biggest ritual these catalysts and rings allow: 0 = one chunk, 1 = 2x2, 2 = 3x3; -1 if not even the 5x5 ring
-     * is complete.
-     */
+    /** 0 when the catalysts and the 5x5 ring are enough for a ritual, -1 if not. */
     public static int size(World w, int x, int y, int z, int type, int catalysts) {
         int size = -1;
-        for (int s = 0; s < 3; s++) {
+        for (int s = 0; s < CATALYSTS.length; s++) {
             if (catalysts < CATALYSTS[s] || !ringComplete(w, x, y, z, RINGS[s], type)) break;
             size = s;
         }
         return size;
     }
 
-    /** Chunks a ritual of this size covers: the shrine's chunk, toward the shrine's side of it for 2x2. */
+    /** The chunk a ritual covers: the shrine's own. */
     public static List<int[]> chunks(int x, int z, int size) {
-        int cx = x >> 4, cz = z >> 4;
         List<int[]> l = new ArrayList<>();
-        if (size == 0) l.add(new int[] { cx, cz });
-        else if (size == 1) {
-            int ox = (x & 15) < 8 ? -1 : 0, oz = (z & 15) < 8 ? -1 : 0;
-            for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) l.add(new int[] { cx + ox + i, cz + oz + j });
-        } else for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) l.add(new int[] { cx + i, cz + j });
+        l.add(new int[] { x >> 4, z >> 4 });
         return l;
     }
 

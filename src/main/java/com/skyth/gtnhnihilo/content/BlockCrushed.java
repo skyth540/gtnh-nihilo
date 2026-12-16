@@ -18,9 +18,9 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * Crushed stone blocks: the only form a sluice washes for the Nether, the End and the planets. 2x2 of the
- * stone's dust in the grid (GT's Compressor already turns 4 netherrack or end stone dust back into stone, so the
- * grid is the way; planet dusts also compress where nothing else uses them), macerated back to 4 dust.
+ * Crushed stone blocks, the Nether's, the End's and every planet's gravel: the stone in a Forge Hammer (or mined with
+ * GT's hammer), and a planet stone in the Macerator too. Macerated, one gives one dust. The sluice washes crushed
+ * netherrack; GT's Sifter sifts all of them for their dimension's veins (SifterVeins).
  * <p>
  * Each one is drawn from its own stone's texture with gravel's grain on it, made when the block atlas is stitched
  * ({@code client.CrushedSprite}), so a resource pack's stones carry over.
@@ -52,8 +52,9 @@ public class BlockCrushed extends BlockFalling {
             return SkyContent.crushed == null ? null : new ItemStack(SkyContent.crushed, n, meta);
         }
 
+        /** Its stone's dust, or null (Horus and Anubis have none). */
         public ItemStack dustStack(int n) {
-            return Stacks.resolve(dust, n);
+            return dust.isEmpty() || !Stacks.exists(dust) ? null : Stacks.resolve(dust, n);
         }
 
         /** The stone it is crushed from (texture source), or null if its mod is missing. */
@@ -83,11 +84,41 @@ public class BlockCrushed extends BlockFalling {
         new Entry(10, "callisto", "dreamcraft:CallistoStoneDust", "callisto", "Callisto"),
         new Entry(11, "io", "dreamcraft:IoStoneDust", "iojupiter", "Io"),
         new Entry(12, "venus", "dreamcraft:VenusStoneDust", "venus", "Venus"),
-        new Entry(13, "mercury", "dreamcraft:MercuryStoneDust", "mercury", "Mercury") };
+        new Entry(13, "mercury", "dreamcraft:MercuryStoneDust", "mercury", "Mercury"),
+        // every other planet stone (the Sifter reaches them all)
+        new Entry(14, "enceladus", "dreamcraft:EnceladusStoneDust", "enceladus", null),
+        new Entry(15, "titan", "dreamcraft:TitanStoneDust", "titan", null),
+        new Entry(16, "miranda", "dreamcraft:MirandaStoneDust", "miranda", null),
+        new Entry(17, "oberon", "dreamcraft:OberonStoneDust", "oberon", null),
+        new Entry(18, "proteus", "dreamcraft:ProteusStoneDust", "proteus", null),
+        new Entry(19, "triton", "dreamcraft:TritonStoneDust", "triton", null),
+        new Entry(20, "pluto", "dreamcraft:PlutoStoneDust", "pluto", null),
+        new Entry(21, "haumea", "dreamcraft:HaumeaStoneDust", "haumea", null),
+        new Entry(22, "makemake", "dreamcraft:MakeMakeStoneDust", "makemake", null),
+        new Entry(23, "centauribb", "dreamcraft:CentauriAStoneDust", "centauribb", null),
+        new Entry(24, "tcetie", "dreamcraft:TCetiEStoneDust", "tcetie", null),
+        new Entry(25, "vega1", "dreamcraft:VegaBStoneDust", "vega1", null),
+        new Entry(26, "barnarda4", "dreamcraft:BarnardaEStoneDust", "barnarda4", null),
+        new Entry(27, "barnarda5", "dreamcraft:BarnardaFStoneDust", "barnarda5", null),
+        new Entry(28, "horus", "", "horus", null),
+        new Entry(29, "anubis", "", "anubis", null) }; // Anubis and Maahes share a stone
     // spotless:on
 
-    /** Dust in one crushed block; the pools give 4 dusts' worth per block. */
+    /**
+     * The ore pools' scale: a crushed block sifts to 4 dusts' worth of ore (one stone hammered, the yield of the old
+     * 2x2 block kept). It macerates to 1 dust.
+     */
     public static final int DUST_PER_BLOCK = 4;
+
+    /** The crushed block of a stone (planet stone, netherrack, end stone), or null. */
+    public static Entry forStone(ItemStack stone) {
+        if (stone == null) return null;
+        for (Entry e : ENTRIES) {
+            ItemStack s = e.stone();
+            if (s != null && s.getItem() == stone.getItem() && s.getItemDamage() == stone.getItemDamage()) return e;
+        }
+        return null;
+    }
 
     public static Entry entry(int meta) {
         return ENTRIES[Math.max(0, Math.min(ENTRIES.length - 1, meta))];

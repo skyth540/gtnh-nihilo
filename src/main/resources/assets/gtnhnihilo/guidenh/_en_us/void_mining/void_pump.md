@@ -61,4 +61,4 @@ These numbers come from GregTech's fluid list and change with its config. NEI sh
 > [!NOTE]
 > The Nether, the End and the Twilight Forest have no fluids. Neither do bodies missing from GregTech's list, such as Phobos, Deimos, Ceres and Ganymede.
 
-<RecipeFor id="gregtech:gt.blockmachines:17424" handlerName="assembler" fallbackText="MV Assembler: MV hull, 4 MV pumps, 4 MV circuits, 2 large steel fluid pipes, an Aluminium Mesh." />
+<RecipeFor id="gregtech:gt.blockmachines:17424" handlerName="assembler" fallbackText="MV Assembler: MV hull, 4 MV pumps, 4 MV circuits, 2 large steel fluid pipes, 2 Item Filters." />

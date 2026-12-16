@@ -78,11 +78,18 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public void colouredBolt(double x, double y, double z, int colour) {
+    public void colouredBolt(double x, double y, double z, int colour, int linger) {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
         mc.func_152344_a(() -> {
-            if (mc.theWorld != null) mc.theWorld
-                .addWeatherEffect(new com.skyth.gtnhnihilo.client.ColouredBolt(mc.theWorld, x, y, z, colour));
+            if (mc.theWorld == null) return;
+            com.skyth.gtnhnihilo.client.ColouredBolt b = new com.skyth.gtnhnihilo.client.ColouredBolt(
+                mc.theWorld,
+                x,
+                y,
+                z,
+                colour);
+            b.linger(linger);
+            mc.theWorld.addWeatherEffect(b);
         });
     }
 

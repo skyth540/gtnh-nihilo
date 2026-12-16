@@ -44,12 +44,15 @@ public final class WorldgenPools {
         public float weight;
         public final int mesh;
         public final boolean small;
+        /** GT's internal material name ("Chalcopyrite"). */
+        public final String material;
 
-        Entry(ItemStack stack, float weight, int mesh, boolean small) {
+        Entry(ItemStack stack, float weight, int mesh, boolean small, String material) {
             this.stack = stack;
             this.weight = weight;
             this.mesh = mesh;
             this.small = small;
+            this.material = material;
         }
     }
 
@@ -57,6 +60,16 @@ public final class WorldgenPools {
         return a != null && b != null
             && a.replace(" ", "")
                 .equalsIgnoreCase(b.replace(" ", ""));
+    }
+
+    /** GT generates this vein in the dimension (GT's worldgen name: "Overworld", "moon"). */
+    public static boolean inDim(WorldgenGTOreLayer v, String dim) {
+        return v.mEnabled && allowed(v.getAllowedDimensions(), dim);
+    }
+
+    /** The material's Raw Ore, or null. */
+    public static ItemStack rawOre(IOreMaterial m) {
+        return m == null ? null : part(m, OrePrefixes.rawOre);
     }
 
     private static boolean allowed(java.util.Set<String> dims, String dim) {
@@ -85,7 +98,14 @@ public final class WorldgenPools {
             IOreMaterial m = s.getMaterial();
             ItemStack p = part(m, OrePrefixes.crushedPurified, OrePrefixes.crushed, OrePrefixes.dustImpure);
             if (p == null) continue;
-            add(out, "small:" + m.getInternalName(), p, s.mAmount, Math.max(minMesh, meshFor(level(m) - 1)), true);
+            add(
+                out,
+                "small:" + m.getInternalName(),
+                p,
+                s.mAmount,
+                Math.max(minMesh, meshFor(level(m) - 1)),
+                true,
+                m.getInternalName());
         }
         return new ArrayList<>(out.values());
     }
@@ -94,13 +114,21 @@ public final class WorldgenPools {
         if (m == null) return;
         ItemStack raw = part(m, OrePrefixes.rawOre);
         if (raw == null) return;
-        add(out, "vein:" + m.getInternalName(), raw, w, Math.max(minMesh, meshFor(level(m))), false);
+        add(
+            out,
+            "vein:" + m.getInternalName(),
+            raw,
+            w,
+            Math.max(minMesh, meshFor(level(m))),
+            false,
+            m.getInternalName());
     }
 
-    private static void add(Map<String, Entry> out, String key, ItemStack s, float w, int mesh, boolean small) {
+    private static void add(Map<String, Entry> out, String key, ItemStack s, float w, int mesh, boolean small,
+        String material) {
         Entry e = out.get(key);
         if (e != null) e.weight += w;
-        else out.put(key, new Entry(s.copy(), w, mesh, small));
+        else out.put(key, new Entry(s.copy(), w, mesh, small, material));
     }
 
     private static ItemStack part(IOreMaterial m, OrePrefixes... prefixes) {
@@ -137,19 +165,27 @@ public final class WorldgenPools {
     }
 
     /**
-     * Mesh of a pickaxe level, by era: 0-1 Twig, 2 String, 3-4 Iron (the Stone Age meshes), 5 Bronze, 6 Steel (LV),
-     * 7 Aluminium. GTNH's levels put tin and cassiterite at 3 (early tin is cassiterite sand, 1) and diamond at 4: the
+     * Mesh of a pickaxe level, by era: 0-1 String, 2 Flint (the Stone Age meshes), 3 and up Bronze, the finest mesh
+     * still made (harder ores are the Sifter's from LV). GTNH's levels put tin and cassiterite at 3 (early tin is
+     * cassiterite sand, 1) and diamond at 4: the
      * steam macerator and the Twilight portal crystal want diamonds before LV.
      */
     public static int meshFor(int level) {
-        if (level <= 1) return ItemMesh.TWIG;
-        if (level == 2) return ItemMesh.STRING;
-        if (level <= 4) return ItemMesh.IRON;
-        return Math.min(ItemMesh.ALUMINIUM, ItemMesh.BRONZE + level - 5);
+        if (level <= 1) return ItemMesh.STRING;
+        if (level == 2) return ItemMesh.FLINT;
+        return ItemMesh.BRONZE;
     }
 
     /** Puts the entries into the table, their chances adding up to perBlock. Returns how many. */
     public static int fill(DropTable t, List<Entry> entries, float perBlock) {
+        return fill(t, entries, perBlock, null);
+    }
+
+    /**
+     * Same, keeping only the materials in {@code keep} (null: all) at the chance they have among all of them: the
+     * sluice's slimmed pools give what they always gave of each ore, the rest is the Sifter's.
+     */
+    public static int fill(DropTable t, List<Entry> entries, float perBlock, java.util.Set<String> keep) {
         float total = 0;
         for (Entry e : entries) total += e.weight;
         if (total <= 0) return 0;
@@ -157,6 +193,7 @@ public final class WorldgenPools {
         sorted.sort((a, b) -> Float.compare(b.weight, a.weight));
         int n = 0;
         for (Entry e : sorted) {
+            if (keep != null && !keep.contains(e.material)) continue;
             float c = perBlock * e.weight / total;
             if (c < 0.00005f) continue;
             t.tier(e.mesh)
@@ -181,6 +218,10 @@ public final class WorldgenPools {
             for (IOreMaterial m : new IOreMaterial[] { v.mPrimary, v.mSecondary, v.mBetween, v.mSporadic })
                 if (m != null) lv.put(m.getInternalName(), level(m));
         GTNHNihilo.LOG.info("[pools] ore levels: {}", lv);
+        java.util.TreeMap<String, Integer> veins = new java.util.TreeMap<>();
+        for (WorldgenGTOreLayer v : WorldgenGTOreLayer.sList) if (v.mEnabled && v.getAllowedDimensions() != null)
+            for (String d : v.getAllowedDimensions()) veins.merge(d, 1, Integer::sum);
+        GTNHNihilo.LOG.info("[pools] veins per dimension: {}", veins);
     }
 
     /** Logs a pool's drops (self-test reads it). */

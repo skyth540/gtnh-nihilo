@@ -53,6 +53,6 @@ GregTech's own "hammer + cobblestone = gravel" and "mortar + gravel = flint" gri
 
 Dust is the finest block. It falls like sand.
 
-- In a [sluice](../sifting/sluices.md) it washes out clay, sulfur, saltpeter and Sky Stone Dust.
+- In an LV Sifter it gives Sky Stone Dust.
 - In a [barrel](barrels.md) of water it turns into a clay block.
 - A Compressor makes it from 9 Stone Dust.

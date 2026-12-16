@@ -78,6 +78,13 @@ public final class VoidTables {
     /** galacticgreg dimension name -> its ore table (Raw Ore), in NEI order. */
     private static final Map<String, OreTable> ORES = new LinkedHashMap<>();
 
+    /** The GT ore plugin's icon of a galacticgreg dimension (any case), or null. */
+    public static ItemStack display(String dimName) {
+        for (Map.Entry<String, Block> e : DISPLAY.entrySet()) if (e.getKey()
+            .equalsIgnoreCase(dimName)) return new ItemStack(e.getValue());
+        return null;
+    }
+
     public static final class OreTable {
 
         public final String dimName;

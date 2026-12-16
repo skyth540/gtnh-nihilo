@@ -22,6 +22,7 @@ public class ColouredBoltRenderer extends Render {
     public void doRender(Entity e, double x, double y, double z, float yaw, float partial) {
         if (!(e instanceof ColouredBolt b)) return;
         float r = (b.colour >> 16 & 255) / 255F, g = (b.colour >> 8 & 255) / 255F, bl = (b.colour & 255) / 255F;
+        float fade = b.alpha();
         Random rand = new Random(b.boltVertex);
         // the main path, top to bottom
         double[] px = new double[SEGMENTS + 1], pz = new double[SEGMENTS + 1];
@@ -44,7 +45,7 @@ public class ColouredBoltRenderer extends Render {
             { 0.06F, 0.9F, 0.8F } };
         for (float[] l : layers) {
             float cr = r + (1 - r) * l[2], cg = g + (1 - g) * l[2], cb = bl + (1 - bl) * l[2];
-            path(x, y, z, px, pz, l[0], cr, cg, cb, l[1]);
+            path(x, y, z, px, pz, l[0], cr, cg, cb, l[1] * fade);
         }
         // forks off the upper part of the bolt
         for (int f = 0; f < 3; f++) {
@@ -61,7 +62,7 @@ public class ColouredBoltRenderer extends Render {
             double top = y + HEIGHT * (1 - from / (double) SEGMENTS);
             for (float[] l : new float[][] { { 0.3F, 0.25F, 0.1F }, { 0.08F, 0.7F, 0.6F } }) {
                 float cr = r + (1 - r) * l[2], cg = g + (1 - g) * l[2], cb = bl + (1 - bl) * l[2];
-                strip(x, top, z, fx, fz, HEIGHT / SEGMENTS, l[0] * 0.7, cr, cg, cb, l[1]);
+                strip(x, top, z, fx, fz, HEIGHT / SEGMENTS, l[0] * 0.7, cr, cg, cb, l[1] * fade);
             }
         }
         GL11.glDepthMask(true);

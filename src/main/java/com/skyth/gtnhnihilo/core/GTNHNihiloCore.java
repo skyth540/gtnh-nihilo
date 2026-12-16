@@ -33,6 +33,7 @@ public class GTNHNihiloCore implements IFMLLoadingPlugin, IEarlyMixinLoader {
             .isClient()) {
             mixins.add("MixinGuiGameOver_DoubleClick"); // void deaths: double click on "Title screen"
             mixins.add("MixinWorld_RitualSky"); // Biome Shrine rituals dim the daylight
+            mixins.add("MixinItemRenderer_TokenNoBob"); // a held Token of Travel doesn't re-equip as it counts
         }
         return mixins;
     }

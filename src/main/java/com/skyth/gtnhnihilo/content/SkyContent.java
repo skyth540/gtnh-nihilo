@@ -24,7 +24,6 @@ import gregtech.api.enums.TierEU;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTOreDictUnificator;
-import gregtech.api.util.GTUtility;
 import gregtech.common.items.IDMetaTool01;
 import gregtech.common.items.MetaGeneratedTool01;
 
@@ -168,13 +167,6 @@ public final class SkyContent {
         return GTOreDictUnificator.get(prefix, m, n);
     }
 
-    /** GT's Compressor already does something with this dust (4 netherrack/end stone dust -> the stone). */
-    private static boolean compressorUses(ItemStack dust) {
-        for (gregtech.api.util.GTRecipe r : RecipeMaps.compressorRecipes.getAllRecipes())
-            if (r.mInputs != null && r.mInputs.length > 0 && GTUtility.areStacksEqual(r.mInputs[0], dust)) return true;
-        return false;
-    }
-
     /**
      * Crafting and GT machine recipes; called in postInit. GT tool letters: k knife, s saw, h hammer, w wrench, d
      * screwdriver.
@@ -193,41 +185,7 @@ public final class SkyContent {
             new Object[] { "hCw", "DSD", "L L", 'C', ItemList.Casing_BronzePlatedBricks.get(1L), 'D',
                 OrePrefixes.plateDouble.get(Materials.Bronze), 'L', OrePrefixes.stickLong.get(Materials.Bronze), 'S',
                 new ItemStack(sluice, 1, 0) });
-        // Steel and up: the Assembler of the metal's voltage, built like the Bronze Sluice: the sluice below, the
-        // tier's machine casing on top, two double plates for the sides, two long rods for legs, and the part for what
-        // the tier adds (LV conveyor + pump: pulls blocks and fluid; MV conveyor: the output buffer; HV/EV pumps:
-        // faster washing; IV robot arm: the filter).
-        Object[][] sluiceTiers = {
-            { SluiceTier.STEEL, Materials.Steel, ItemList.Conveyor_Module_LV, ItemList.Electric_Pump_LV,
-                TierEU.RECIPE_LV, ItemList.Casing_LV },
-            { SluiceTier.ALUMINIUM, Materials.Aluminium, ItemList.Conveyor_Module_MV, null, TierEU.RECIPE_MV,
-                ItemList.Casing_MV },
-            { SluiceTier.STAINLESS, Materials.StainlessSteel, ItemList.Electric_Pump_HV, null, TierEU.RECIPE_HV,
-                ItemList.Casing_HV },
-            { SluiceTier.TITANIUM, Materials.Titanium, ItemList.Electric_Pump_EV, null, TierEU.RECIPE_EV,
-                ItemList.Casing_EV },
-            { SluiceTier.TUNGSTENSTEEL, Materials.TungstenSteel, ItemList.Robot_Arm_IV, null, TierEU.RECIPE_IV,
-                ItemList.Casing_IV } };
-        for (Object[] m : sluiceTiers) {
-            int tier = (Integer) m[0];
-            Materials mat = (Materials) m[1];
-            ItemStack doubles = ore(OrePrefixes.plateDouble, mat, 2), rods = ore(OrePrefixes.stickLong, mat, 2),
-                casing = ((ItemList) m[5]).get(1);
-            if (doubles == null || rods == null || casing == null) continue;
-            List<ItemStack> in = new ArrayList<>();
-            in.add(sluiceStack(tier - 1));
-            in.add(casing);
-            in.add(doubles);
-            in.add(rods);
-            in.add(((ItemList) m[2]).get(1));
-            if (m[3] != null) in.add(((ItemList) m[3]).get(1));
-            GTValues.RA.stdBuilder()
-                .itemInputs(in.toArray(new ItemStack[0]))
-                .itemOutputs(sluiceStack(tier))
-                .duration(20 * 20)
-                .eut((Long) m[4])
-                .addTo(RecipeMaps.assemblerRecipes);
-        }
+        // Steel and up are retired (SluiceTier.retired): from LV on, GT's Sifter does the sifting
 
         // ---- Cobble Generator Frame: lava buckets in the corners, Obzinite Large Plates on the sides, water in the
         // middle; the buckets come back empty ----
@@ -254,24 +212,18 @@ public final class SkyContent {
             GameRegistry.addRecipe(r);
         }
 
-        // ---- Crushed stone: 2x2 of the stone's dust; macerated back to 4 dust ----
+        // ---- Crushed stone: the stone in a Forge Hammer (or mined with GT's hammer), like cobblestone to gravel.
+        // A planet stone also in the Macerator, and crushed stone macerates to 1 dust: CrushedStones (loadComplete,
+        // after GTNH's own Macerator recipes) ----
         for (BlockCrushed.Entry e : BlockCrushed.ENTRIES) {
-            ItemStack dustStack = e.dustStack(1);
-            if (dustStack == null) continue;
-            Object d = e.dust.startsWith("ore:") ? e.dust.substring(4) : dustStack;
-            GameRegistry.addRecipe(new ShapedOreRecipe(e.stack(1), "DD", "DD", 'D', d));
+            ItemStack stone = e.stone();
+            if (stone == null || e.stack(1) == null) continue;
             GTValues.RA.stdBuilder()
-                .itemInputs(e.stack(1))
-                .itemOutputs(e.dustStack(BlockCrushed.DUST_PER_BLOCK))
-                .duration(10 * 20)
-                .eut(2)
-                .addTo(RecipeMaps.maceratorRecipes);
-            if (!compressorUses(dustStack)) GTValues.RA.stdBuilder()
-                .itemInputs(e.dustStack(BlockCrushed.DUST_PER_BLOCK))
+                .itemInputs(stone)
                 .itemOutputs(e.stack(1))
-                .duration(10 * 20)
-                .eut(2)
-                .addTo(RecipeMaps.compressorRecipes);
+                .duration(10)
+                .eut(16)
+                .addTo(RecipeMaps.hammerRecipes);
         }
 
         // ---- Rubble: old structures' stone, hammered (Forge Hammer, or GT's hammer in the world); no grid recipe ----
@@ -287,33 +239,17 @@ public final class SkyContent {
                 .addTo(RecipeMaps.hammerRecipes);
         }
 
-        // ---- Meshes: Twig and String woven by hand, metal meshes Assembler only ----
-        GTModHandler.addCraftingRecipe(
-            new ItemStack(mesh, 1, ItemMesh.TWIG),
-            new Object[] { "SSS", "SkS", "SSS", 'S', "stickWood" }); // no leaves: leaf blocks need shears (iron)
+        // ---- Meshes: String, Flint and Bronze by hand (from LV, GT's Sifter: SifterVeins) ----
         GTModHandler.addCraftingRecipe(
             new ItemStack(mesh, 1, ItemMesh.STRING),
             new Object[] { "TST", "S S", "TST", 'T', new ItemStack(Items.string), 'S', "stickWood" });
-        GTModHandler.addCraftingRecipe( // the Stone Age's iron pickaxe: iron rods (file) around a String Mesh
-            new ItemStack(mesh, 1, ItemMesh.IRON),
-            new Object[] { "RhR", "RMR", "RfR", 'R', "stickIron", 'M', new ItemStack(mesh, 1, ItemMesh.STRING) });
-        Object[][] metal = { { ItemMesh.BRONZE, Materials.Bronze, TierEU.RECIPE_LV },
-            { ItemMesh.STEEL, Materials.Steel, TierEU.RECIPE_LV },
-            { ItemMesh.ALUMINIUM, Materials.Aluminium, TierEU.RECIPE_MV },
-            { ItemMesh.STAINLESS, Materials.StainlessSteel, TierEU.RECIPE_HV },
-            { ItemMesh.TITANIUM, Materials.Titanium, TierEU.RECIPE_EV },
-            { ItemMesh.TUNGSTENSTEEL, Materials.TungstenSteel, TierEU.RECIPE_IV } }; // T3 planet stone dust
-        for (Object[] m : metal) {
-            Materials mat = (Materials) m[1];
-            ItemStack wire = ore(OrePrefixes.wireFine, mat, 16), rods = ore(OrePrefixes.stick, mat, 4);
-            if (wire == null || rods == null) continue;
-            GTValues.RA.stdBuilder()
-                .itemInputs(wire, rods, GTUtility.getIntegratedCircuit(9))
-                .itemOutputs(new ItemStack(mesh, 1, (Integer) m[0]))
-                .duration(10 * 20)
-                .eut((Long) m[2])
-                .addTo(RecipeMaps.assemblerRecipes);
-        }
+        GTModHandler.addCraftingRecipe( // flint and sticks around a String Mesh
+            new ItemStack(mesh, 1, ItemMesh.FLINT),
+            new Object[] { "FSF", "SMS", "FSF", 'F', new ItemStack(Items.flint), 'S', "stickWood", 'M',
+                new ItemStack(mesh, 1, ItemMesh.STRING) });
+        GTModHandler.addCraftingRecipe( // steam age, before any Assembler: bronze rods around a Flint Mesh
+            new ItemStack(mesh, 1, ItemMesh.BRONZE),
+            new Object[] { "RhR", "RMR", "RfR", 'R', "stickBronze", 'M', new ItemStack(mesh, 1, ItemMesh.FLINT) });
 
         // ---- Barrels and crucibles ----
         GTModHandler

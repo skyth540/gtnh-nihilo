@@ -60,13 +60,36 @@ public final class SkyLiving {
     public static final int[] ID_BIOME_CHANGER_OTHERS = { 17442, 17443, 17444, 17445 };
     public static final int ID_GENESIS = 17441;
 
-    /** Biome Changer: catalyst in, nothing out; the machine itself paints the chunk. */
+    /**
+     * Biome Changer: catalyst in, nothing out; the machine itself paints the chunk. With the shrine its NEI pages are
+     * the rituals, the shrine and its ring seen from above (ShrineFrontend). No output slot.
+     */
     public static final RecipeMap<RecipeMapBackend> BIOME_CHANGER = RecipeMapBuilder
         .of("gtnhnihilo.recipe.biomechanger")
-        .maxIO(3, 1, 0, 0)
+        .maxIO(
+            com.skyth.gtnhnihilo.Config.magicIntegration && cpw.mods.fml.common.Loader.isModLoaded("Thaumcraft")
+                ? com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.ShrineFrontend.SLOTS
+                : 1,
+            0,
+            0,
+            0)
         .minInputs(1, 0)
         .dontUseProgressBar()
+        .neiItemInputsGetter(com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.ShrineFrontend::ritual)
+        .neiRecipeBackgroundSize(170, 96)
         .frontend(com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.ShrineFrontend::new)
+        .build();
+
+    /** Token of Travel: an empty token, walked full. */
+    public static final RecipeMap<RecipeMapBackend> TRAVEL_TOKEN = RecipeMapBuilder.of("gtnhnihilo.recipe.traveltoken")
+        .maxIO(1, 1, 0, 0)
+        .progressBar(
+            gregtech.api.gui.modularui.GTUITextures.PROGRESSBAR_ARROW,
+            com.gtnewhorizons.modularui.common.widget.ProgressBar.Direction.RIGHT)
+        .frontend(com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.HandFrontend::new)
+        .neiHandlerInfo(
+            b -> b.setDisplayStack(
+                SkyLiving.travelToken == null ? new ItemStack(Items.compass) : ItemTravelToken.charged()))
         .build();
 
     /** Genesis Chamber: an egg, biomass and the mob's materials grow its spawn egg. */
@@ -78,6 +101,8 @@ public final class SkyLiving {
         .build();
 
     public static Item biomeCatalyst;
+    /** Token of Travel: walked full, one per Biome Shrine ritual. */
+    public static Item travelToken;
     public static ItemStack biomeChanger, genesisChamber;
     /** Biome Shrine (with Thaumcraft): the ritual that replaces the Biome Changer machine. */
     public static net.minecraft.block.Block shrine;
@@ -94,8 +119,11 @@ public final class SkyLiving {
         biomeCatalyst = new ItemBiomeCatalyst();
         GameRegistry.registerItem(biomeCatalyst, "biome_catalyst");
         // the shrine's recipe is Thaumcraft infusion: without the magic integration the Biome Changers stay
-        if (com.skyth.gtnhnihilo.Config.magicIntegration && cpw.mods.fml.common.Loader.isModLoaded("Thaumcraft"))
+        if (com.skyth.gtnhnihilo.Config.magicIntegration && cpw.mods.fml.common.Loader.isModLoaded("Thaumcraft")) {
             shrine = com.skyth.gtnhnihilo.magic.BlockBiomeShrine.create();
+            travelToken = new ItemTravelToken();
+            GameRegistry.registerItem(travelToken, "travel_token");
+        }
         String[] names = { null, "Basic", "Advanced", "Advanced", "Advanced", "Elite" };
         for (int t = 1; t <= 5; t++) {
             int id = t == 2 ? ID_BIOME_CHANGER : ID_BIOME_CHANGER_OTHERS[t == 1 ? 0 : t - 2];
@@ -136,6 +164,17 @@ public final class SkyLiving {
     /** postInit. */
     public static void recipes() {
         if (cpw.mods.fml.common.Loader.isModLoaded("TConstruct")) DeadBushDrying.init(); // any sapling to a Dead Bush
+        // ---- Token of Travel (MV Assembler): a clock, a diamond and a compass with gold plates ----
+        if (travelToken != null) GTValues.RA.stdBuilder()
+            .itemInputs(
+                new ItemStack(net.minecraft.init.Items.clock),
+                new ItemStack(net.minecraft.init.Items.compass),
+                ore(OrePrefixes.gem, Materials.Diamond, 1),
+                ore(OrePrefixes.plate, Materials.Gold, 6))
+            .itemOutputs(new ItemStack(travelToken))
+            .duration(20 * 20)
+            .eut(TierEU.RECIPE_MV)
+            .addTo(RecipeMaps.assemblerRecipes);
         // ---- Biome Changers (Assembler, each at its own tier) ----
         ItemList[] hulls = { null, ItemList.Hull_LV, ItemList.Hull_MV, ItemList.Hull_HV, ItemList.Hull_EV,
             ItemList.Hull_IV };
@@ -307,27 +346,23 @@ public final class SkyLiving {
             new ItemStack(Items.dye, 4, 0),
             rbm(4));
 
-        // ---- Biome Shrine rituals (NEI): the catalyst and its ring's two blocks ----
-        if (shrine != null) for (int i = 0; i < ItemBiomeCatalyst.NAMES.length; i++) {
-            if (ItemBiomeCatalyst.retired(i)) continue;
-            BiomeShrine.Kind[] k = BiomeShrine.ring(i);
-            if (k == null) continue;
-            ItemStack c = new ItemStack(biomeCatalyst, BiomeShrine.CATALYSTS[0], i);
-            ItemStack a = k[0].display(), b = k[1].display();
-            GTValues.RA.stdBuilder()
-                .itemInputs(c, a, b)
-                .duration(BiomeShrine.RINGS[0] * 16 * TileBiomeShrine.TICKS_PER_BLOCK + TileBiomeShrine.CHARGE_TICKS)
-                .eut(0)
-                .setNEIDesc(
-                    com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.nei(
-                        "Biome: " + ItemBiomeCatalyst.biome(c).biomeName,
-                        "5x5 ring: 8 each, any order",
-                        BiomeShrine.CATALYSTS[1] + " + 7x7 ring: 2x2 chunks",
-                        BiomeShrine.CATALYSTS[2] + " + 9x9 ring: 3x3 chunks"))
-                .fake()
-                .ignoreCollision()
-                .addTo(BIOME_CHANGER);
-        }
+        // ---- Token of Travel (NEI): walked from empty to full ----
+        if (travelToken != null) GTValues.RA.stdBuilder()
+            .itemInputs(new ItemStack(travelToken))
+            .itemOutputs(ItemTravelToken.charged())
+            .duration(0)
+            .eut(0)
+            .setNEIDesc(
+                com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.nei(
+                    String.format("Walk %,d blocks", ItemTravelToken.FULL),
+                    "Not riding, flying or swimming",
+                    "One token fills at a time",
+                    "A shrine ritual uses it up"))
+            .fake()
+            .ignoreCollision()
+            .addTo(TRAVEL_TOKEN);
+
+        // (Biome Shrine rituals: NEI shows them in 3D, RitualPreview; no flat pages)
 
         // ---- Biome Changer runs (without Thaumcraft): as many catalysts a chunk as the shrine's single chunk ----
         if (shrine == null) for (int i = 0; i < ItemBiomeCatalyst.NAMES.length; i++) {

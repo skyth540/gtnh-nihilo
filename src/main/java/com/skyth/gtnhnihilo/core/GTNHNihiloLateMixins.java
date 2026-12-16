@@ -25,8 +25,24 @@ public class GTNHNihiloLateMixins implements ILateMixinLoader {
             mixins.add("MixinImportPonderElementCompiler_Loop");
             mixins.add("MixinLytGuidebookScene_Loop");
         }
+        if (loadedMods.contains("gregtech") && loadedMods.contains("NotEnoughItems")
+            && cpw.mods.fml.relauncher.FMLLaunchHandler.side()
+                .isClient()) {
+            // NEI's ore vein page shows each vein's Sifter circuit
+            mixins.add("AccessorVeinStatRecipe");
+            mixins.add("MixinVeinStatRecipe_SifterCircuit");
+            mixins.add("MixinPluginGT5VeinStat_SifterCircuit");
+        }
+        // NEI lists this mod's items in a fixed order, sluices and meshes together
+        if (loadedMods.contains("NotEnoughItems") && cpw.mods.fml.relauncher.FMLLaunchHandler.side()
+            .isClient()) mixins.add("MixinItemSorter_NihiloOrder");
         // any sapling dries into a Dead Bush on the drying rack
         if (loadedMods.contains("TConstruct")) mixins.add("MixinDryingRecipe_AnySapling");
+        // planet stones from the Rock Breaker and the Boldarnator only on their own planet
+        if (loadedMods.contains("gregtech")) {
+            mixins.add("MixinMTERockBreaker_PlanetStone");
+            mixins.add("MixinProcessingLogic_PlanetStone");
+        }
         return mixins;
     }
 }

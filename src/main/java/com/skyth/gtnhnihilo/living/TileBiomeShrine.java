@@ -17,7 +17,8 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 
 /**
- * Biome Shrine: holds Biome Catalysts and runs the ritual. A wand starts it: the shrine charges, then lightning in the
+ * Biome Shrine: holds a Token of Travel in the middle and Biome Catalysts around it, and runs the ritual. Each ritual
+ * uses up one full token. A wand starts it: the shrine charges, then lightning in the
  * biome's colour and explosions take the rings away one block at a time, the chunks turn into the catalyst's biome, and
  * fireworks go up from the middle of every changed chunk.
  */
@@ -26,9 +27,15 @@ public class TileBiomeShrine extends TileEntity
 
     /** 7 s of charging, a ring block every 0.3 s, then one volley of fireworks over the changed chunks. */
     public static final int CHARGE_TICKS = 140, TICKS_PER_BLOCK = 6, FINALE_TICKS = 60;
+    /** Length of the biome change sound (the dragon's death crackle): it ends as the chunk changes. */
+    public static final int SOUND_TICKS = 156;
+    /** Ticks the final bolt stays lit. */
+    public static final int FINAL_BOLT_TICKS = 60;
 
     /** The catalysts on the shrine (one type, up to {@link BiomeShrine#MAX_CATALYSTS}). */
     public ItemStack catalysts;
+    /** The Token of Travel in the middle (one; a ritual needs it full and uses it up). */
+    public ItemStack token;
 
     /** Ritual state: -1 idle, otherwise ticks since it started. */
     private int ticks = -1;
@@ -51,6 +58,14 @@ public class TileBiomeShrine extends TileEntity
 
     /** Puts catalysts from the player's hand on the shrine; returns how many were taken. */
     public int insert(ItemStack held) {
+        if (!busy() && held != null && held.getItem() instanceof ItemTravelToken) {
+            if (token != null) return 0;
+            token = held.copy();
+            token.stackSize = 1;
+            held.stackSize--;
+            changed();
+            return 1;
+        }
         if (busy() || ItemBiomeCatalyst.biome(held) == null || ItemBiomeCatalyst.retired(held.getItemDamage()))
             return 0;
         if (catalysts != null && catalysts.getItemDamage() != held.getItemDamage()) return 0;
@@ -66,11 +81,15 @@ public class TileBiomeShrine extends TileEntity
         return n;
     }
 
-    /** Takes the catalysts back off the shrine, in normal-size stacks (empty if none, or a ritual is running). */
+    /**
+     * Takes the token and catalysts back off the shrine, catalysts in normal-size stacks (empty while a ritual runs).
+     */
     public java.util.List<ItemStack> takeAll() {
-        if (busy() || catalysts == null) return java.util.Collections.emptyList();
+        if (busy() || (catalysts == null && token == null)) return java.util.Collections.emptyList();
         java.util.List<ItemStack> out = stacks(catalysts);
+        if (token != null) out.add(0, token);
         catalysts = null;
+        token = null;
         changed();
         return out;
     }
@@ -94,6 +113,14 @@ public class TileBiomeShrine extends TileEntity
         if (busy()) return false;
         if (worldObj.provider.dimensionId != 0) return tell(player, "gtnhnihilo.shrine.overworld");
         if (catalysts == null) return tell(player, "gtnhnihilo.shrine.empty");
+        if (token == null) return tell(player, "gtnhnihilo.shrine.token");
+        if (!ItemTravelToken.full(token)) {
+            if (player != null) player.addChatMessage(
+                new ChatComponentTranslation(
+                    "gtnhnihilo.shrine.token_walk",
+                    ItemTravelToken.FULL - ItemTravelToken.steps(token)));
+            return false;
+        }
         int t = catalysts.getItemDamage();
         int s = BiomeShrine.size(worldObj, xCoord, yCoord, zCoord, t, count());
         if (s < 0) {
@@ -133,6 +160,9 @@ public class TileBiomeShrine extends TileEntity
         int c = BiomeShrine.color(type);
         double r = ((c >> 16) & 255) / 255.0, g = ((c >> 8) & 255) / 255.0, b = (c & 255) / 255.0;
         double cx = xCoord + 0.5, cy = yCoord + 1.2, cz = zCoord + 0.5;
+        // the dragon's death crackle, timed to end as the chunk changes (right before the fireworks)
+        if (ticks == Math.max(0, CHARGE_TICKS + ring.size() * TICKS_PER_BLOCK - SOUND_TICKS))
+            MTEBiomeChanger.playBiomeSound(w, cx, cy, cz);
         if (ticks < CHARGE_TICKS) {
             // a spiral closing in on the shrine, in the ring's two colours
             int[] two = ringColours(c);
@@ -268,7 +298,10 @@ public class TileBiomeShrine extends TileEntity
         BiomeGenBase target = ItemBiomeCatalyst.biome(used);
         finaleChunks.clear();
         for (int[] ch : BiomeShrine.chunks(xCoord, zCoord, size)) {
-            if (target != null) MTEBiomeChanger.setChunkBiome(w, ch[0], ch[1], target);
+            if (target != null) {
+                ShrineDecay.record(w, ch[0], ch[1], target);
+                MTEBiomeChanger.setChunkBiome(w, ch[0], ch[1], target);
+            }
             finaleChunks.add(ch);
         }
         com.skyth.gtnhnihilo.GTNHNihilo.LOG.info(
@@ -283,10 +316,18 @@ public class TileBiomeShrine extends TileEntity
         for (; spent < BiomeShrine.CATALYSTS[size] && catalysts != null; spent++)
             if (--catalysts.stackSize <= 0) catalysts = null;
         spent = 0;
+        token = null; // walked out
         w.playSoundEffect(cx, cy, cz, "random.explode", 4.0F, 0.6F);
         w.playSoundEffect(cx, cy, cz, "random.explode", 4.0F, 0.8F);
         w.func_147487_a("hugeexplosion", cx, cy, cz, 3, 1.0, 0.5, 1.0, 0);
-        com.skyth.gtnhnihilo.Net.bolt(w, cx, yCoord + 1, cz, boltColour(w));
+        // the final note: a giant bolt on the shrine (six side by side) that stays lit for 3 seconds, and a loud
+        // thunderclap heard at full volume from far away (volume over 1 only widens the range)
+        int bolt = boltColour(w);
+        for (int k = 0; k < 6; k++) com.skyth.gtnhnihilo.Net
+            .bolt(w, cx + (k % 3 - 1) * 0.35, yCoord + 1, cz + (k / 3 - 0.5) * 0.35, bolt, 512, FINAL_BOLT_TICKS);
+        w.playSoundEffect(cx, cy, cz, "gtnhnihilo:ritual_thunder", 10000.0F, 1.0F);
+        w.playSoundEffect(cx, cy, cz, "gtnhnihilo:ritual_thunder", 10000.0F, 0.85F);
+        w.playSoundEffect(cx, cy, cz, "ambient.weather.thunder", 10000.0F, 0.7F);
         finale = 0;
         changed();
     }
@@ -387,6 +428,7 @@ public class TileBiomeShrine extends TileEntity
     public void writeToNBT(NBTTagCompound nbt) {
         super.writeToNBT(nbt);
         if (catalysts != null) nbt.setTag("catalysts", catalysts.writeToNBT(new NBTTagCompound()));
+        if (token != null) nbt.setTag("token", token.writeToNBT(new NBTTagCompound()));
         // a ritual cut short by a save gives back what it had spent
         if (busy() && finale < 0 && spent > 0 && used != null) {
             ItemStack back = used.copy();
@@ -399,6 +441,7 @@ public class TileBiomeShrine extends TileEntity
     public void readFromNBT(NBTTagCompound nbt) {
         super.readFromNBT(nbt);
         catalysts = nbt.hasKey("catalysts") ? ItemStack.loadItemStackFromNBT(nbt.getCompoundTag("catalysts")) : null;
+        token = nbt.hasKey("token") ? ItemStack.loadItemStackFromNBT(nbt.getCompoundTag("token")) : null;
         if (nbt.hasKey("refund") && (worldObj == null || !worldObj.isRemote)) {
             ItemStack back = ItemStack.loadItemStackFromNBT(nbt.getCompoundTag("refund"));
             if (back != null) {

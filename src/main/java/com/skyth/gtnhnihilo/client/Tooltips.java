@@ -101,10 +101,10 @@ public class Tooltips {
         tt.add(G + tr("gtnhnihilo.tt.shrine.use"));
         tt.add(G + tr("gtnhnihilo.tt.shrine.take"));
         tt.add(G + tr("gtnhnihilo.tt.shrine.size1", GO + n[0] + G));
-        tt.add(G + tr("gtnhnihilo.tt.shrine.size2", GO + n[1] + G));
-        tt.add(G + tr("gtnhnihilo.tt.shrine.size3", GO + n[2] + G));
         tt.add(G + tr("gtnhnihilo.tt.shrine.ring"));
         tt.add(G + tr("gtnhnihilo.tt.shrine.used"));
+        if (com.skyth.gtnhnihilo.Config.shrineChangeDays > 0)
+            tt.add(G + tr("gtnhnihilo.tt.shrine.wears", GO + com.skyth.gtnhnihilo.Config.shrineChangeDays + G));
         tt.add(G + tr("gtnhnihilo.tt.shrine.where"));
     }
 

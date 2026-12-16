@@ -34,13 +34,25 @@ Each dimension's stone forms when flowing lava touches that place's own fluid, t
 
 NEI lists every row:
 
-&[Stone Generators in NEI](nei:handler?handlerId=gtnhnihilo.recipe.stonegen)
+&[In-World Quenching in NEI](nei:handler?handlerId=gtnhnihilo.recipe.stonegen)
 
 ## Rules
 
 - Flowing lava makes the stone. A lava **source** block touching the fluid makes obsidian, as in vanilla.
 - For End stone and planet stone the fluid must be a **source** block, and it is used up after a few blocks. Water and blood are never used up.
-- Outside its own dimension, Chorus Juice acts like water (cobblestone, never used up). The other planet fluids boil away when you pour them out somewhere else, and the bucket is still emptied.
+- Outside its own dimension, Chorus Juice acts like water (cobblestone, never used up).
+- Sulfuric acid, hydrofluoric acid, chlorobenzene, salt water, extra heavy oil and Unknown Water stay liquid in the Overworld, the Twilight Forest and the Nether (salt water boils in the Nether, like water). There, flowing lava or molten metal touching them makes cobblestone, and they are never used up. On other planets they boil away.
+- Molten metals stay liquid anywhere. The liquefied gases only stay liquid on their own body. Anything that boils away still empties the bucket.
+
+## Swimming in them
+
+- **Acids:** hurt, and give Poison, Nausea and Blindness.
+- **Chlorobenzene:** Poison and Nausea.
+- **Extra heavy oil:** Slowness and Blindness.
+- **Unknown Water:** Nausea and Weakness.
+- **Salt water:** Hunger.
+- **Liquefied gases:** freeze you, and give Slowness. Fluorine and hydrogen sulfide also poison.
+- **Molten metals:** burn like lava.
 
 ## Where the fluids come from
 
@@ -57,3 +69,9 @@ A [Stone Barrel](../stone_age/barrels.md) holding lava (or the body's molten met
 ## In the Steam Stone Generator
 
 Cobblestone and netherrack can be made in bulk in the [Steam Stone Generator](../steam/steam_stone_generator.md). For stone, smelt the cobblestone.
+
+## In the Rock Breaker and the Boldarnator
+
+On a planet or moon, a Rock Breaker with circuit 8 makes that body's stone. The body's fluid touches one side and its hot fluid another, as for cobblestone, and neither is used up. If the body's fluid is a gas, use its liquid from the Vacuum Freezer, as in the world. It only makes the stone of the world it stands in.
+
+The Boldarnator does the same with circuit 8 and 1 L of each fluid in its input hatches per stone. NEI shows each body's pair under both machines.

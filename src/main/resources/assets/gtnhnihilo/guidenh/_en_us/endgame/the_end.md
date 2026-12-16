@@ -33,4 +33,4 @@ The End is void, but its bosses still spawn:
 - **The Ender Dragon** spawns over 0, 0 as usual. Killing it builds the exit portal and the egg.
 - **Draconic Evolution's chaos islands** still generate, with their crystals and the Chaos Guardian. GregTech's Chaos Locator finds them.
 
-End Powder, Endium, Instability Orbs and the End's ores wash out of [Crushed End Stone](../sifting/crushed_blocks.md). Hardcore Ender Expansion mobs come from the [Genesis Chamber](../living/genesis_chamber.md).
+End Powder, Endium, Instability Orbs and the End's ores come out of [Crushed End Stone](../sifting/crushed_blocks.md) in an HV Sifter ([Sifter Veins](../sifting/sifter_veins.md)). Hardcore Ender Expansion mobs come from the [Genesis Chamber](../living/genesis_chamber.md).

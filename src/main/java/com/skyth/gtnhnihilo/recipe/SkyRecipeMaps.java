@@ -117,35 +117,96 @@ public final class SkyRecipeMaps {
         }
     }
 
-    /** Biome Shrine: the catalyst under "On the shrine", the ring's two blocks apart under "Ring". */
+    /**
+     * Biome Shrine ritual, seen from above: a 5x5 grid with the Token of Travel in the middle, the 8 catalysts around
+     * it
+     * (they float around the token on the shrine) and the 5x5 ring of the biome's two blocks on the outside, half of
+     * each. The shrine block is drawn large beside it. The recipe holds token, catalysts, block, block; NEI shows the
+     * 25 stacks of {@link #ritual}. (The Biome Changer, without Thaumcraft, shows only its catalyst.)
+     */
     public static class ShrineFrontend extends HandFrontend {
 
-        private static final int CATALYST_X = 36, RING_X = 96, ITEM_Y = 16;
+        /** Top-left of the grid's first slot; NEI item positions are one in from the slot's corner. */
+        private static final int GRID_X = 12, GRID_Y = 3, SHRINE_X = 118, SHRINE_Y = 22;
+        public static final int SLOTS = 25;
 
         public ShrineFrontend(BasicUIPropertiesBuilder ui, NEIRecipePropertiesBuilder nei) {
             super(ui, nei);
         }
 
+        /** Grid cells in stack order: middle, the 8 around it, then the outer ring clockwise from the top left. */
+        private static final int[][] CELLS = cells();
+
+        private static int[][] cells() {
+            java.util.List<int[]> l = new java.util.ArrayList<>();
+            l.add(new int[] { 2, 2 });
+            int[][] inner = { { 1, 1 }, { 2, 1 }, { 3, 1 }, { 3, 2 }, { 3, 3 }, { 2, 3 }, { 1, 3 }, { 1, 2 } };
+            java.util.Collections.addAll(l, inner);
+            for (int x = 0; x < 4; x++) l.add(new int[] { x, 0 });
+            for (int y = 0; y < 4; y++) l.add(new int[] { 4, y });
+            for (int x = 4; x > 0; x--) l.add(new int[] { x, 4 });
+            for (int y = 4; y > 0; y--) l.add(new int[] { 0, y });
+            return l.toArray(new int[0][]);
+        }
+
+        /**
+         * The 25 stacks NEI shows for a ritual (token, catalyst, block A, block B): one catalyst a cell, A and B in
+         * turn.
+         */
+        public static ItemStack[] ritual(gregtech.api.util.GTRecipe r) {
+            if (r.mInputs == null || r.mInputs.length < 4) return r.mInputs;
+            ItemStack[] out = new ItemStack[SLOTS];
+            out[0] = r.mInputs[0];
+            for (int i = 1; i <= 8; i++) {
+                out[i] = r.mInputs[1].copy();
+                out[i].stackSize = 1;
+            }
+            for (int i = 9; i < SLOTS; i++) {
+                out[i] = r.mInputs[(i - 9) % 2 == 0 ? 2 : 3].copy();
+                out[i].stackSize = 1;
+            }
+            return out;
+        }
+
         @Override
         public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getItemInputPositions(int count) {
             java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> l = new java.util.ArrayList<>();
-            l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(CATALYST_X + 4, ITEM_Y + 10));
-            for (int i = 1; i < count; i++)
-                l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(RING_X + 4 + 18 * (i - 1), ITEM_Y + 10));
+            if (count < 4) { // Biome Changer: the catalyst alone, in the middle of where the grid would be
+                l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(GRID_X + 1 + 36, GRID_Y + 1 + 36));
+                return l;
+            }
+            for (int i = 0; i < Math.min(count, CELLS.length); i++) l.add(
+                new com.gtnewhorizons.modularui.api.math.Pos2d(
+                    GRID_X + 1 + 18 * CELLS[i][0],
+                    GRID_Y + 1 + 18 * CELLS[i][1]));
             return l;
         }
 
         @Override
         public void drawNEIOverlays(gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe r) {
             super.drawNEIOverlays(r);
-            if (r.mRecipe.mInputs.length < 3) return;
-            centred(StatCollector.translateToLocal("gtnhnihilo.nei.shrine_catalyst"), CATALYST_X + 8);
-            centred(StatCollector.translateToLocal("gtnhnihilo.nei.shrine_ring"), RING_X + 17);
-        }
-
-        private static void centred(String s, int x) {
-            net.minecraft.client.gui.FontRenderer f = net.minecraft.client.Minecraft.getMinecraft().fontRenderer;
-            f.drawString(s, x - f.getStringWidth(s) / 2, ITEM_Y - 11, 0x404040);
+            if (r.mRecipe.mInputs.length < 4 || com.skyth.gtnhnihilo.living.SkyLiving.shrine == null) return;
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+            ItemStack shrine = new ItemStack(com.skyth.gtnhnihilo.living.SkyLiving.shrine);
+            org.lwjgl.opengl.GL11.glPushMatrix();
+            org.lwjgl.opengl.GL11.glTranslatef(SHRINE_X, SHRINE_Y, 0);
+            org.lwjgl.opengl.GL11.glScalef(3f, 3f, 1f);
+            net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
+            org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL12.GL_RESCALE_NORMAL);
+            new net.minecraft.client.renderer.entity.RenderItem()
+                .renderItemAndEffectIntoGUI(mc.fontRenderer, mc.getTextureManager(), shrine, 0, 0);
+            net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
+            org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL12.GL_RESCALE_NORMAL);
+            org.lwjgl.opengl.GL11.glPopMatrix();
+            // the name under it, centred; one word a line when it would run past the page's edge (x 166)
+            String name = shrine.getDisplayName();
+            int centre = SHRINE_X + 24, y = SHRINE_Y + 54;
+            String[] lines = mc.fontRenderer.getStringWidth(name) / 2 > 166 - centre ? name.split(" ")
+                : new String[] { name };
+            for (String line : lines) {
+                mc.fontRenderer.drawString(line, centre - mc.fontRenderer.getStringWidth(line) / 2, y, 0x404040);
+                y += 10;
+            }
         }
     }
 
@@ -216,6 +277,8 @@ public final class SkyRecipeMaps {
             for (ItemStack in : recipe.mRecipe.mInputs)
                 if (in != null && in.getItem() == stack.getItem() && in.getItemDamage() == stack.getItemDamage()) {
                     for (String line : desc) tooltip.add(net.minecraft.util.EnumChatFormatting.YELLOW + line);
+                    String[] n = NOTES.get(recipe.mRecipe);
+                    if (n != null) for (String line : n) tooltip.add(net.minecraft.util.EnumChatFormatting.GRAY + line);
                     break;
                 }
             return tooltip;
@@ -323,6 +386,66 @@ public final class SkyRecipeMaps {
                                     .setAlignment(codechicken.nei.NEIClientUtils.Alignment.BottomLeft));
                         f.customBadge = badges;
                     }
+            ItemStack w = world(r.mRecipe);
+            if (w != null) r.mInputs.add(
+                new gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack(
+                    r,
+                    w,
+                    false,
+                    DimensionRow.itemX(),
+                    DIM_ITEM_Y));
+        }
+
+        @Override
+        public void drawNEIOverlays(gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe r) {
+            super.drawNEIOverlays(r);
+            if (world(r.mRecipe) != null) DimensionRow.draw(DIM_ITEM_Y);
+        }
+    }
+
+    /**
+     * In-World Quenching: the two fluids, the arrow and the stone in one row, and for a stone of one dimension the
+     * "Required dimension" line under them, like the other pages.
+     */
+    @ParametersAreNonnullByDefault
+    public static class InWorldFrontend extends HandFrontend {
+
+        private static final int DIM_ITEM_Y = 44;
+
+        public InWorldFrontend(BasicUIPropertiesBuilder ui, NEIRecipePropertiesBuilder nei) {
+            super(ui, nei);
+        }
+
+        @Override
+        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getFluidInputPositions(int count) {
+            java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> l = new java.util.ArrayList<>();
+            for (int i = 0; i < count; i++)
+                l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(52 - 18 * (count - 1 - i), 24));
+            return l;
+        }
+
+        @Override
+        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getItemOutputPositions(int count) {
+            return java.util.Collections.singletonList(new com.gtnewhorizons.modularui.api.math.Pos2d(106, 24));
+        }
+
+        /** True when the stone forms in one dimension only, shown by its icon instead of in words. */
+        static boolean oneWorld(StoneGenTable.Row r) {
+            return StoneGenTable.NETHER.equals(r.where) || StoneGenTable.END.equals(r.where) || r.body() != null;
+        }
+
+        static ItemStack world(gregtech.api.util.GTRecipe r) {
+            String where = r.getMetadata(com.skyth.gtnhnihilo.steam.SkySteam.WHERE);
+            if (where == null) return null;
+            if (StoneGenTable.NETHER.equals(where)) return dimension("Ne");
+            if (StoneGenTable.END.equals(where)) return dimension("ED");
+            com.skyth.gtnhnihilo.world.PlanetStones.Body b = com.skyth.gtnhnihilo.world.PlanetStones.byName(where);
+            return b == null ? null : com.skyth.gtnhnihilo.voidmine.VoidTables.display(b.dimName);
+        }
+
+        @Override
+        public void prepareRecipe(gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe r) {
+            super.prepareRecipe(r);
             ItemStack w = world(r.mRecipe);
             if (w != null) r.mInputs.add(
                 new gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack(
@@ -450,9 +573,15 @@ public final class SkyRecipeMaps {
         .maxIO(0, 1, 2, 0)
         .minInputs(0, 1)
         .progressBar(GTUITextures.PROGRESSBAR_ARROW, ProgressBar.Direction.RIGHT)
-        .frontend(HandFrontend::new)
-        .neiHandlerInfo(b -> b.setDisplayStack(new ItemStack(Items.lava_bucket)))
+        .frontend(InWorldFrontend::new)
+        .neiHandlerInfo(b -> b.setDisplayStack(worldIcon()))
         .build();
+
+    /** Biomes O' Plenty's globe (its creative tab icon), or a grass block without it. */
+    private static ItemStack worldIcon() {
+        net.minecraft.item.Item earth = cpw.mods.fml.common.registry.GameRegistry.findItem("BiomesOPlenty", "food");
+        return earth != null ? new ItemStack(earth, 1, 7) : new ItemStack(net.minecraft.init.Blocks.grass);
+    }
 
     public static final RecipeMap<RecipeMapBackend> CRUCIBLE = RecipeMapBuilder.of("gtnhnihilo.recipe.crucible")
         .maxIO(1, 0, 0, 1)
@@ -480,7 +609,10 @@ public final class SkyRecipeMaps {
         .progressBar(GTUITextures.PROGRESSBAR_ARROW, ProgressBar.Direction.RIGHT)
         .progressBarPos(78, 24)
         .frontend(HeatFrontend::new)
-        .neiHandlerInfo(b -> b.setDisplayStack(new ItemStack(Blocks.torch)))
+        .neiHandlerInfo(
+            b -> b.setDisplayStack(
+                net.minecraft.item.Item.getItemFromBlock(Blocks.fire) != null ? new ItemStack(Blocks.fire)
+                    : new ItemStack(Items.flint_and_steel)))
         .build();
 
     public static final RecipeMap<RecipeMapBackend> IN_WATER = RecipeMapBuilder.of("gtnhnihilo.recipe.inwater")
@@ -606,7 +738,7 @@ public final class SkyRecipeMaps {
                 .fluidOutputs(new FluidStack(m.fluid, m.amount))
                 .duration(m.amount * CrucibleRegistry.FIRE_TICKS / 1000) // time shown: over fire
                 .eut(0)
-                .setNEIDesc(nei("Needs a torch or fire below. Time shown is over fire; a torch takes 6 times as long."))
+                .setNEIDesc(nei("Needs fire or a torch below.", "Time is with fire. A torch is 6x slower."))
                 .fake()
                 .addTo(CRUCIBLE_FIRED);
             else GTValues.RA.stdBuilder()
@@ -706,11 +838,10 @@ public final class SkyRecipeMaps {
                     .itemOutputs(out)
                     .duration(20)
                     .eut(0)
+                    .metadata(com.skyth.gtnhnihilo.steam.SkySteam.WHERE, r.where)
                     .setNEIDesc(
                         nei(
-                            "In the world, " + r.place()
-                                + " only: flowing "
-                                + hotName
+                            (InWorldFrontend.oneWorld(r) ? "Flowing " : capital(r.place()) + ": flowing ") + hotName
                                 + " touching "
                                 + article(catName)
                                 + " "
@@ -775,6 +906,7 @@ public final class SkyRecipeMaps {
     private static void addSluice(DropTable t) {
         boolean lava = t.fluid == FluidRegistry.LAVA;
         for (int tier = t.minTier(); tier <= ItemMesh.MAX_TIER; tier++) {
+            if (ItemMesh.retired(tier)) continue;
             List<ItemStack> outs = new ArrayList<>();
             List<Integer> chances = new ArrayList<>();
             for (DropTable.Drop d : t.getDrops()) {
@@ -926,5 +1058,9 @@ public final class SkyRecipeMaps {
                 .ignoreCollision()
                 .addTo(map);
         }
+    }
+
+    private static String capital(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 }

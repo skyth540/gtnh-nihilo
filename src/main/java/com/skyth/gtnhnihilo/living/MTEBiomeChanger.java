@@ -98,7 +98,15 @@ public class MTEBiomeChanger extends MTEBasicMachineWithRecipe {
         BiomeGenBase[] all = BiomeGenBase.getBiomeGenArray();
         BiomeGenBase b = pendingBiome < all.length ? all[pendingBiome] : null;
         pendingBiome = -1;
-        if (b != null) setChunkBiome(te.getWorld(), te.getXCoord() >> 4, te.getZCoord() >> 4, b);
+        if (b == null) return;
+        ShrineDecay.record(te.getWorld(), te.getXCoord() >> 4, te.getZCoord() >> 4, b);
+        setChunkBiome(te.getWorld(), te.getXCoord() >> 4, te.getZCoord() >> 4, b);
+        playBiomeSound(te.getWorld(), te.getXCoord() + 0.5, te.getYCoord() + 0.5, te.getZCoord() + 0.5);
+    }
+
+    /** The end of the Ender Dragon's death, once per change (not per chunk). */
+    public static void playBiomeSound(World w, double x, double y, double z) {
+        w.playSoundEffect(x, y, z, "gtnhnihilo:biome_change", 4.0F, 1.0F);
     }
 
     @Override
@@ -133,6 +141,24 @@ public class MTEBiomeChanger extends MTEBasicMachineWithRecipe {
         c.setChunkModified();
         // clients redraw only chunks where a block changes, so tell them directly: they set the biome and redraw
         if (w instanceof net.minecraft.world.WorldServer ws) com.skyth.gtnhnihilo.Net.biome(ws, cx, cz, b.biomeID);
+    }
+
+    /**
+     * Sets only the columns that have biome {@code from} to {@code to}, then resends the chunk to the players who see
+     * it (the biome packet covers whole chunks only).
+     */
+    public static void setColumns(World w, int cx, int cz, BiomeGenBase from, BiomeGenBase to) {
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+            int bx = (cx << 4) + x, bz = (cz << 4) + z;
+            if (w.getBiomeGenForCoords(bx, bz) == from) setBiome(w, bx, bz, to);
+        }
+        Chunk c = w.getChunkFromChunkCoords(cx, cz);
+        c.setChunkModified();
+        if (w instanceof net.minecraft.world.WorldServer ws) for (Object o : ws.playerEntities)
+            if (o instanceof net.minecraft.entity.player.EntityPlayerMP p && ws.getPlayerManager()
+                .isPlayerWatchingChunk(p, cx, cz))
+                p.playerNetServerHandler
+                    .sendPacket(new net.minecraft.network.play.server.S21PacketChunkData(c, true, 65535));
     }
 
     /** Client side: writes the chunk's biome and redraws it at once. */

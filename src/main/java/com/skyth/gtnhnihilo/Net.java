@@ -27,8 +27,18 @@ public final class Net {
 
     /** Shows a lightning bolt in the given colour to players within 160 blocks. Only for show. */
     public static void bolt(WorldServer w, double x, double y, double z, int colour) {
+        bolt(w, x, y, z, colour, 160);
+    }
+
+    /** A coloured bolt for players within range blocks. */
+    public static void bolt(WorldServer w, double x, double y, double z, int colour, int range) {
+        bolt(w, x, y, z, colour, range, 0);
+    }
+
+    /** A coloured bolt for players within range blocks that stays lit for linger ticks, crackling. */
+    public static void bolt(WorldServer w, double x, double y, double z, int colour, int range, int linger) {
         for (Object o : w.playerEntities) if (o instanceof EntityPlayerMP p && p.playerNetServerHandler != null
-            && p.getDistanceSq(x, y, z) < 160 * 160) CHANNEL.sendTo(new Bolt(x, y, z, colour), p);
+            && p.getDistanceSq(x, y, z) < (double) range * range) CHANNEL.sendTo(new Bolt(x, y, z, colour, linger), p);
     }
 
     /** A firework burst in the air with no rocket (no launch sound, no trail), for players within 160 blocks. */
@@ -121,15 +131,16 @@ public final class Net {
     public static class Bolt implements IMessage {
 
         double x, y, z;
-        int colour;
+        int colour, linger;
 
         public Bolt() {}
 
-        Bolt(double x, double y, double z, int colour) {
+        Bolt(double x, double y, double z, int colour, int linger) {
             this.x = x;
             this.y = y;
             this.z = z;
             this.colour = colour;
+            this.linger = linger;
         }
 
         @Override
@@ -138,6 +149,7 @@ public final class Net {
             y = buf.readDouble();
             z = buf.readDouble();
             colour = buf.readInt();
+            linger = buf.readInt();
         }
 
         @Override
@@ -146,13 +158,14 @@ public final class Net {
             buf.writeDouble(y);
             buf.writeDouble(z);
             buf.writeInt(colour);
+            buf.writeInt(linger);
         }
 
         public static class Handler implements IMessageHandler<Bolt, IMessage> {
 
             @Override
             public IMessage onMessage(Bolt m, MessageContext ctx) {
-                GTNHNihilo.proxy.colouredBolt(m.x, m.y, m.z, m.colour);
+                GTNHNihilo.proxy.colouredBolt(m.x, m.y, m.z, m.colour, m.linger);
                 return null;
             }
         }

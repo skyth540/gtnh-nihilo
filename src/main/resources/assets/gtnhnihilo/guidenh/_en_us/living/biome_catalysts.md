@@ -30,7 +30,7 @@ bindings:
   <ItemImage id="gtnhnihilo:biome_catalyst:8" />
 </Row>
 
-A Biome Catalyst holds one biome. The [Biome Shrine](biome_shrine.md) uses them up to turn chunks into that biome.
+A Biome Catalyst holds one biome. The [Biome Shrine](biome_shrine.md) uses them up to turn a chunk into that biome.
 
 Every catalyst is an **MV Mixer** recipe, 30 seconds, that makes 2: 4 <ItemLink id="gtnhnihilo:reclamation_bone_meal" />, 4 each of two infused dusts, and a stack of the biome's own blocks and plants. A chunk takes 8 catalysts.
 

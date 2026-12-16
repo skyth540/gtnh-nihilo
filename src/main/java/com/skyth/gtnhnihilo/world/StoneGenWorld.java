@@ -42,11 +42,11 @@ public final class StoneGenWorld {
     public static boolean mix(World w, int x, int y, int z) {
         if (w == null || w.provider == null) return false;
         List<StoneGenTable.Row> rows = StoneGenTable.inWorldRows(w);
-        if (rows.isEmpty()) return false;
         Block self = w.getBlock(x, y, z);
         Fluid hot = fluidOf(self);
         if (hot == null) return false;
         boolean source = w.getBlockMetadata(x, y, z) == 0;
+        if (rows.isEmpty()) return cobble(w, x, y, z, self, hot, source);
         for (StoneGenTable.Row r : rows) {
             if (r.hotFluid() != hot) continue;
             for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
@@ -73,6 +73,28 @@ public final class StoneGenWorld {
                 if (!source && !r.cheap() && w.rand.nextInt(r.perBucket) == 0) w.setBlockToAir(nx, ny, nz);
                 return true;
             }
+        }
+        return cobble(w, x, y, z, self, hot, source);
+    }
+
+    /**
+     * No row of this world took it: lava or a molten metal touching a room-temperature liquid (sulfuric acid in the
+     * Overworld, molten lead off Io) mixes like lava and water. Flowing makes cobblestone, a lava source obsidian; the
+     * liquid stays.
+     */
+    private static boolean cobble(World w, int x, int y, int z, Block self, Fluid hot, boolean source) {
+        if (!com.skyth.gtnhnihilo.content.FluidNature.hot(hot)) return false;
+        for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
+            Fluid n = fluidOf(w.getBlock(x + d.offsetX, y + d.offsetY, z + d.offsetZ));
+            if (!com.skyth.gtnhnihilo.content.FluidNature.roomTemperature(n)) continue;
+            if (w.isRemote) return true;
+            Block out;
+            if (!source) out = Blocks.cobblestone;
+            else if (self == Blocks.lava || self == Blocks.flowing_lava) out = Blocks.obsidian;
+            else return false; // a molten metal source: nothing, as on its planet
+            w.setBlock(x, y, z, out, 0, 3);
+            fizz(w, x, y, z);
+            return true;
         }
         return false;
     }

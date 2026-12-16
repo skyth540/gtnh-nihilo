@@ -14,11 +14,8 @@ import com.skyth.gtnhnihilo.content.ItemMesh;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.TileBarrel;
 
-/**
- * Pool contents the quest book relies on (source gaps from the LV-HV and side-line audits), called from SelfTest
- * (-Dgtnhnihilo.selftest=true): Nether extras, end stone dust, planet stone dusts, the Twilight Reclamation pool and
- * the soul sand barrel.
- */
+import gregtech.api.util.GTUtility;
+
 public final class PoolSelfTest {
 
     public interface Check {
@@ -78,29 +75,43 @@ public final class PoolSelfTest {
     }
 
     public static void run(WorldServer w, EntityPlayer p, int x, int y, int z, Check c) {
-        DropTable gravel = table("gravel"), nether = table("netherrack"), end = table(SieveRegistry.END_TABLE);
+        DropTable gravel = table("gravel"), nether = table("netherrack");
         DropTable sand = table("sand");
         boolean galena = false;
         if (gravel != null) for (DropTable.Drop d : gravel.getDrops())
             galena |= Stacks.matches(d.stack, Stacks.resolve("ore:rawOreGalena", 1));
         c.check(
-            "gravel pool: the Overworld's GT ores (chalcopyrite Twig, magnetite String, small-ore tin as purified), no galena",
-            has(gravel, "ore:rawOreChalcopyrite", ItemMesh.TWIG) && has(gravel, "ore:rawOreMagnetite", ItemMesh.STRING)
-                && has(gravel, "ore:crushedPurifiedTin", ItemMesh.STRING)
+            "gravel pool: the Overworld's GT ores (chalcopyrite String, magnetite Flint, small-ore tin as purified), no galena",
+            has(gravel, "ore:rawOreChalcopyrite", ItemMesh.STRING) && has(gravel, "ore:rawOreMagnetite", ItemMesh.FLINT)
+                && has(gravel, "ore:crushedPurifiedTin", ItemMesh.FLINT)
                 && !galena,
             "");
         c.check(
-            "sand pool: the sand veins (cassiterite sand and oilsands at Twig)",
-            has(sand, "ore:rawOreCassiteriteSand", ItemMesh.TWIG) && has(sand, "ore:rawOreOilsands", ItemMesh.TWIG),
+            "sand pool: cassiterite sand only (oilsands and the other sand veins are the Sifter's)",
+            has(sand, "ore:rawOreCassiteriteSand", ItemMesh.STRING)
+                && !has(sand, "ore:rawOreOilsands", ItemMesh.BRONZE),
             "");
+        ItemStack crushedNether = new ItemStack(
+            SkyContent.crushed,
+            1,
+            com.skyth.gtnhnihilo.content.BlockCrushed.NETHERRACK);
         c.check(
-            "netherrack pool: cobalt + ardite as GT items (not Tinkers ore blocks), realgar small ore as purified ore",
-            hasFirst(nether, ItemMesh.BRONZE, "ore:rawOreCobalt", "ore:crushedCobalt", "ore:dustCobalt")
-                && hasFirst(nether, ItemMesh.BRONZE, "ore:rawOreArdite", "ore:crushedArdite", "ore:dustArdite")
-                && !has(nether, "TConstruct:SearedBrick@1", ItemMesh.BRONZE)
-                && !has(nether, "TConstruct:SearedBrick@2", ItemMesh.BRONZE)
-                && has(nether, "ore:crushedPurifiedRealgar", ItemMesh.STRING),
-            "");
+            "netherrack pool: glowstone, nether quartz and sulfur; cobalt and ardite from the Sifter as GT raw ores",
+            has(nether, "minecraft:glowstone_dust", ItemMesh.FLINT)
+                && has(nether, "ore:rawOreNetherQuartz", ItemMesh.FLINT)
+                && !hasFirst(nether, ItemMesh.BRONZE, "ore:rawOreCobalt", "ore:rawOreArdite")
+                && SifterSelfTest.sifts(crushedNether, "ore:rawOreCobalt") != null
+                && SifterSelfTest.sifts(crushedNether, "ore:rawOreArdite") != null,
+            names(nether) + " glow "
+                + has(nether, "minecraft:glowstone_dust", ItemMesh.FLINT)
+                + " quartz "
+                + has(nether, "ore:rawOreNetherQuartz", ItemMesh.FLINT)
+                + " sluice-cobalt "
+                + hasFirst(nether, ItemMesh.BRONZE, "ore:rawOreCobalt", "ore:rawOreArdite")
+                + " sift-cobalt "
+                + (SifterSelfTest.sifts(crushedNether, "ore:rawOreCobalt") != null)
+                + " sift-ardite "
+                + (SifterSelfTest.sifts(crushedNether, "ore:rawOreArdite") != null));
         // every pool washes a block (crushed for the Nether, the End and the planets), and gives items, not ore blocks
         StringBuilder notBlock = new StringBuilder(), oreBlocks = new StringBuilder();
         int keptModOres = 0;
@@ -132,22 +143,62 @@ public final class PoolSelfTest {
                 && SieveRegistry.find(Stacks.resolve("ore:dustEndstone", 1)) == null,
             "");
         c.check(
-            "netherrack pool: the Saltpeter vein (electrotine + alunite) as raw ores",
-            has(nether, "ore:rawOreElectrotine", ItemMesh.STRING) && has(nether, "ore:rawOreAlunite", ItemMesh.STRING),
+            "Sifter: the Nether's Saltpeter vein (electrotine + alunite) out of crushed netherrack, not the sluice",
+            SifterSelfTest.sifts(crushedNether, "ore:rawOreElectrotine") != null
+                && SifterSelfTest.sifts(crushedNether, "ore:rawOreAlunite") != null
+                && !has(nether, "ore:rawOreElectrotine", ItemMesh.BRONZE),
             "");
+        // every sluice drop shows up with a mesh still made (Bronze at most)
+        StringBuilder dead = new StringBuilder();
+        for (DropTable t : SieveRegistry.all())
+            for (DropTable.Drop d : t.getDrops()) if (d.minTier > ItemMesh.BRONZE) dead.append(t.id)
+                .append(':')
+                .append(d.loot != null ? d.loot : d.stack.getDisplayName())
+                .append(' ');
+        c.check("sluice: every drop found with a Bronze Mesh or coarser", dead.length() == 0, dead.toString());
+
+        // every Sifter recipe (GT's and ours) is unique by input + circuit, and fits the Sifter's 9 outputs
+        java.util.Map<String, String> seen = new java.util.HashMap<>();
+        StringBuilder clash = new StringBuilder();
+        int tooMany = 0;
+        for (gregtech.api.util.GTRecipe r : gregtech.api.recipe.RecipeMaps.sifterRecipes.getAllRecipes()) {
+            if (r.mOutputs.length > 9) tooMany++;
+            StringBuilder key = new StringBuilder();
+            for (ItemStack in : r.mInputs) if (in != null) key.append(Item.getIdFromItem(in.getItem()))
+                .append(':')
+                .append(in.getItemDamage())
+                .append(' ');
+            String k = key.toString(),
+                out = r.mOutputs.length > 0 && r.mOutputs[0] != null ? r.mOutputs[0].getDisplayName() : "?";
+            if (k.isEmpty()) continue; // fluid-only recipes
+            String prev = seen.put(k, out);
+            if (prev != null) clash.append(k)
+                .append('(')
+                .append(prev)
+                .append(" / ")
+                .append(out)
+                .append(") ");
+        }
         c.check(
-            "end stone dust pool: HEE drops + the End's GT ores (Stainless)",
-            end != null && !end.getInputs()
-                .isEmpty()
-                && has(end, "HardcoreEnderExpansion:end_powder", ItemMesh.STAINLESS)
-                && has(end, "HardcoreEnderExpansion:death_flower", ItemMesh.TITANIUM)
-                && has(end, "HardcoreEnderExpansion:endoplasm", ItemMesh.STAINLESS)
-                && end.minTier() == ItemMesh.STAINLESS
-                && end.getDrops()
-                    .size() > 12,
-            end == null ? "missing"
-                : end.getDrops()
-                    .size() + " drops");
+            "Sifter: no two recipes share input and circuit; none has more than 9 outputs",
+            clash.length() == 0 && tooMany == 0,
+            seen.size() + " recipes, " + tooMany + " too many outputs; " + clash);
+        ItemStack crushedEnd = new ItemStack(
+            SkyContent.crushed,
+            1,
+            com.skyth.gtnhnihilo.content.BlockCrushed.END_STONE);
+        SifterVeins.Row powder = SifterSelfTest.sifts(crushedEnd, "HardcoreEnderExpansion:end_powder"),
+            flower = SifterSelfTest.sifts(crushedEnd, "HardcoreEnderExpansion:death_flower");
+        int endVeins = 0;
+        for (SifterVeins.Row r : SifterVeins.ROWS)
+            if (r.vein != null && GTUtility.areStacksEqual(r.recipe.mInputs[0], crushedEnd)) endVeins++;
+        c.check(
+            "Sifter: crushed end stone gives HEE's drops and the End's GT veins, from HV; no End sluice pool",
+            powder != null && flower != null
+                && powder.tier >= 3
+                && endVeins >= 7
+                && SieveRegistry.find(crushedEnd) == null,
+            endVeins + " End veins");
         int stones = 0;
         for (String spec : new String[] { "gregtech:gt.blockstones@0", "gregtech:gt.blockstones@8",
             "gregtech:gt.blockgranites@0", "gregtech:gt.blockgranites@8", "chisel:limestone@0" }) {
@@ -159,24 +210,20 @@ public final class PoolSelfTest {
                 }
         }
         c.check("barrel: marble, basalt, both granites and limestone have a barrel recipe", stones == 5, stones + "/5");
-        DropTable moon = table("planet_moon"), mars = table("planet_mars");
+        java.util.Set<String> planetStones = new java.util.HashSet<>();
+        int moonTier = 0, marsTier = 0;
+        for (SifterVeins.Row r : SifterVeins.ROWS) {
+            ItemStack in = r.recipe.mInputs[0];
+            if (in.getItem() != Item.getItemFromBlock(SkyContent.crushed)
+                || in.getItemDamage() <= com.skyth.gtnhnihilo.content.BlockCrushed.END_STONE) continue;
+            planetStones.add(r.medium);
+            if (in.getItemDamage() == 2 && r.vein != null) moonTier = r.tier;
+            if (in.getItemDamage() == 3 && r.vein != null) marsTier = r.tier;
+        }
         c.check(
-            "moon stone dust pool (Stainless) and mars (Titanium)",
-            moon != null && moon.minTier() == ItemMesh.STAINLESS
-                && moon.getDrops()
-                    .size() >= 5
-                && mars != null
-                && mars.minTier() == ItemMesh.TITANIUM,
-            (moon == null ? "no moon"
-                : moon.getDrops()
-                    .size() + " moon drops")
-                + ", "
-                + (mars == null ? "no mars"
-                    : mars.getDrops()
-                        .size() + " mars drops"));
-        int planets = 0;
-        for (DropTable t : SieveRegistry.all()) if (t.id.startsWith("planet_")) planets++;
-        c.check("planet pools", planets >= 8, planets + " bodies");
+            "Sifter: every planet's crushed stone has its veins (Moon HV, Mars EV); no planet sluice pools",
+            planetStones.size() >= 25 && moonTier >= 3 && marsTier >= 4 && table("planet_moon") == null,
+            planetStones.size() + " planet stones, Moon tier " + moonTier + ", Mars tier " + marsTier);
 
         // nothing GTNH already hands out (vending, lootbags, villagers, CropsNH, assembler) or gives later
         List<String> stock = new java.util.ArrayList<>();
@@ -354,5 +401,14 @@ public final class PoolSelfTest {
             if (x instanceof List<?>l) for (Object o : l) if (o instanceof ItemStack s && Tools.isTool(s)) return true;
         }
         return false;
+    }
+
+    private static String names(DropTable t) {
+        StringBuilder b = new StringBuilder();
+        if (t != null) for (DropTable.Drop d : t.getDrops()) b.append(d.stack.getDisplayName())
+            .append('@')
+            .append(d.minTier)
+            .append(", ");
+        return b.toString();
     }
 }

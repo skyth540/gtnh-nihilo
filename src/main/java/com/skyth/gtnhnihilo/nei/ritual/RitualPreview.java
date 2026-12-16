@@ -32,7 +32,7 @@ import it.unimi.dsi.fastutil.objects.ObjectSet;
 
 /**
  * Biome Shrine rituals on BlockRenderer6343's "Multiblock Structure" NEI page: the shrine with its catalysts and the
- * rings, 1 to 3 of them on the slider. Uses (U) on a catalyst, the shrine or a ring block opens it.
+ * ring. Uses (U) on a catalyst, the shrine or a ring block opens it.
  */
 public final class RitualPreview {
 
@@ -88,7 +88,9 @@ public final class RitualPreview {
         public void onInfos(NEIRegisterHandlerInfosEvent e) {
             e.registerHandlerInfo(
                 new HandlerInfo.Builder(Handler.class, "GTNH Nihilo", "gtnhnihilo")
-                    .setDisplayStack(new ItemStack(StructureLibAPI.getDefaultHologramItem()))
+                    .setDisplayStack(
+                        SkyLiving.shrine != null ? new ItemStack(SkyLiving.shrine)
+                            : new ItemStack(StructureLibAPI.getDefaultHologramItem()))
                     .setHeight(168)
                     .setAllowOverflowX(true)
                     .setAllowOverflowY(true)
@@ -177,12 +179,9 @@ public final class RitualPreview {
                 .size();
             List<ItemStack> list = new java.util.ArrayList<>();
             list.add(new ItemStack(SkyLiving.shrine));
+            list.add(com.skyth.gtnhnihilo.living.ItemTravelToken.charged());
             list.add(new ItemStack(SkyLiving.biomeCatalyst, BiomeShrine.CATALYSTS[rings - 1], r.type));
-            for (BiomeShrine.Kind k : kinds) {
-                ItemStack s = k.display();
-                s.stackSize = blocks / 2;
-                list.add(s);
-            }
+            for (BiomeShrine.Kind k : kinds) list.add(k.nei(blocks / 2));
             needs = list;
             for (int n = 1; n <= rings; n++) {
                 // half of each block, in a new random order every time the preview is built
@@ -203,29 +202,15 @@ public final class RitualPreview {
             return super.getMultiblockName();
         }
 
-        /** "Rings" instead of "Tier"; no layer slider (the ritual is one layer). */
+        /** No tier or layer slider: one ring, one layer. */
         @Override
         protected void initGui() {
             super.initGui();
-            String layer = I18n.format("blockrenderer6343.nei.layer");
-            allButtons.removeIf(b -> b instanceof GuiSlider s && s != tierSlider && layer.equals(s.name));
-            if (tierSlider != null) {
-                try {
-                    java.lang.reflect.Field f = GuiSlider.class.getField("name");
-                    f.setAccessible(true);
-                    sun.misc.Unsafe u = unsafe();
-                    u.putObject(tierSlider, u.objectFieldOffset(f), "Rings");
-                } catch (ReflectiveOperationException | RuntimeException ignored) {}
-            }
-            // C, like GT's previews: copies the Rings setting to the held Hologram Projector as its "rings" channel
+            // one ring and one layer: no sliders
+            allButtons.removeIf(b -> b instanceof GuiSlider);
+            // C, like GT's previews: copies the biome to the held Hologram Projector as its channel
             addButtonInRow("C").setTooltip(I18n.format("blockrenderer6343.multiblock.copy_channels"))
                 .setClickAction(() -> blockrenderer6343.client.utils.BRUtil.copyToHologram(getBuildTriggerStack()));
-        }
-
-        private static sun.misc.Unsafe unsafe() throws ReflectiveOperationException {
-            java.lang.reflect.Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            f.setAccessible(true);
-            return (sun.misc.Unsafe) f.get(null);
         }
     }
 }

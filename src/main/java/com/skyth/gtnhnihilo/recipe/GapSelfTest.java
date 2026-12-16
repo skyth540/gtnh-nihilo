@@ -24,6 +24,7 @@ import com.skyth.gtnhnihilo.content.ItemMesh;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.TileSluice;
 
+import gregtech.api.enums.GTValues;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
@@ -35,6 +36,7 @@ import gregtech.api.util.GTUtility;
  * Moon's meteoric iron and Mars' slimeling eggs, the Ender Lily. Logs every chest table as GTNH fills it ("[gaps]"
  * lines) and where the checked items come from.
  */
+
 public final class GapSelfTest {
 
     private static final String[] TABLES = { ChestGenHooks.DUNGEON_CHEST, ChestGenHooks.MINESHAFT_CORRIDOR,
@@ -72,29 +74,29 @@ public final class GapSelfTest {
     private static void rubble(WorldServer w, int x, int y, int z, PoolSelfTest.Check c) {
         DropTable mossy = table(SieveRegistry.RUBBLE_TABLE), brick = table(SieveRegistry.RUBBLE_BRICK_TABLE);
         c.check(
-            "rubble: Mossy pool rolls dungeon + mineshaft (String), village (Bronze), temples (Steel) chests in water",
+            "rubble: Mossy pool rolls dungeon + mineshaft (String), village and temples (Bronze) chests in water",
             mossy != null && mossy.fluid == FluidRegistry.WATER
-                && loot(mossy, ChestGenHooks.DUNGEON_CHEST, ItemMesh.STRING)
-                && loot(mossy, ChestGenHooks.MINESHAFT_CORRIDOR, ItemMesh.STRING)
+                && loot(mossy, ChestGenHooks.DUNGEON_CHEST, ItemMesh.FLINT)
+                && loot(mossy, ChestGenHooks.MINESHAFT_CORRIDOR, ItemMesh.FLINT)
                 && loot(mossy, ChestGenHooks.VILLAGE_BLACKSMITH, ItemMesh.BRONZE)
-                && loot(mossy, ChestGenHooks.PYRAMID_DESERT_CHEST, ItemMesh.STEEL)
-                && loot(mossy, ChestGenHooks.PYRAMID_JUNGLE_CHEST, ItemMesh.STEEL),
+                && loot(mossy, ChestGenHooks.PYRAMID_DESERT_CHEST, ItemMesh.BRONZE)
+                && loot(mossy, ChestGenHooks.PYRAMID_JUNGLE_CHEST, ItemMesh.BRONZE),
             "");
         c.check(
-            "rubble: Brick pool rolls stronghold corridor + storeroom (Steel), library (Aluminium) chests",
-            brick != null && loot(brick, ChestGenHooks.STRONGHOLD_CORRIDOR, ItemMesh.STEEL)
-                && loot(brick, ChestGenHooks.STRONGHOLD_CROSSING, ItemMesh.STEEL)
-                && loot(brick, ChestGenHooks.STRONGHOLD_LIBRARY, ItemMesh.ALUMINIUM),
+            "rubble: Brick pool rolls stronghold corridor, storeroom and library chests (Bronze)",
+            brick != null && loot(brick, ChestGenHooks.STRONGHOLD_CORRIDOR, ItemMesh.BRONZE)
+                && loot(brick, ChestGenHooks.STRONGHOLD_CROSSING, ItemMesh.BRONZE)
+                && loot(brick, ChestGenHooks.STRONGHOLD_LIBRARY, ItemMesh.BRONZE),
             "");
         // a side line: at its first mesh, at most one chest item per 25 blocks
         float worst = 0;
         for (DropTable t : new DropTable[] { mossy, brick }) if (t != null) {
             float sum = 0;
-            for (DropTable.Drop d : t.getDrops()) if (d.loot != null) sum += d.chanceAt(ItemMesh.TUNGSTENSTEEL);
+            for (DropTable.Drop d : t.getDrops()) if (d.loot != null) sum += d.chanceAt(ItemMesh.BRONZE);
             worst = Math.max(worst, sum);
         }
         c.check(
-            "rubble: a side line (under 1 chest item per 10 blocks even with a Tungstensteel mesh)",
+            "rubble: a side line (under 1 chest item per 10 blocks with a Bronze mesh)",
             worst < 0.1f,
             String.format("%.3f per block", worst));
 
@@ -166,7 +168,7 @@ public final class GapSelfTest {
         w.setBlock(x, y, z, Blocks.air, 0, 2);
         w.setBlock(x, y, z, Block.getBlockFromItem(ss.getItem()), ss.getItemDamage(), 3);
         TileSluice s = (TileSluice) w.getTileEntity(x, y, z);
-        s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING);
+        s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT);
         s.fill(null, new FluidStack(FluidRegistry.WATER, 4000), true);
         int took = s.load(new ItemStack(SkyContent.rubble, 4, 0), true);
         for (int t = 0; t < 4 * (TileSluice.WOOD_TICKS + 10); t++) s.updateEntity();
@@ -323,14 +325,13 @@ public final class GapSelfTest {
         ItemStack g = new ItemStack(Blocks.gravel);
         ItemStack tg = SkyContent.twilightGravel == null ? null : new ItemStack(SkyContent.twilightGravel);
         c.check(
-            "twilight pool: Twilight Gravel washes the TF table anywhere, plain gravel the Overworld one",
-            tf != null && tg != null
-                && !tf.dimensionBound()
-                && SieveRegistry.find(tg, FluidRegistry.WATER, overworld) == tf
-                && SieveRegistry.find(tg, FluidRegistry.WATER) == tf
+            "Twilight Gravel: its veins in the Sifter, no sluice pool; plain gravel washes the Overworld pool in the TF too",
+            tf == null && tg != null
+                && SieveRegistry.find(tg, FluidRegistry.WATER) == null
+                && SifterSelfTest.veins("Twilight Gravel") >= 10
                 && (tfWorld == null || SieveRegistry.find(g, FluidRegistry.WATER, tfWorld) == gravel)
                 && SieveRegistry.find(g, FluidRegistry.WATER, overworld) == gravel,
-            "dim " + dim);
+            "dim " + dim + ", " + SifterSelfTest.veins("Twilight Gravel") + " Twilight veins");
 
         // gravel dropped in the TF turns into Twilight Gravel, and back anywhere else
         if (tg != null && tfWorld != null) {
@@ -359,58 +360,46 @@ public final class GapSelfTest {
             b.setDead();
         }
 
-        // every worldgen pool is exactly its dimension's GT veins (Raw Ores) and small ores (Purified Ore)
-        Object[][] pools = { { "gravel", "Overworld", false, SieveRegistry.OW_PER_BLOCK },
-            { "sand", "Overworld", true, SieveRegistry.SAND_PER_BLOCK },
-            { TwilightPool.TABLE, "Twilight Forest", null, SieveRegistry.OW_PER_BLOCK }, { "netherrack", "Nether", null,
-                SieveRegistry.NETHER_ORES_PER_DUST * com.skyth.gtnhnihilo.content.BlockCrushed.DUST_PER_BLOCK } };
-        for (Object[] pd : pools) {
-            DropTable real = table((String) pd[0]);
-            Boolean sandVeins = (Boolean) pd[2];
-            int min = pd[0].equals("netherrack") ? ItemMesh.STRING : ItemMesh.TWIG;
-            List<WorldgenPools.Entry> want = WorldgenPools.entries(
-                (String) pd[1],
-                v -> sandVeins == null || WorldgenPools.sandVein(v) == sandVeins,
-                sandVeins == null || !sandVeins,
-                min);
-            DropTable expect = new DropTable("expect");
-            int n = WorldgenPools.fill(expect, want, (Float) pd[3]);
-            StringBuilder missing = new StringBuilder();
-            for (DropTable.Drop d : expect.getDrops()) {
-                boolean found = false;
-                if (real != null) for (DropTable.Drop r : real.getDrops())
-                    found |= Stacks.matches(r.stack, d.stack) && Math.abs(r.chance - d.chance) < 1e-6f
-                        && r.minTier == d.minTier;
-                if (!found) missing.append(d.stack.getDisplayName())
-                    .append(", ");
-            }
-            c.check(
-                "worldgen pool " + pd[0] + ": exactly " + pd[1] + "'s GT veins and small ores, GT's weights",
-                real != null && n >= 5 && missing.length() == 0,
-                n + " ores; missing: " + missing);
+        // the sluice keeps only the agreed early ores; every Overworld vein is a Sifter recipe
+        StringBuilder extra = new StringBuilder();
+        java.util.Set<String> keep = SieveRegistry.GRAVEL_ORES;
+        if (gravel != null) for (DropTable.Drop d : gravel.getDrops()) {
+            if (d.loot != null) continue;
+            boolean ok = d.stack.getItem() == net.minecraft.init.Items.flint;
+            for (String m : keep)
+                ok |= Stacks.exists("ore:rawOre" + m) && Stacks.matches(d.stack, Stacks.resolve("ore:rawOre" + m, 1))
+                    || Stacks.exists("ore:crushedPurified" + m)
+                        && Stacks.matches(d.stack, Stacks.resolve("ore:crushedPurified" + m, 1));
+            if (!ok) extra.append(d.stack.getDisplayName())
+                .append(", ");
         }
+        int owVeins = 0;
+        for (gregtech.common.WorldgenGTOreLayer v : gregtech.common.WorldgenGTOreLayer.sList)
+            if (WorldgenPools.inDim(v, "Overworld") && !WorldgenPools.sandVein(v)
+                && WorldgenPools.rawOre(v.mPrimary) != null) owVeins++;
+        c.check(
+            "sluice gravel: only the early ores (copper, tin, iron, coal, redstone, gold, diamond, salt); every Overworld vein in the Sifter",
+            gravel != null && extra.length() == 0 && SifterSelfTest.veins("Overworld gravel") == Math.min(23, owVeins),
+            "extra: " + extra + " Sifter " + SifterSelfTest.veins("Overworld gravel") + "/" + owVeins);
 
-        // no lead in the Overworld (no lead vein or small ore there); the TF and the Nether have it
+        // no lead in the Overworld (no lead vein there); the TF has it
         ItemStack lead = Stacks.resolve("ore:rawOreLead", 1), pLead = Stacks.resolve("ore:crushedPurifiedLead", 1);
-        boolean owLead = false, tfLead = false;
+        boolean owLead = false;
         if (gravel != null) for (DropTable.Drop d : gravel.getDrops())
             owLead |= Stacks.matches(d.stack, lead) || Stacks.matches(d.stack, pLead);
-        if (tf != null) for (DropTable.Drop d : tf.getDrops()) tfLead |= Stacks.matches(d.stack, lead);
-        c.check("overworld gravel: no lead; Twilight Gravel has it", !owLead && tfLead, "");
-
-        // Thaumcraft's infused ores and amber in the TF pool
-        ItemStack air = Stacks.exists("ore:rawOreInfusedAir") ? Stacks.resolve("ore:rawOreInfusedAir", 1) : null;
-        ItemStack amber = Stacks.exists("ore:rawOreAmber") ? Stacks.resolve("ore:rawOreAmber", 1) : null;
-        boolean hasAir = false, hasAmber = false;
-        if (tf != null) for (DropTable.Drop d : tf.getDrops()) {
-            hasAir |= air != null && Stacks.matches(d.stack, air);
-            hasAmber |= amber != null && Stacks.matches(d.stack, amber);
-        }
-        c.check("twilight pool: the infused ores and amber", hasAir && hasAmber, "");
+        c.check(
+            "overworld gravel: no lead; Twilight Gravel sifts it",
+            !owLead && SifterSelfTest.tier("Twilight Gravel", "ore:rawOreLead") < Integer.MAX_VALUE,
+            "");
+        c.check(
+            "Twilight Gravel: the infused ores and amber from the Sifter",
+            SifterSelfTest.tier("Twilight Gravel", "ore:rawOreInfusedAir") < Integer.MAX_VALUE
+                && SifterSelfTest.tier("Twilight Gravel", "ore:rawOreAmber") < Integer.MAX_VALUE,
+            "");
 
         // the everywhere pools parallel the real Overworld: no ore GT makes only in the TF
         StringBuilder tfOnly = new StringBuilder();
-        for (String id : new String[] { "gravel", "sand", "dust" }) {
+        for (String id : new String[] { "gravel", "sand" }) {
             DropTable t = table(id);
             if (t != null)
                 for (DropTable.Drop d : t.getDrops()) if (TwilightPool.twilightOnly(d.stack)) tfOnly.append(id)
@@ -423,29 +412,21 @@ public final class GapSelfTest {
             tfOnly.length() == 0,
             tfOnly.toString());
 
-        // nothing goes missing before its tier: alumina at MV from the everywhere pools, cryolite from the TF at LV
+        // nothing goes missing before its tier: an alumina ore from the Sifter by MV, cryolite by MV somewhere
         StringBuilder al = new StringBuilder();
         for (String m : new String[] { "Bauxite", "Ruby", "GreenSapphire", "Alunite", "Lepidolite", "Spodumene",
             "Kyanite", "Mica", "Grossular", "Spessartine" }) {
-            if (!Stacks.exists("ore:rawOre" + m)) continue;
-            ItemStack s = Stacks.resolve("ore:rawOre" + m, 1);
-            for (DropTable t : SieveRegistry.all()) {
-                if (t.dimensionBound()) continue;
-                for (DropTable.Drop d : t.getDrops())
-                    if (Stacks.matches(d.stack, s) && d.minTier <= ItemMesh.ALUMINIUM) al.append(m)
-                        .append('@')
-                        .append(t.id)
-                        .append(' ');
-            }
+            int t = SifterSelfTest.tier(null, "ore:rawOre" + m);
+            if (t <= 2) al.append(m)
+                .append('@')
+                .append(GTValues.VN[t])
+                .append(' ');
         }
-        ItemStack cryolite = Stacks.exists("ore:rawOreCryolite") ? Stacks.resolve("ore:rawOreCryolite", 1) : null;
-        boolean cryo = cryolite == null;
-        for (DropTable t : SieveRegistry.all()) if (cryolite != null) for (DropTable.Drop d : t.getDrops())
-            cryo |= Stacks.matches(d.stack, cryolite) && d.minTier <= ItemMesh.STEEL;
+        int cryo = SifterSelfTest.tier(null, "ore:rawOreCryolite");
         c.check(
-            "alumina before MV from the everywhere pools, cryolite by LV/MV somewhere",
-            al.length() > 0 && cryo,
-            al.toString() + (cryo ? "" : "; no cryolite"));
+            "alumina ore from the Sifter by MV, cryolite by MV somewhere",
+            al.length() > 0 && (cryo <= 2 || !Stacks.exists("ore:rawOreCryolite")),
+            al + (cryo <= 2 ? "" : "; cryolite tier " + cryo));
     }
 
     // ---------------------------------------------------------------- soul sand, surfaces, ender lily
@@ -456,11 +437,11 @@ public final class GapSelfTest {
             "soul sand pool (lava): nether wart + glow flower seeds + Natura Nether saplings (String)",
             soul != null && soul.fluid == FluidRegistry.LAVA
                 && SieveRegistry.find(new ItemStack(Blocks.soul_sand), FluidRegistry.LAVA) == soul
-                && has(soul, new ItemStack(Items.nether_wart), ItemMesh.STRING)
+                && has(soul, new ItemStack(Items.nether_wart), ItemMesh.FLINT)
                 && (!Stacks.exists("fether:glow_flower_seeds")
-                    || has(soul, Stacks.resolve("fether:glow_flower_seeds", 1), ItemMesh.STRING))
+                    || has(soul, Stacks.resolve("fether:glow_flower_seeds", 1), ItemMesh.FLINT))
                 && (!Stacks.exists("Natura:florasapling@4")
-                    || has(soul, Stacks.resolve("Natura:florasapling@7", 1), ItemMesh.STRING)),
+                    || has(soul, Stacks.resolve("Natura:florasapling@7", 1), ItemMesh.FLINT)),
             soul == null ? "missing"
                 : soul.getDrops()
                     .size() + " drops");
@@ -471,25 +452,19 @@ public final class GapSelfTest {
     }
 
     private static void surfaces(PoolSelfTest.Check c) {
-        DropTable moon = table("planet_moon"), mars = table("planet_mars");
-        ItemStack meteoric = Stacks.exists("ore:rawOreMeteoricIron") ? Stacks.resolve("ore:rawOreMeteoricIron", 1)
-            : Stacks.exists("GalacticraftCore:item.meteoricIronRaw")
-                ? Stacks.resolve("GalacticraftCore:item.meteoricIronRaw", 1)
-                : null;
-        float mc = 0;
-        if (moon != null && meteoric != null)
-            for (DropTable.Drop d : moon.getDrops()) if (Stacks.matches(d.stack, meteoric)) mc += d.chance;
-        c.check(
-            "moon stone pool: raw meteoric iron (GC meteors fall into the void)",
-            mc > 0,
-            String.format("%.2f%% per block", mc * 100));
+        ItemStack moon = new ItemStack(SkyContent.crushed, 1, 2), mars = new ItemStack(SkyContent.crushed, 1, 3);
+        boolean met = SifterSelfTest.sifts(moon, "ore:rawOreMeteoricIron") != null
+            || SifterSelfTest.sifts(moon, "GalacticraftCore:item.meteoricIronRaw") != null;
+        c.check("Sifter: crushed moon stone gives raw meteoric iron (GC meteors fall into the void)", met, "");
         boolean gcMars = cpw.mods.fml.common.Loader.isModLoaded("GalacticraftMars");
         int eggs = 0;
-        if (mars != null) for (DropTable.Drop d : mars.getDrops()) if (d.stack.getUnlocalizedName()
-            .toLowerCase()
-            .contains("slimeling")) eggs++;
+        for (SifterVeins.Row r : SifterVeins.ROWS)
+            if (gregtech.api.util.GTUtility.areStacksEqual(r.recipe.mInputs[0], mars))
+                for (ItemStack o : r.recipe.mOutputs) if (o.getUnlocalizedName()
+                    .toLowerCase()
+                    .contains("slimeling")) eggs++;
         c.check(
-            "mars stone pool: slimeling eggs, red/blue/yellow (Mars caves)",
+            "Sifter: crushed mars stone gives slimeling eggs, red/blue/yellow (Mars caves)",
             !gcMars || eggs == 3,
             eggs + " eggs" + (gcMars ? "" : ", no Galacticraft Mars"));
     }

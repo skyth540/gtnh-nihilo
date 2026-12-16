@@ -83,10 +83,12 @@ public final class LivingSelfTest {
             "living: the desert catalyst is one Mixer recipe that takes 500 L of any of 5 oils",
             desertOils == 5 && desertRecipes == 1,
             "oils=" + desertOils + " recipes=" + desertRecipes);
+        int rituals = 0;
+        for (int i = 0; i < 32; i++) if (BiomeShrine.ring(i) != null) rituals++;
         c.check(
-            "living: Biome Shrine NEI page per catalyst",
-            SkyLiving.BIOME_CHANGER.getAllRecipes()
-                .size() == made,
+            "living: a Biome Shrine ritual (3D NEI page) per catalyst, no flat pages",
+            rituals == made && SkyLiving.BIOME_CHANGER.getAllRecipes()
+                .isEmpty(),
             "n=" + SkyLiving.BIOME_CHANGER.getAllRecipes()
                 .size());
 
@@ -104,6 +106,7 @@ public final class LivingSelfTest {
         }
         c.check("living: Genesis Chamber egg recipes", eggsOk, eggs.toString());
 
+        if (SkyLiving.travelToken != null) tokenWalk(p, c);
         biomeChangerRun(w, p, x, y, z, c);
         genesisRun(w, p, x + 3, y, z, c);
         eggSpawns(w, p, x + 6, y, z, "ender_eye", "chylex.hee.entity.boss.EntityMiniBossEnderEye", c);
@@ -156,8 +159,62 @@ public final class LivingSelfTest {
         }
     }
 
+    /** A fake player walks 30 blocks on the ground with two tokens: only the first counts, flying doesn't. */
+    private static void tokenWalk(EntityPlayer p, Check c) {
+        ItemStack[] inv = p.inventory.mainInventory;
+        ItemStack[] saved = inv.clone();
+        java.util.Arrays.fill(inv, null);
+        ItemStack first = new ItemStack(SkyLiving.travelToken), second = new ItemStack(SkyLiving.travelToken);
+        inv[3] = first;
+        inv[5] = second;
+        double x0 = p.posX, z0 = p.posZ;
+        boolean ground = p.onGround, flying = p.capabilities.isFlying;
+        p.onGround = true;
+        p.capabilities.isFlying = false;
+        for (int t = 0; t <= 300; t++) {
+            p.posX = x0 + t * 0.1; // 30 blocks
+            p.ticksExisted = t;
+            for (int i = 0; i < inv.length; i++) if (inv[i] != null) inv[i].getItem()
+                .onUpdate(inv[i], p.worldObj, p, i, false);
+        }
+        int walked = ItemTravelToken.steps(first);
+        p.capabilities.isFlying = true;
+        for (int t = 301; t <= 600; t++) {
+            p.posX = x0 + t * 0.1;
+            p.ticksExisted = t;
+            inv[3].getItem()
+                .onUpdate(inv[3], p.worldObj, p, 3, false);
+        }
+        int afterFlying = ItemTravelToken.steps(first);
+        ItemTravelToken.setSteps(first, ItemTravelToken.FULL);
+        boolean glows = ItemTravelToken.full(first) && !ItemTravelToken.full(second); // the glint is full()
+        double bar = first.getItem()
+            .getDurabilityForDisplay(first);
+        System.arraycopy(saved, 0, inv, 0, inv.length);
+        p.posX = x0;
+        p.posZ = z0;
+        p.onGround = ground;
+        p.capabilities.isFlying = flying;
+        c.check(
+            "living: Token of Travel counts blocks walked on the ground (first token only, not flying), full one glows",
+            walked >= 28 && walked <= 30
+                && afterFlying == walked
+                && ItemTravelToken.steps(second) == 0
+                && glows
+                && bar == 0.0,
+            "walked=" + walked
+                + " afterFlying="
+                + afterFlying
+                + " second="
+                + ItemTravelToken.steps(second)
+                + " glows="
+                + glows
+                + " bar="
+                + bar);
+    }
+
     private static void biomeChangerRun(WorldServer w, EntityPlayer p, int x, int y, int z, Check c) {
-        // the shrine sits in the middle of a chunk so a 3x3 ritual's rings stay inside it
+        // the shrine sits in the middle of a chunk so its rings stay inside it
         int sx = (x & ~15) + 8, sz = (z & ~15) + 8;
         int cx = sx >> 4, cz = sz >> 4;
         BiomeGenBase before = w.getBiomeGenForCoords(sx, sz);
@@ -167,6 +224,11 @@ public final class LivingSelfTest {
         // one chunk: 5x5 ring of oak logs and leaves
         TileBiomeShrine t = shrineAt(w, sx, y, sz);
         t.insert(new ItemStack(SkyLiving.biomeCatalyst, BiomeShrine.CATALYSTS[0], type));
+        ItemStack walking = new ItemStack(SkyLiving.travelToken);
+        ItemTravelToken.setSteps(walking, ItemTravelToken.FULL - 1);
+        t.insert(walking);
+        boolean noSteps = !t.start(null); // one step short
+        t.token = ItemTravelToken.charged();
         boolean refused = !t.start(null); // no ring yet
         buildRing(w, sx, y, sz, 1, type);
         boolean started = t.start(null);
@@ -208,9 +270,11 @@ public final class LivingSelfTest {
             thrown == 8 && left == 0 && ringGone,
             "thrown=" + thrown + " left=" + left + " still there:" + stayed);
         c.check(
-            "living: Biome Shrine ritual turns its chunk, using the catalyst and the ring",
-            refused && started && painted && ringGone && t.catalysts == null,
-            "refused without ring=" + refused
+            "living: Biome Shrine ritual turns its chunk, using the token, the catalyst and the ring",
+            noSteps && refused && started && painted && ringGone && t.catalysts == null && t.token == null,
+            "refused one step short=" + noSteps
+                + " refused without ring="
+                + refused
                 + " started="
                 + started
                 + " biome="
@@ -249,36 +313,62 @@ public final class LivingSelfTest {
                 "shuffled 8/8=" + mixed + " 9/7=" + uneven);
         }
 
-        // 3x3: 112 catalysts, three rings, nine chunks
+        // one chunk only: a 7x7 ring too and a stack of 64 offered, the shrine takes 8 and changes its own chunk
         for (int i = -1; i <= 1; i++)
             for (int j = -1; j <= 1; j++) MTEBiomeChanger.setChunkBiome(w, cx + i, cz + j, before);
-        t.insert(new ItemStack(SkyLiving.biomeCatalyst, 112, type));
-        for (int r = 1; r <= 3; r++) buildRing(w, sx, y, sz, r, type);
+        ItemStack offered = new ItemStack(SkyLiving.biomeCatalyst, 64, type);
+        int took = t.insert(offered);
+        for (int r = 1; r <= 2; r++) buildRing(w, sx, y, sz, r, type);
         int size = BiomeShrine.size(w, sx, y, sz, type, t.count());
+        t.token = ItemTravelToken.charged(); // each ritual eats one
         t.start(null);
         runRitual(t);
         int turned = 0;
         for (int i = -1; i <= 1; i++)
             for (int j = -1; j <= 1; j++) if (MTEBiomeChanger.chunkIs(w, cx + i, cz + j, target)) turned++;
+        boolean own = MTEBiomeChanger.chunkIs(w, cx, cz, target);
+        int outerLeft = 0;
+        for (int[] q : BiomeShrine.ringPositions(sx, y, sz, 2)) if (!w.isAirBlock(q[0], q[1], q[2])) outerLeft++;
+        for (int[] q : BiomeShrine.ringPositions(sx, y, sz, 2)) w.setBlockToAir(q[0], q[1], q[2]);
+        // the change wears off: recorded with the biome from before, and back to it once the time is up
+        ShrineDecay.Change rec = ShrineDecay.get(w, cx, cz);
+        boolean waits = ShrineDecay.revertExpired(w) == 0 && MTEBiomeChanger.chunkIs(w, cx, cz, target);
+        ShrineDecay.data(w).changes
+            .put(ShrineDecay.key(cx, cz), new ShrineDecay.Change(cx, cz, target.biomeID, before.biomeID, 0));
+        int back = ShrineDecay.revertExpired(w);
+        boolean reverted = back == 1 && MTEBiomeChanger.chunkIs(w, cx, cz, before)
+            && ShrineDecay.get(w, cx, cz) == null;
         c.check(
-            "living: Biome Shrine with 112 catalysts and 3 rings turns 3x3 chunks",
-            size == 2 && turned == 9 && t.count() == 0,
-            "size=" + size + " chunks=" + turned + " left=" + t.count());
-
-        // 2x2: 48 catalysts and two rings, a 49th catalyst stays
-        for (int i = -1; i <= 1; i++)
-            for (int j = -1; j <= 1; j++) MTEBiomeChanger.setChunkBiome(w, cx + i, cz + j, before);
-        t.insert(new ItemStack(SkyLiving.biomeCatalyst, 49, type));
-        for (int r = 1; r <= 2; r++) buildRing(w, sx, y, sz, r, type);
-        size = BiomeShrine.size(w, sx, y, sz, type, t.count());
-        t.start(null);
-        runRitual(t);
-        turned = 0;
-        for (int[] ch : BiomeShrine.chunks(sx, sz, 1)) if (MTEBiomeChanger.chunkIs(w, ch[0], ch[1], target)) turned++;
+            "living: a Biome Shrine change is recorded for 7 days and the chunk goes back to its old biome when it wears off",
+            rec != null && rec.original == before.biomeID
+                && rec.biome == target.biomeID
+                && rec.expires - w.getTotalWorldTime() > ShrineDecay.lifetimeTicks() - 2000
+                && waits
+                && reverted,
+            "recorded=" + (rec != null)
+                + " original="
+                + (rec == null ? -1 : rec.original)
+                + " waits="
+                + waits
+                + " back="
+                + back
+                + " reverted="
+                + reverted);
+        MTEBiomeChanger.setChunkBiome(w, cx, cz, target); // the checks below expect the ritual's biome
         c.check(
-            "living: Biome Shrine with 48 catalysts and 2 rings turns 2x2 chunks",
-            size == 1 && turned == 4 && t.count() == 1,
-            "size=" + size + " chunks=" + turned + " left=" + t.count());
+            "living: Biome Shrine takes 8 catalysts and changes its own chunk only, an extra 7x7 ring is left alone",
+            took == 8 && size == 0 && turned == 1 && own && t.count() == 0 && outerLeft == 24,
+            "took=" + took
+                + " size="
+                + size
+                + " chunks="
+                + turned
+                + " own="
+                + own
+                + " left="
+                + t.count()
+                + " outer ring="
+                + outerLeft);
         t.takeAll();
         for (int i = -1; i <= 1; i++)
             for (int j = -1; j <= 1; j++) MTEBiomeChanger.setChunkBiome(w, cx + i, cz + j, before);
@@ -286,6 +376,7 @@ public final class LivingSelfTest {
         // a ring block mined during the charge stops the ritual: no biome change, catalysts all back, ring kept
         t.insert(new ItemStack(SkyLiving.biomeCatalyst, 8, type));
         buildRing(w, sx, y, sz, 1, type);
+        t.token = ItemTravelToken.charged();
         boolean began = t.start(null);
         int[] gone = BiomeShrine.ringPositions(sx, y, sz, 1)
             .get(0);
@@ -295,8 +386,8 @@ public final class LivingSelfTest {
         for (int[] q : BiomeShrine.ringPositions(sx, y, sz, 1)) if (!w.isAirBlock(q[0], q[1], q[2])) kept++;
         boolean unchanged = !MTEBiomeChanger.chunkIs(w, cx, cz, target);
         c.check(
-            "living: a ring block mined mid-ritual stops it, biome unchanged, catalysts kept",
-            began && !t.busy() && unchanged && t.count() == 8 && kept == 15,
+            "living: a ring block mined mid-ritual stops it, biome unchanged, token and catalysts kept",
+            began && !t.busy() && unchanged && t.count() == 8 && kept == 15 && ItemTravelToken.full(t.token),
             "began=" + began
                 + " busy="
                 + t.busy()
@@ -309,6 +400,7 @@ public final class LivingSelfTest {
 
         // the same, mined after the first blocks went: the spent catalysts come back
         buildRing(w, sx, y, sz, 1, type);
+        t.token = ItemTravelToken.charged(); // each ritual eats one
         t.start(null);
         for (int i = 0; i < TileBiomeShrine.CHARGE_TICKS + TileBiomeShrine.TICKS_PER_BLOCK * 4; i++) t.updateEntity();
         int[] last = BiomeShrine.ringPositions(sx, y, sz, 1)
@@ -354,7 +446,7 @@ public final class LivingSelfTest {
         }
     }
 
-    /** A projector set to 2 rings builds both from an inventory, half of each block, then reports done. */
+    /** A projector builds the ring from an inventory, half of each block, adds the catalysts and a full token. */
     private static void shrineProjector(WorldServer w, net.minecraft.entity.player.EntityPlayerMP p, int x, int y,
         int z, Check c) {
         for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
@@ -364,10 +456,12 @@ public final class LivingSelfTest {
         w.setBlock(x, y, z, SkyLiving.shrine);
         TileBiomeShrine t = (TileBiomeShrine) w.getTileEntity(x, y, z);
         int type = ItemBiomeCatalyst.MESA;
-        t.insert(new ItemStack(SkyLiving.biomeCatalyst, 2, type)); // the projector adds the other 46
+        t.insert(new ItemStack(SkyLiving.biomeCatalyst, 2, type)); // the projector adds the other 6
         BiomeShrine.Kind[] k = BiomeShrine.ring(type);
-        net.minecraft.inventory.InventoryBasic inv = new net.minecraft.inventory.InventoryBasic("test", false, 4);
+        net.minecraft.inventory.InventoryBasic inv = new net.minecraft.inventory.InventoryBasic("test", false, 5);
         inv.setInventorySlotContents(2, new ItemStack(SkyLiving.biomeCatalyst, 60, type));
+        inv.setInventorySlotContents(3, new ItemStack(SkyLiving.travelToken)); // empty: not taken
+        inv.setInventorySlotContents(4, ItemTravelToken.charged());
         for (int i = 0; i < 2; i++) {
             ItemStack s = k[i].display();
             s.stackSize = 64;
@@ -375,7 +469,7 @@ public final class LivingSelfTest {
         }
         ItemStack projector = new ItemStack(net.minecraft.init.Items.stick);
         com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
-            .setChannelData(projector, ShrineBuilder.CHANNEL, 2);
+            .setChannelData(projector, ShrineBuilder.CHANNEL, 1);
         com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment env = com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment
             .create(com.gtnewhorizon.structurelib.structure.IItemSource.fromInventory(inv), p);
         // the message for a wrong 5x5 ring counts what is off: 13 of one, 2 of the other, 1 empty
@@ -400,18 +494,21 @@ public final class LivingSelfTest {
         int left1 = inv.getStackInSlot(1) == null ? 0 : inv.getStackInSlot(1).stackSize;
         int catalystsLeft = inv.getStackInSlot(2) == null ? 0 : inv.getStackInSlot(2).stackSize;
         int onShrine = t.count();
+        boolean tokenOn = ItemTravelToken.full(t.token) && inv.getStackInSlot(4) == null
+            && inv.getStackInSlot(3) != null;
         for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
             w.setBlockToAir(x + dx, y, z + dz);
             w.setBlockToAir(x + dx, y - 1, z + dz);
         }
         c.check(
-            "living: Hologram Projector with 2 rings tops the shrine up to 48 catalysts and builds both rings from the inventory",
-            placed == 40 + 46 && again == -1
-                && size == 1
-                && left0 == 44
-                && left1 == 44
-                && onShrine == 48
-                && catalystsLeft == 14,
+            "living: Hologram Projector builds the ring from the inventory, tops the shrine up to 8 catalysts and puts on a full token",
+            placed == 16 + 6 + 1 && again == -1
+                && size == 0
+                && left0 == 56
+                && left1 == 56
+                && onShrine == 8
+                && catalystsLeft == 54
+                && tokenOn,
             "placed=" + placed
                 + " again="
                 + again
@@ -424,13 +521,15 @@ public final class LivingSelfTest {
                 + " shrine="
                 + onShrine
                 + " catalysts left="
-                + catalystsLeft);
+                + catalystsLeft
+                + " token="
+                + tokenOn);
 
         // creative build of a Cold Taiga ring: spruce leaves that don't decay
         w.setBlock(x, y - 1, z, net.minecraft.init.Blocks.stone);
         w.setBlock(x, y, z, SkyLiving.shrine);
         TileBiomeShrine t2 = (TileBiomeShrine) w.getTileEntity(x, y, z);
-        // empty shrine: the projector's channels (C in the NEI preview) say 3 rings of Cold Taiga
+        // empty shrine: the projector's channels say Cold Taiga (and an old 3 rings setting, which builds one)
         ItemStack cold = new ItemStack(net.minecraft.init.Items.stick);
         com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
             .setChannelData(cold, ShrineBuilder.CHANNEL, 3);
@@ -438,6 +537,9 @@ public final class LivingSelfTest {
             .setChannelData(cold, ShrineBuilder.BIOME, ItemBiomeCatalyst.COLD_TAIGA + 1);
         t2.construct(cold, false);
         int coldCatalysts = t2.count();
+        boolean coldToken = ItemTravelToken.full(t2.token);
+        int outer = 0;
+        for (int[] q : BiomeShrine.ringPositions(x, y, z, 2)) if (!w.isAirBlock(q[0], q[1], q[2])) outer++;
         int coldSize = BiomeShrine.size(w, x, y, z, ItemBiomeCatalyst.COLD_TAIGA, coldCatalysts);
         int leaves = 0, decaying = 0;
         for (int[] q : BiomeShrine.ringPositions(x, y, z, 1))
@@ -461,8 +563,8 @@ public final class LivingSelfTest {
         w.setBlockToAir(x, y, z);
         w.setBlockToAir(x, y - 1, z);
         c.check(
-            "living: a projector set to 3 rings of Cold Taiga fills an empty shrine with 112 catalysts and builds 3 symmetrical rings, leaves that don't decay",
-            complete && leaves == 8 && decaying == 0 && coldCatalysts == 112 && coldSize == 2,
+            "living: a creative projector build of Cold Taiga gives an empty shrine 8 catalysts, a full token and one symmetrical ring, leaves that don't decay",
+            complete && leaves == 8 && decaying == 0 && coldCatalysts == 8 && coldSize == 0 && coldToken && outer == 0,
             "complete=" + complete
                 + " spruce="
                 + leaves
@@ -471,10 +573,14 @@ public final class LivingSelfTest {
                 + " catalysts="
                 + coldCatalysts
                 + " size="
-                + coldSize);
+                + coldSize
+                + " token="
+                + coldToken
+                + " outer="
+                + outer);
     }
 
-    /** Catalysts clicked onto the shrine leave the hand; breaking the shrine gives back only those. */
+    /** Catalysts clicked onto the shrine leave the hand, up to 8; breaking the shrine gives back only those. */
     private static void shrineHand(WorldServer w, net.minecraft.entity.player.EntityPlayerMP p, int x, int y, int z,
         Check c) {
         w.setBlock(x, y - 1, z, net.minecraft.init.Blocks.stone);
@@ -499,8 +605,8 @@ public final class LivingSelfTest {
         p.inventory.setInventorySlotContents(slot, null);
         w.setBlockToAir(x, y - 1, z);
         c.check(
-            "living: a click puts the held catalysts on the shrine, breaking it gives back the same",
-            inHand == 0 && onShrine == 49 && dropped == 49,
+            "living: a click puts 8 of the held catalysts on the shrine (the rest stay in hand), breaking it gives back those 8",
+            inHand == 41 && onShrine == 8 && dropped == 8,
             "hand=" + inHand + " shrine=" + onShrine + " dropped=" + dropped);
     }
 

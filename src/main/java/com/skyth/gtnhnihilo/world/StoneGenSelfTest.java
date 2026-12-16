@@ -101,6 +101,45 @@ public final class StoneGenSelfTest {
                 wide.append(l)
                     .append('|');
         c.check("NEI descriptions wrap to the panel", wide.length() == 0, wide.toString());
+        // every planet stone from the Boldarnator (its planet's fluid pair, circuit 8), from the Rock Breaker where
+        // both fluids have blocks, and only on its own planet
+        StringBuilder noBreaker = new StringBuilder();
+        int multiStones = 0, singleStones = 0;
+        net.minecraft.world.World overworld = net.minecraft.server.MinecraftServer.getServer()
+            .worldServerForDimension(0);
+        for (PlanetStones.Body b : PlanetStones.BODIES) {
+            net.minecraft.item.ItemStack stone = b.stack(1);
+            if (stone == null) continue;
+            boolean multi = false, single = false, fluids = false;
+            for (gregtech.api.util.GTRecipe r : gregtech.api.recipe.RecipeMaps.multiblockRockBreakerRecipes
+                .getAllRecipes())
+                if (r.mOutputs.length > 0 && gregtech.api.util.GTUtility.areStacksEqual(r.mOutputs[0], stone)) {
+                    multi = true;
+                    fluids = r.mFluidInputs.length == 2
+                        && !com.skyth.gtnhnihilo.recipe.RockBreakerStones.allowed(r, overworld);
+                }
+            for (gregtech.api.util.GTRecipe r : gregtech.api.recipe.RecipeMaps.rockBreakerFakeRecipes.getAllRecipes())
+                if (r.mOutputs.length > 0 && gregtech.api.util.GTUtility.areStacksEqual(r.mOutputs[0], stone))
+                    single = true;
+            if (multi && fluids) multiStones++;
+            else noBreaker.append(b.display)
+                .append(!multi ? " (no Boldarnator)" : " (Boldarnator works off its planet)")
+                .append("; ");
+            if (single) singleStones++;
+            if (single && com.skyth.gtnhnihilo.recipe.RockBreakerStones.allowed(stone, overworld))
+                noBreaker.append(b.display)
+                    .append(" (Rock Breaker works off its planet); ");
+        }
+        c.check(
+            "every planet stone from the Boldarnator and most from the Rock Breaker, only on its planet (" + multiStones
+                + " / "
+                + singleStones
+                + ")",
+            noBreaker.length() == 0 && multiStones > 20
+                && singleStones > 10
+                && com.skyth.gtnhnihilo.recipe.RockBreakerStones
+                    .allowed(new net.minecraft.item.ItemStack(net.minecraft.init.Blocks.cobblestone), overworld),
+            noBreaker.toString());
         // the planets' signature fluids come from Void Pumps (molten obsidian: the Amun-Ra worlds have none)
         Set<String> pumped = new HashSet<>();
         for (GTUODimension d : VoidTables.uoDimensions()
@@ -138,11 +177,42 @@ public final class StoneGenSelfTest {
             String.valueOf(ow.getBlock(x + 6, y, z)));
         Fluid acidOw = FluidRegistry.getFluid("sulfuricacid");
         if (acidOw != null && acidOw.getBlock() instanceof SkyFluids.BlockSkyFluid) {
-            ow.setBlock(x + 9, y, z, acidOw.getBlock(), 0, 3);
+            // room-temperature liquids stand in the Overworld; next to flowing lava they make cobblestone and stay
+            Block madeOw = form(ow, x + 9, y, z, acidOw.getBlock());
+            boolean stands = ow.getBlock(x + 10, y, z) == acidOw.getBlock();
             c.check(
-                "Overworld: Io's sulfuric acid boils off instead of standing",
-                ow.isAirBlock(x + 9, y, z),
-                String.valueOf(ow.getBlock(x + 9, y, z)));
+                "Overworld: Io's sulfuric acid stands, and flowing lava next to it makes cobblestone",
+                stands && madeOw == Blocks.cobblestone,
+                "acid " + ow.getBlock(x + 10, y, z) + " made " + madeOw);
+            ow.setBlockToAir(x + 10, y, z);
+            // a liquefied gas boils off here
+            Fluid he3Ow = FluidRegistry.getFluid(com.skyth.gtnhnihilo.content.LiquefiedGases.signature("helium-3"));
+            if (he3Ow != null && he3Ow.getBlock() instanceof SkyFluids.BlockSkyFluid) {
+                ow.setBlock(x + 9, y, z - 3, he3Ow.getBlock(), 0, 3);
+                c.check(
+                    "Overworld: the Moon's liquid helium-3 boils off instead of standing",
+                    ow.isAirBlock(x + 9, y, z - 3),
+                    String.valueOf(ow.getBlock(x + 9, y, z - 3)));
+                ow.setBlockToAir(x + 9, y, z - 3);
+            }
+            // swimming in it: a pig in acid gets hurt and poisoned
+            net.minecraft.entity.passive.EntityPig pig = new net.minecraft.entity.passive.EntityPig(ow);
+            pig.setPosition(x + 9.5, y + 5, z + 0.5);
+            float hp = pig.getHealth();
+            com.skyth.gtnhnihilo.content.FluidNature
+                .apply(pig, com.skyth.gtnhnihilo.content.FluidNature.kind(acidOw), acidOw);
+            Fluid oil = FluidRegistry.getFluid("liquid_extra_heavy_oil"), salt = FluidRegistry.getFluid("saltwater");
+            c.check(
+                "swimming: sulfuric acid hurts and poisons, oil is an OIL, salt water a SALT, liquid helium-3 freezing",
+                pig.getHealth() < hp && pig.isPotionActive(net.minecraft.potion.Potion.poison)
+                    && pig.isPotionActive(net.minecraft.potion.Potion.blindness)
+                    && (oil == null || com.skyth.gtnhnihilo.content.FluidNature.kind(oil)
+                        == com.skyth.gtnhnihilo.content.FluidNature.Kind.OIL)
+                    && (salt == null || com.skyth.gtnhnihilo.content.FluidNature.kind(salt)
+                        == com.skyth.gtnhnihilo.content.FluidNature.Kind.SALT)
+                    && com.skyth.gtnhnihilo.content.FluidNature.kind(he3Ow)
+                        == com.skyth.gtnhnihilo.content.FluidNature.Kind.CRYO,
+                "hp " + hp + " -> " + pig.getHealth());
         }
         if (juice != null && juice.getBlock() != null) {
             ow.setBlock(x + 9, y, z + 3, juice.getBlock(), 0, 3);

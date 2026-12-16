@@ -24,22 +24,22 @@ bindings:
   <ItemImage id="gtnhnihilo:crushed:12" scale="2" />
 </Row>
 
-A crushed block is 4 of a stone's dust packed together. Wash it in a sluice for the ores of the Nether, the End and the planets.
+A crushed block is a stone broken down for sifting. Every planet and moon with its own stone has one, and so do netherrack and end stone.
 
-| Make it | Break it back |
+| Make it | Break it down |
 | --- | --- |
-| 4 of the stone's dust in a 2x2 grid | Macerator: 1 crushed block gives 4 dust |
+| Forge Hammer, or GregTech's hammer on the placed stone: 1 stone gives 1 crushed block | Macerator: 1 crushed block gives 1 dust |
+| Macerator, for planet stone: 1 stone gives 1 crushed block | |
 
-Get the dust by macerating the stone. For the stone itself see [Stone Generation](../stone_generation/stone_generation.md).
+Planet stone no longer macerates straight to dust: it goes through the crushed block, which gives the same dust and byproduct the stone did. For the stone itself see [Stone Generation](../stone_generation/stone_generation.md).
 
 ## What each one gives
 
-| Block | Fluid | Mesh | Gives |
-| --- | --- | --- | --- |
-| <ItemLink id="gtnhnihilo:crushed:0" /> | Lava | String | Nether ores, glowstone, cobalt, ardite, firestone |
-| <ItemLink id="gtnhnihilo:crushed:1" /> | Water | Stainless Steel | End Powder, stardust, igneous rock, sphalerite, Instability Orbs, Endium, Endoplasm, the End's GT ores. Titanium adds Arcane Shards and Death Flowers. |
-| <ItemLink id="gtnhnihilo:crushed:2" /> | Water | Stainless Steel | The Moon's ores, meteoric iron |
-| Crushed Mars, Phobos, Deimos Stone | Water | Titanium | Their ores. Mars also gives slimeling eggs. |
-| Crushed Asteroid, Ceres, Europa, Ganymede, Callisto, Io, Venus, Mercury Stone | Water | Tungstensteel | Their ores |
+| Block | Where | Gives |
+| --- | --- | --- |
+| <ItemLink id="gtnhnihilo:crushed:0" /> | Sluice, in lava | Glowstone, nether quartz, sulfur |
+| <ItemLink id="gtnhnihilo:crushed:0" /> | Sifter, LV | Every Nether vein; cobalt, ardite and firestone |
+| <ItemLink id="gtnhnihilo:crushed:1" /> | Sifter, HV | Every End vein; End Powder, stardust, igneous rock, Instability Orbs, Endium, Endoplasm, Arcane Shards, Death Flowers |
+| Crushed planet stone | Sifter, at the voltage you reach the planet | That planet's veins. The Moon also gives meteoric iron, Mars slimeling eggs. |
 
-Planet stone gives about 0.4 ores a block. Planets past Mercury have no crushed block: use a [Void Excavator](../void_mining/void_excavator.md) or GT's Void Miner there.
+See [Sifter Veins](sifter_veins.md) for the circuits.

@@ -173,7 +173,7 @@ public final class SelfTest {
             check(
                 "NEI maps filled",
                 SkyRecipeMaps.SLUICE.getAllRecipes()
-                    .size() >= 20
+                    .size() >= 15
                     && SkyRecipeMaps.BARREL.getAllRecipes()
                         .size() >= 4
                     && SkyRecipeMaps.CRUCIBLE.getAllRecipes()
@@ -442,7 +442,7 @@ public final class SelfTest {
                 .loadChunk(sx >> 4, sz >> 4);
             w.setBlock(sx, y, sz, SkyContent.sluice, 1, 2);
             TileSluice s = (TileSluice) w.getTileEntity(sx, y, sz);
-            s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING);
+            s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT);
             s.fill(null, new net.minecraftforge.fluids.FluidStack(FluidRegistry.WATER, 16000), true);
             s.setInventorySlotContents(0, new ItemStack(Blocks.gravel, 64));
             all.add(s);
@@ -574,6 +574,14 @@ public final class SelfTest {
             s.onActivated(p, 1);
         }
         check("4 water buckets in", s.tank.getFluidAmount() == 4000, s.tank.getFluidAmount() + " L");
+        // raw ore a String Mesh should find in 40 gravel, from the table itself; a fixed seed makes the run repeatable
+        float rawPerBlock = 0;
+        com.skyth.gtnhnihilo.recipe.DropTable gravel = com.skyth.gtnhnihilo.recipe.SieveRegistry
+            .find(new ItemStack(Blocks.gravel), FluidRegistry.WATER, w);
+        if (gravel != null) for (com.skyth.gtnhnihilo.recipe.DropTable.Drop d : gravel.getDrops())
+            if (d.stack != null && d.stack.getDisplayName()
+                .startsWith("Raw ")) rawPerBlock += d.chanceAt(ItemMesh.STRING);
+        w.rand.setSeed(540L);
         for (int t = 0; t < TileSluice.WOOD_TICKS * 41 + 10; t++) s.updateEntity();
         // a Wooden Sluice throws its results off the end (a hopper catches them), even with a chest there
         List<ItemStack> all = new ArrayList<>();
@@ -590,9 +598,13 @@ public final class SelfTest {
         for (ItemStack d : all) if (d.getDisplayName()
             .startsWith("Raw ")) raw++;
         check(
-            "twig mesh: 40 gravel washed, results thrown off the end, not into the chest",
-            s.tank.getFluidAmount() == 0 && s.input.stackSize == 24 && raw >= 1 && inChest == 0, // 6.4 raw expected
-            all.size() + " items, "
+            "string mesh: 40 gravel washed, results thrown off the end, not into the chest",
+            s.tank.getFluidAmount() == 0 && s.input.stackSize == 24
+                && rawPerBlock * 40 >= 1
+                && raw >= 1
+                && inChest == 0,
+            String.format("%.1f raw expected, ", rawPerBlock * 40) + all.size()
+                + " items, "
                 + raw
                 + " raw ore, "
                 + inChest
@@ -605,7 +617,7 @@ public final class SelfTest {
             || d.getDisplayName()
                 .contains("Tantalite"))
             tierOk = false;
-        check("twig mesh finds no high-tier ore", tierOk, "");
+        check("string mesh finds no high-tier ore", tierOk, "");
         // swap mesh, sneak-remove
         hold(p, new ItemStack(SkyContent.mesh, 1, 1));
         s.onActivated(p, 1);
@@ -619,7 +631,7 @@ public final class SelfTest {
         // Bronze sluice: lava + crushed netherrack from a "hopper", string mesh
         w.setBlock(x, y + 3, z, SkyContent.sluice, 1, 3);
         TileSluice b = (TileSluice) w.getTileEntity(x, y + 3, z);
-        b.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING);
+        b.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT);
         int lava = b.fill(null, new net.minecraftforge.fluids.FluidStack(FluidRegistry.LAVA, 4000), true);
         check("bronze sluice takes lava", lava == 4000, lava + " L");
         ItemStack crushedRack = new ItemStack(
@@ -632,20 +644,26 @@ public final class SelfTest {
             !b.canInsertItem(0, new ItemStack(Blocks.netherrack), 1),
             "");
         check("wooden sluice refuses hoppers", !s.canInsertItem(0, new ItemStack(Blocks.gravel), 1), "");
-        // expected drops at the String mesh; the check wants at least a third of that
+        // expected drops at the Flint Mesh; the check wants at least a third of that
         float perRack = 0;
         com.skyth.gtnhnihilo.recipe.DropTable rackPool = com.skyth.gtnhnihilo.recipe.SieveRegistry
             .find(crushedRack, FluidRegistry.LAVA);
         if (rackPool != null) for (com.skyth.gtnhnihilo.recipe.DropTable.Drop d : rackPool.getDrops())
-            perRack += d.chanceAt(ItemMesh.STRING);
-        crushedRack.stackSize = 40;
-        b.setInventorySlotContents(0, crushedRack);
-        for (int t = 0; t < TileSluice.BRONZE_TICKS * 41; t++) b.updateEntity();
-        List<ItemStack> nether = collectDrops(w, x, y + 3, z + 2);
+            perRack += d.chanceAt(ItemMesh.FLINT);
+        // 3 stacks: ~0.12 drops a block is too few to count on from one stack
+        List<ItemStack> nether = new ArrayList<>();
+        for (int batch = 0; batch < 3; batch++) {
+            ItemStack in = crushedRack.copy();
+            in.stackSize = 64;
+            b.setInventorySlotContents(0, in);
+            b.fill(null, new net.minecraftforge.fluids.FluidStack(FluidRegistry.LAVA, 8000), true);
+            for (int t = 0; t < TileSluice.BRONZE_TICKS * 65; t++) b.updateEntity();
+            nether.addAll(collectDrops(w, x, y + 3, z + 2));
+        }
         check(
-            "40 crushed netherrack washed with lava",
-            b.input == null && rackPool != null && nether.size() >= Math.max(1, (int) (40 * perRack / 3)),
-            nether.size() + " (expected ~" + String.format("%.1f", 40 * perRack) + "): " + names(nether));
+            "192 crushed netherrack washed with lava",
+            b.input == null && rackPool != null && nether.size() >= Math.max(1, (int) (192 * perRack / 3)),
+            nether.size() + " (expected ~" + String.format("%.1f", 192 * perRack) + "): " + names(nether));
 
         // A barrel beside a sluice feeds it (no bucket in the Stone Age)
         w.setBlock(x + 4, y + 6, z, SkyContent.sluice, 0, 3);
@@ -1012,29 +1030,36 @@ public final class SelfTest {
                 .toLowerCase()
                 .contains("knife"),
             knife == null ? "null" : knife.getDisplayName());
-        ItemStack twig = craft(w, 3, st, st, st, st, knife, st, st, st, st);
+        ItemStack str = new ItemStack(Items.string);
+        ItemStack first = craft(w, 3, str, st, str, st, null, st, str, st, str);
         check(
-            "twig mesh by hand: 8 sticks + flint knife, no leaves (shears need iron)",
-            twig != null && twig.getItem() == SkyContent.mesh,
-            String.valueOf(twig));
+            "string mesh by hand: 4 string + 4 sticks, the first mesh",
+            first != null && first.getItem() == SkyContent.mesh && ItemMesh.tier(first) == ItemMesh.STRING,
+            String.valueOf(first));
+        ItemStack flintMesh = craft(w, 3, f, st, f, st, first, st, f, st, f);
+        check(
+            "flint mesh by hand: flint and sticks around a String Mesh",
+            flintMesh != null && flintMesh.getItem() == SkyContent.mesh && ItemMesh.tier(flintMesh) == ItemMesh.FLINT,
+            String.valueOf(flintMesh));
         for (ItemStack want : new ItemStack[] { new ItemStack(SkyContent.sluice, 1, 0),
             new ItemStack(SkyContent.sluice, 1, 1), new ItemStack(SkyContent.barrel, 1, 0),
             new ItemStack(SkyContent.barrel, 1, 1), new ItemStack(SkyContent.crucible, 1, 0),
-            new ItemStack(SkyContent.crucible, 1, 2), new ItemStack(SkyContent.mesh, 1, 1),
-            new ItemStack(SkyContent.mesh, 1, ItemMesh.IRON) })
+            new ItemStack(SkyContent.crucible, 1, 2), new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT),
+            new ItemStack(SkyContent.mesh, 1, ItemMesh.BRONZE) })
             check("crafting recipe for " + want.getDisplayName(), hasCraftingRecipe(want), "");
         check(
             "no crafting recipe for Reclamation Bone Meal (made in water)",
             !hasCraftingRecipe(new ItemStack(SkyContent.reclamationBoneMeal)),
             "");
         check(
-            "no crafting recipe for Bronze Mesh (assembler only)",
-            !hasCraftingRecipe(new ItemStack(SkyContent.mesh, 1, ItemMesh.BRONZE)),
+            "no crafting recipe for the retired Iron Mesh, no crafting recipe for Steel Mesh (assembler only)",
+            !hasCraftingRecipe(new ItemStack(SkyContent.mesh, 1, ItemMesh.IRON))
+                && !hasCraftingRecipe(new ItemStack(SkyContent.mesh, 1, ItemMesh.STEEL)),
             "");
         check(
-            "assembler mesh recipes",
-            countOutputs(gregtech.api.recipe.RecipeMaps.assemblerRecipes, SkyContent.mesh) >= 5,
-            "");
+            "Assembler makes only the Bronze Mesh (Steel and up retired; the Sifter takes over)",
+            countOutputs(gregtech.api.recipe.RecipeMaps.assemblerRecipes, SkyContent.mesh) == 1,
+            meshRecipes());
         check(
             "compressor stone dust -> Dust",
             countOutputs(
@@ -1154,6 +1179,19 @@ public final class SelfTest {
                 return true;
         }
         return false;
+    }
+
+    private static String meshRecipes() {
+        StringBuilder b = new StringBuilder();
+        for (gregtech.api.util.GTRecipe r : gregtech.api.recipe.RecipeMaps.assemblerRecipes.getAllRecipes())
+            for (ItemStack o : r.mOutputs) if (o != null && o.getItem() == SkyContent.mesh) {
+                b.append(o.getDisplayName())
+                    .append(" <-");
+                for (ItemStack i : r.mInputs) if (i != null) b.append(' ')
+                    .append(i.getDisplayName());
+                b.append("; ");
+            }
+        return b.toString();
     }
 
     private static int countOutputs(gregtech.api.recipe.RecipeMap<?> map, net.minecraft.item.Item item) {

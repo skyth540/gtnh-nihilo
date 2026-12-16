@@ -33,8 +33,7 @@ Bone meal, apatite dust, dirt, any sapling and redstone. Each must be a single i
 
 &[Made in Water, in NEI](nei:handler?handlerId=gtnhnihilo.recipe.inwater)
 
-> [!TIP]
-> Droppers or AE2 formation planes can drop the items into the water for you.
+Droppers or AE2 formation planes can drop the items into the water for you.
 
 ## What it grows
 

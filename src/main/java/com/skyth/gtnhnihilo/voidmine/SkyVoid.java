@@ -7,8 +7,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.skyth.gtnhnihilo.GTNHNihilo;
-import com.skyth.gtnhnihilo.content.ItemMesh;
-import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.recipe.SkyRecipeMaps;
 
 import gregtech.api.GregTechAPI;
@@ -73,7 +71,7 @@ public final class SkyVoid {
             .maxIO(1, 0, 0, 1)
             .minInputs(1, 0)
             .neiHandlerInfo(b -> b.setDisplayStack(machine(ID_PUMP)))
-            .frontend(com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.PrimitiveFrontend::new)
+            .frontend(com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.NoLogoFrontend::new) // a normal page: EU, usage, time
             .build();
 
         for (int t = 1; t <= 4; t++) extractors[t] = new MTEVoidExtractor(
@@ -91,7 +89,6 @@ public final class SkyVoid {
      * Assembler.
      */
     public static void recipes() {
-        int[] mesh = { 0, ItemMesh.STEEL, ItemMesh.ALUMINIUM, ItemMesh.STAINLESS, ItemMesh.TITANIUM };
         ItemList[] hull = { null, ItemList.Hull_LV, ItemList.Hull_MV, ItemList.Hull_HV, ItemList.Hull_EV };
         ItemList[] pumps = { null, ItemList.Electric_Pump_LV, ItemList.Electric_Pump_MV, ItemList.Electric_Pump_HV,
             ItemList.Electric_Pump_EV };
@@ -100,13 +97,14 @@ public final class SkyVoid {
         Materials[] circuits = { null, Materials.LV, Materials.MV, Materials.HV, Materials.EV };
         Materials[] cables = { null, Materials.Tin, Materials.Copper, Materials.Gold, Materials.Aluminium };
         for (int t = 1; t <= 4; t++) {
-            // GT basic-machine pattern (like the Miner): pump + mesh on top, circuits beside the hull, motors + cable
+            // GT basic-machine pattern (like the Miner): pump + Item Filter on top, circuits beside the hull, motors +
+            // cable
             GTModHandler.addCraftingRecipe(
                 extractors[t].copy(),
                 GTModHandler.RecipeBits.BITSD,
-                new Object[] { "PXP", "CHC", "MWM", 'P', pumps[t].get(1L), 'X',
-                    new ItemStack(SkyContent.mesh, 1, mesh[t]), 'C', OrePrefixes.circuit.get(circuits[t]), 'H',
-                    hull[t].get(1L), 'M', motors[t].get(1L), 'W', OrePrefixes.cableGt01.get(cables[t]) });
+                new Object[] { "PXP", "CHC", "MWM", 'P', pumps[t].get(1L), 'X', ItemList.Component_Filter.get(1L), 'C',
+                    OrePrefixes.circuit.get(circuits[t]), 'H', hull[t].get(1L), 'M', motors[t].get(1L), 'W',
+                    OrePrefixes.cableGt01.get(cables[t]) });
         }
 
         // Void Pump controller: MV Assembler, like GT's own multiblock controllers
@@ -116,7 +114,7 @@ public final class SkyVoid {
                 ItemList.Electric_Pump_MV.get(4L),
                 new Object[] { OrePrefixes.circuit.get(Materials.MV), 4 },
                 new Object[] { OrePrefixes.pipeLarge.get(Materials.Steel), 2 },
-                new ItemStack(SkyContent.mesh, 1, ItemMesh.ALUMINIUM),
+                ItemList.Component_Filter.get(2L),
                 GTUtility.getIntegratedCircuit(4))
             .itemOutputs(pump.copy())
             .duration(30 * 20)
@@ -131,7 +129,7 @@ public final class SkyVoid {
                 ItemList.Electric_Pump_IV.get(2L),
                 new Object[] { OrePrefixes.circuit.get(Materials.IV), 4 },
                 new Object[] { OrePrefixes.gearGt.get(Materials.TungstenSteel), 4 },
-                new ItemStack(SkyContent.mesh, 1, ItemMesh.TITANIUM),
+                ItemList.Component_Filter.get(4L),
                 GTUtility.getIntegratedCircuit(4))
             .itemOutputs(excavator.copy())
             .duration(60 * 20)
@@ -165,26 +163,29 @@ public final class SkyVoid {
             List<int[]> pc = com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.pages(ch);
             for (int pg = 0; pg < po.size(); pg++) {
                 gregtech.api.util.GTRecipeBuilder b = GTValues.RA.stdBuilder();
+                // the world is the input's icon, so the text is only the two machines
                 if (t.display != null) b.itemInputs(new ItemStack(t.display));
-                b.itemOutputs(po.get(pg))
+                java.util.Collection<gregtech.api.util.GTRecipe> added = b.itemOutputs(po.get(pg))
                     .outputChances(pc.get(pg))
                     .duration(MTEVoidExtractor.BASE_TICKS)
                     .eut(0)
                     .setNEIDesc(
                         com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.nei(
-                            t.dimName + " (rocket tier " + t.rocketTier + ")",
                             who,
                             "Void Excavator: " + GTValues.VN[Math.max(MTEVoidExcavator.MIN_VOLTAGE, v)]
                                 + ", "
                                 + MTEVoidExcavator.ORES_PER_CYCLE
                                 + " ores / "
                                 + seconds(MTEVoidExcavator.overclock(Math.max(MTEVoidExcavator.MIN_VOLTAGE, v))[0])
-                                + " s, 2x per tier up",
-                            "Chance = share of each Raw Ore"))
+                                + " s"))
                     .fake()
                     .ignoreCollision()
-                    .addTo(VOID_ORES)
-                    .forEach(r -> ORE_ORDER.put(r, ORE_ORDER.size()));
+                    .addTo(VOID_ORES);
+                added.forEach(r -> ORE_ORDER.put(r, ORE_ORDER.size()));
+                com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.notes(
+                    added,
+                    "The Void Excavator doubles its ores per energy hatch tier above.",
+                    "Chance: each Raw Ore's share of what comes up.");
             }
             ores++;
         }
@@ -194,13 +195,7 @@ public final class SkyVoid {
             int req = Math.max(
                 MTEVoidPump.MIN_VOLTAGE,
                 VoidTables.arrivalVoltage(VoidTables.rocketTierOfUO(e.getKey(), e.getValue())));
-            String name = e.getKey()
-                .isEmpty() ? "?"
-                    : Character.toUpperCase(
-                        e.getKey()
-                            .charAt(0))
-                        + e.getKey()
-                            .substring(1);
+            String name = uoName(e.getKey());
             for (int i = 0; i < list.size(); i++) {
                 GTUOFluid f = list.get(i);
                 com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.notes(
@@ -209,18 +204,29 @@ public final class SkyVoid {
                         .fluidOutputs(new FluidStack(f.getFluid(), VoidTables.pumpAmount(f)))
                         .duration(MTEVoidPump.CYCLE_TICKS)
                         .eut(GTValues.VP[req])
-                        .setNEIDesc(
-                            com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.nei(
-                                "Void Pump in: " + name,
-                                "Needs a " + GTValues.VN[req] + " energy hatch.",
-                                "Each tier above doubles it."))
+                        .setNEIDesc(com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.nei("Dimension: " + name))
                         .fake()
                         .ignoreCollision()
                         .addTo(VOID_FLUIDS),
-                    "Never runs dry.");
+                    "Never runs dry.",
+                    "Each energy hatch tier above " + GTValues.VN[req] + " doubles the fluid.");
                 fluids++;
             }
         }
         GTNHNihilo.LOG.info("Void machines: {} ore pages, {} fluid pages in NEI", ores, fluids);
+    }
+
+    /** A GregTech underground-fluid dimension key as a name: "0" is the Overworld, "-1" the Nether, "1" the End. */
+    static String uoName(String key) {
+        switch (key) {
+            case "0":
+                return "Overworld";
+            case "-1":
+                return "Nether";
+            case "1":
+                return "The End";
+            default:
+                return key.isEmpty() ? "?" : Character.toUpperCase(key.charAt(0)) + key.substring(1);
+        }
     }
 }

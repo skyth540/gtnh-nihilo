@@ -141,6 +141,8 @@ public final class SkyFluids {
      */
     public static boolean belongsIn(Fluid f, World w) {
         if (f == null || w == null || w.provider == null) return true;
+        Boolean nature = FluidNature.staysLiquid(f, w); // room-temperature and molten liquids live on Earth too
+        if (nature != null && nature) return true;
         boolean used = false;
         for (StoneGenTable.Row r : StoneGenTable.allRows()) {
             if (!r.inWorld || r.hotFluid() != f && !r.isCatalyst(f)) continue;

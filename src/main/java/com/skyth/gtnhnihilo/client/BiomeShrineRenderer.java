@@ -12,7 +12,8 @@ import org.lwjgl.opengl.GL11;
 import com.skyth.gtnhnihilo.living.TileBiomeShrine;
 
 /**
- * The first catalyst sits between the Biome Shrine's arms. The rest orbit it like a gyroscope: up to five on an inner
+ * The Token of Travel sits between the Biome Shrine's arms. The catalysts orbit it like a gyroscope: up to five on an
+ * inner
  * ring tilted one way, the others on a wider ring tilted the other way and turning the opposite direction, each
  * bobbing on its own beat. While a ritual runs the rings spin much faster and pull in closer.
  */
@@ -22,11 +23,7 @@ public class BiomeShrineRenderer extends TileEntitySpecialRenderer {
 
     @Override
     public void renderTileEntityAt(TileEntity te, double x, double y, double z, float partial) {
-        if (!(te instanceof TileBiomeShrine t) || t.catalysts == null) return;
-        ItemStack one = t.catalysts.copy();
-        one.stackSize = 1;
-        EntityItem e = new EntityItem(te.getWorldObj(), 0, 0, 0, one);
-        e.hoverStart = 0;
+        if (!(te instanceof TileBiomeShrine t) || (t.catalysts == null && t.token == null)) return;
         float time = te.getWorldObj()
             .getTotalWorldTime() + partial;
         boolean ritual = t.clientRitual;
@@ -34,14 +31,26 @@ public class BiomeShrineRenderer extends TileEntitySpecialRenderer {
         boolean frame = RenderItem.renderInFrame;
         RenderItem.renderInFrame = true;
 
-        // held between the arms
-        GL11.glPushMatrix();
-        GL11.glTranslated(x + 0.5, y + 0.84 + Math.sin(time / 10.0) * 0.02, z + 0.5);
-        GL11.glRotatef(time * 3 * speed % 360, 0, 1, 0);
-        RenderManager.instance.renderEntityWithPosYaw(e, 0, 0, 0, 0, 0);
-        GL11.glPopMatrix();
-
-        int rest = t.count() - 1;
+        // the token, held between the arms
+        if (t.token != null) {
+            EntityItem tok = new EntityItem(te.getWorldObj(), 0, 0, 0, t.token.copy());
+            tok.hoverStart = 0;
+            GL11.glPushMatrix();
+            GL11.glTranslated(x + 0.5, y + 0.84 + Math.sin(time / 10.0) * 0.02, z + 0.5);
+            GL11.glRotatef(time * 3 * speed % 360, 0, 1, 0);
+            RenderManager.instance.renderEntityWithPosYaw(tok, 0, 0, 0, 0, 0);
+            GL11.glPopMatrix();
+        }
+        if (t.catalysts == null) {
+            RenderItem.renderInFrame = frame;
+            return;
+        }
+        ItemStack one = t.catalysts.copy();
+        one.stackSize = 1;
+        EntityItem e = new EntityItem(te.getWorldObj(), 0, 0, 0, one);
+        e.hoverStart = 0;
+        int rest = Math.min(t.count(), com.skyth.gtnhnihilo.living.BiomeShrine.MAX_CATALYSTS); // older shrines may hold
+                                                                                               // more
         int inner = Math.min(INNER, rest), outer = rest - inner;
         double pull = ritual ? 0.75 : 1.0;
         ring(e, x, y, z, time, inner, 0.62 * pull, 1.25, 22F, 2.2F * speed, 0F);

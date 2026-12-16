@@ -46,6 +46,11 @@ public class CommonProxy {
 
     public void init(FMLInitializationEvent event) {
         MinecraftForge.EVENT_BUS.register(new SpawnIsland());
+        if (Config.livingMachines) FMLCommonHandler.instance()
+            .bus()
+            .register(new com.skyth.gtnhnihilo.living.ShrineDecay.Ticker()); // Biome Shrine changes wear off
+        if (Config.stoneGeneration)
+            MinecraftForge.EVENT_BUS.register(new com.skyth.gtnhnihilo.content.FluidNature.Swim());
         MinecraftForge.EVENT_BUS.register(new com.skyth.gtnhnihilo.world.OceanSpawns());
         if (Config.sieving) MinecraftForge.EVENT_BUS.register(new PebblingHandler());
         if (com.skyth.gtnhnihilo.content.SkyContent.sluice != null) // the Tungstensteel sluice's sneak-click filter
@@ -91,7 +96,10 @@ public class CommonProxy {
         }
         SkyContent.recipes();
         com.skyth.gtnhnihilo.recipe.VisceraBoneMeal.init(); // mortar + Viscera: bone meal
-        if (Config.stoneGeneration) com.skyth.gtnhnihilo.content.SkyFluids.postInit(); // buckets, chorus juice
+        if (Config.stoneGeneration) {
+            com.skyth.gtnhnihilo.content.SkyFluids.postInit(); // buckets, chorus juice
+            com.skyth.gtnhnihilo.recipe.RockBreakerStones.init();
+        }
         if (Config.voidMachines) com.skyth.gtnhnihilo.voidmine.SkyVoid.recipes();
         if (Config.livingMachines) com.skyth.gtnhnihilo.living.SkyLiving.recipes();
         if (Config.endgame) com.skyth.gtnhnihilo.endgame.SkyEndgame.recipes(); // frame, end stone, obelisk, TF metals
@@ -114,7 +122,7 @@ public class CommonProxy {
     }
 
     /** Client: shows a coloured lightning bolt. Nothing on the server. */
-    public void colouredBolt(double x, double y, double z, int colour) {}
+    public void colouredBolt(double x, double y, double z, int colour, int linger) {}
 
     public void chunkBiome(int cx, int cz, int biomeId) {}
 

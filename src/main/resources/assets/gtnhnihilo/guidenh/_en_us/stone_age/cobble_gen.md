@@ -17,7 +17,7 @@ bindings:
   <BlockAnnotation pos="3 1 3" color="#FFD24C">The frame</BlockAnnotation>
 </GameScene>
 
-The frame grows cobblestone into the 8 blocks around it, on its own layer, half a second after a spot is emptied.
+The frame acts as water for the lava around it. Lava touching it quenches into cobblestone in the 8 blocks around the frame, on its own layer, half a second after a spot is emptied.
 
 Each spot needs a **lava source block** touching it from outside the 3x3. Lava along one side feeds that side's three spots. Lava on all four sides feeds all eight. Flowing lava doesn't count. Lava at the outer corners feeds nothing.
 

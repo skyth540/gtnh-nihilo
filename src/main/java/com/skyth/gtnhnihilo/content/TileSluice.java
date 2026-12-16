@@ -34,7 +34,7 @@ import com.skyth.gtnhnihilo.recipe.SieveRegistry;
  * results drop off the end of the chute (a hopper under the end catches them); from Aluminium up they go straight into
  * an inventory at the end of the chute (or under it), the sluice keeps what doesn't fit in its buffer (pipes can pull
  * it), and once the buffer is full the rest drop off the end of the chute; it never stops for a full buffer.</li>
- * <li>Batch times are for a Twig Mesh; each mesh tier above it washes 25% faster ({@link ItemMesh#ticks}).</li>
+ * <li>Batch times are for a String Mesh; each mesh tier above it washes 25% faster ({@link ItemMesh#ticks}).</li>
  * </ul>
  * Server cost per tick: a counter and a float add; neighbour pulls and buffer flushes once a second, spread by
  * position.
@@ -517,7 +517,7 @@ public class TileSluice extends TileSynced implements ISidedInventory, IFluidHan
                 player.addChatComponentMessage(
                     new ChatComponentTranslation(
                         "gtnhnihilo.sluice.meshtoohigh",
-                        new ItemStack(SkyContent.mesh, 1, t.maxMesh).getDisplayName()));
+                        new ItemStack(SkyContent.mesh, 1, t.bestMesh()).getDisplayName()));
                 return true;
             }
             ItemStack old = mesh;
@@ -569,7 +569,7 @@ public class TileSluice extends TileSynced implements ISidedInventory, IFluidHan
         if (mesh == null) key = "gtnhnihilo.sluice.nomesh";
         else if (!meshFits(mesh)) {
             key = "gtnhnihilo.sluice.meshtoohigh";
-            args = new Object[] { new ItemStack(SkyContent.mesh, 1, info().maxMesh).getDisplayName() };
+            args = new Object[] { new ItemStack(SkyContent.mesh, 1, info().bestMesh()).getDisplayName() };
         } else if (tank.getFluidAmount() < SieveRegistry.FLUID_PER_BLOCK)
             key = info().lava ? "gtnhnihilo.sluice.nofluid_bronze" : "gtnhnihilo.sluice.nofluid";
         else if (queued() == 0 && contents == null) key = "gtnhnihilo.sluice.empty";

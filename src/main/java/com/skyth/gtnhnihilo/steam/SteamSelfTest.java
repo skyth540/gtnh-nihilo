@@ -199,7 +199,7 @@ public final class SteamSelfTest {
             m.mMachine && left == 16 && amount(water) == 4000,
             "formed=" + m.mMachine + " gravel=" + left);
 
-        t[2].setInventorySlotContents(1, new ItemStack(SkyContent.mesh, 1, ItemMesh.TWIG));
+        t[2].setInventorySlotContents(1, new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING));
         // the steam output bus holds 4 stacks: empty it each tick like a pipe would, or 4 different drops stall it
         // outputs are rolled when a batch starts: count what each batch rolled, then check all of it came out
         int out = 0, rolled = 0, batches = 0;

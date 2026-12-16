@@ -52,5 +52,4 @@ Right-click a block on that body. The room is built on the side you clicked (or 
 - No other treasure chest of that kind may be within **117 blocks**: the boss fills the nearest chest within 100 blocks when it dies.
 - To fight a beaten boss again, use another beacon on its room's spawner.
 
-> [!TIP]
-> The Ceres, Io and Enceladus bosses are hit with their own fireballs.
+The Ceres, Io and Enceladus bosses are hit with their own fireballs.

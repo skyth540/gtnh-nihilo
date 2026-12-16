@@ -26,7 +26,7 @@ The Thaumonomicon has a **GTNH Nihilo** tab. Its first entry, <ResearchLink id="
 
 ## Shards, amber and cinnabar
 
-The infused stone, amber and cinnabar veins only exist in the Twilight Forest. Wash [Twilight Gravel](../sifting/twilight_gravel.md), or run a [Void Extractor](../void_mining/void_extractor.md) in the Twilight Forest.
+The infused stone, amber and cinnabar veins only exist in the Twilight Forest. Sift [Twilight Gravel](../sifting/twilight_gravel.md) in a Sifter, or run a [Void Extractor](../void_mining/void_extractor.md) in the Twilight Forest.
 
 ## Soils of the Wilds
 

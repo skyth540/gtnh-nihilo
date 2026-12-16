@@ -46,16 +46,22 @@ public final class SluiceSelfTest {
         int lane = 0;
         for (int t = 0; t < SluiceTier.COUNT; t++) speed(w, x + 4 * lane++, y, z, t, c);
         TileSluice ms = place(w, x + 4 * lane++, y, z, SluiceTier.WOOD, true);
-        ms.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.IRON);
+        ms.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT);
         com.skyth.gtnhnihilo.recipe.DropTable.Drop probe = new com.skyth.gtnhnihilo.recipe.DropTable("probe")
-            .tier(ItemMesh.TWIG)
+            .tier(ItemMesh.STRING)
             .add(new ItemStack(Blocks.dirt), 0.5f)
             .getDrops()
             .get(0);
         c.check(
-            "finer meshes wash faster, small drop bonus: Iron Mesh in a Wooden Sluice 2400 ticks, twig drop 50% -> 55%",
-            ms.ticksPerBatch() == 2400 && Math.abs(probe.chanceAt(ItemMesh.IRON) - 0.55f) < 1e-4,
-            ms.ticksPerBatch() + " ticks, " + probe.chanceAt(ItemMesh.IRON));
+            "finer meshes wash faster, small drop bonus: Flint Mesh in a Wooden Sluice 2880 ticks, string drop 50% -> 52.5%",
+            ms.ticksPerBatch() == 2880 && Math.abs(probe.chanceAt(ItemMesh.FLINT) - 0.525f) < 1e-4,
+            ms.ticksPerBatch() + " ticks, " + probe.chanceAt(ItemMesh.FLINT));
+        ms.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.IRON);
+        c.check(
+            "a retired Iron Mesh still works, as a Flint Mesh",
+            ItemMesh.tier(ms.mesh) == ItemMesh.FLINT && ms.ticksPerBatch() == 2880,
+            ItemMesh.tier(ms.mesh) + " / " + ms.ticksPerBatch() + " ticks");
+        ms.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT);
         meshCap(w, p, x, y + 4, z, c);
         pulls(w, x, y + 8, z, c);
         buffer(w, x + 8, y + 8, z, c);
@@ -95,24 +101,16 @@ public final class SluiceSelfTest {
     // ---- recipes ----
 
     private static void recipes(WorldServer w, Check c) {
-        StringBuilder missing = new StringBuilder();
+        // Steel and up are retired: no recipe anywhere, hidden in NEI
+        StringBuilder made = new StringBuilder();
         for (int t = SluiceTier.STEEL; t < SluiceTier.COUNT; t++) {
-            ItemStack want = SkyContent.sluiceStack(t), below = SkyContent.sluiceStack(t - 1);
-            boolean found = false;
-            for (GTRecipe r : RecipeMaps.assemblerRecipes.getAllRecipes()) {
-                if (r.mOutputs == null || r.mOutputs.length == 0 || !GTUtility.areStacksEqual(r.mOutputs[0], want))
-                    continue;
-                boolean hasBelow = false;
-                for (ItemStack in : r.mInputs) hasBelow |= GTUtility.areStacksEqual(in, below);
-                found |= hasBelow && r.mEUt == EU[t];
-            }
-            if (!found) missing.append(SluiceTier.get(t).name)
-                .append(' ');
+            ItemStack want = SkyContent.sluiceStack(t);
+            for (GTRecipe r : RecipeMaps.assemblerRecipes.getAllRecipes())
+                if (r.mOutputs != null && r.mOutputs.length > 0 && GTUtility.areStacksEqual(r.mOutputs[0], want))
+                    made.append(SluiceTier.get(t).name)
+                        .append(' ');
         }
-        c.check(
-            "sluice: Steel..Tungstensteel in the Assembler at LV..IV, each from the tier below",
-            missing.length() == 0,
-            missing.toString());
+        c.check("sluice: Steel..Tungstensteel retired (no Assembler recipe)", made.length() == 0, made.toString());
         boolean hand = false;
         for (Object o : CraftingManager.getInstance()
             .getRecipeList()) {
@@ -139,12 +137,21 @@ public final class SluiceSelfTest {
             wooden && fence.length() > 0,
             "fence recipes: " + fence);
 
-        // crushed blocks: 2x2 of the dust in the grid
+        // crushed blocks: Forge Hammer from the stone, Macerator to one dust (no 2x2 of dust)
         StringBuilder bad = new StringBuilder();
-        int made = 0;
+        int ok = 0;
         for (BlockCrushed.Entry e : BlockCrushed.ENTRIES) {
-            ItemStack d = e.dustStack(1);
-            if (d == null) continue; // the dust's mod is missing
+            ItemStack stone = e.stone(), crushed = e.stack(1);
+            if (stone == null || e.dustStack(1) == null) continue;
+            boolean hammer = false, mac = false;
+            for (GTRecipe r : RecipeMaps.hammerRecipes.getAllRecipes())
+                hammer |= r.mInputs.length > 0 && GTUtility.areStacksEqual(r.mInputs[0], stone)
+                    && r.mOutputs.length > 0
+                    && GTUtility.areStacksEqual(r.mOutputs[0], crushed);
+            for (GTRecipe r : RecipeMaps.maceratorRecipes.getAllRecipes())
+                mac |= r.mInputs.length > 0 && GTUtility.areStacksEqual(r.mInputs[0], crushed)
+                    && r.mOutputs.length > 0
+                    && r.mOutputs[0].stackSize == 1;
             InventoryCrafting grid = new InventoryCrafting(new Container() {
 
                 @Override
@@ -152,16 +159,21 @@ public final class SluiceSelfTest {
                     return true;
                 }
             }, 2, 2);
-            for (int i = 0; i < 4; i++) grid.setInventorySlotContents(i, d.copy());
+            for (int i = 0; i < 4; i++) grid.setInventorySlotContents(i, e.dustStack(1));
             ItemStack r = CraftingManager.getInstance()
                 .findMatchingRecipe(grid, w);
-            if (r != null && GTUtility.areStacksEqual(r, e.stack(1))) made++;
+            boolean grid2x2 = r != null && GTUtility.areStacksEqual(r, crushed);
+            if (hammer && mac && !grid2x2) ok++;
             else bad.append(e.name)
-                .append('=')
-                .append(r == null ? "null" : r.getDisplayName())
-                .append(' ');
+                .append(hammer ? "" : " no-hammer")
+                .append(mac ? "" : " no-macerator")
+                .append(grid2x2 ? " 2x2" : "")
+                .append("; ");
         }
-        c.check("crushed blocks: 2x2 of the dust in the grid", bad.length() == 0 && made >= 2, made + " ok " + bad);
+        c.check(
+            "crushed stone: Forge Hammer from the stone, Macerator to one dust, no 2x2",
+            bad.length() == 0 && ok >= 20,
+            ok + " ok " + bad);
     }
 
     // ---- behaviour ----
@@ -180,7 +192,7 @@ public final class SluiceSelfTest {
     private static void speed(WorldServer w, int x, int y, int z, int tier, Check c) {
         SluiceTier t = SluiceTier.get(tier);
         TileSluice s = place(w, x, y, z, tier, true);
-        s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.TWIG);
+        s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING);
         s.fill(null, new FluidStack(FluidRegistry.WATER, t.tank), true);
         s.load(new ItemStack(Blocks.gravel, 64), true);
         int ticks = 3 * (t.ticks + 1) + 2;
@@ -191,7 +203,7 @@ public final class SluiceSelfTest {
         // below Aluminium results drop off the end (for a hopper) even with a chest there; from Aluminium up they go in
         AxisAlignedBB end = AxisAlignedBB.getBoundingBox(x - 1, y - 1, z + 1, x + 2, y + 3, z + 4);
         int got = 0, dropped = 0;
-        // a few blocks through a twig mesh can find nothing: keep washing (up to the stack) until something lands
+        // a few blocks through a String Mesh can find nothing: keep washing (up to the stack) until something lands
         for (int i = 0; i < 64 * (t.ticks + 1) && got + dropped == 0; i++) {
             if (i > 0) s.updateEntity();
             for (int k = 0; k < chest.getSizeInventory(); k++)
@@ -231,18 +243,19 @@ public final class SluiceSelfTest {
         StringBuilder bad = new StringBuilder();
         for (int tier = 0; tier < SluiceTier.COUNT; tier++) {
             SluiceTier t = SluiceTier.get(tier);
+            if (SluiceTier.retired(tier)) continue;
             TileSluice s = place(w, x + 4 * tier, y, z, tier, false);
-            if (t.maxMesh < ItemMesh.MAX_TIER) {
-                p.inventory.setInventorySlotContents(
-                    p.inventory.currentItem,
-                    new ItemStack(SkyContent.mesh, 1, t.maxMesh + 1));
+            if (t.maxMesh < ItemMesh.BRONZE) {
+                // the next mesh that is still made (the retired Iron Mesh works as a Flint Mesh)
+                int finer = ItemMesh.retired(t.maxMesh + 1) ? t.maxMesh + 2 : t.maxMesh + 1;
+                p.inventory.setInventorySlotContents(p.inventory.currentItem, new ItemStack(SkyContent.mesh, 1, finer));
                 s.onActivated(p, 1);
                 if (s.mesh != null) bad.append(t.name)
                     .append(" took mesh ")
-                    .append(t.maxMesh + 1)
+                    .append(finer)
                     .append("; ");
                 // a too-fine mesh put in by other means does no work
-                s.mesh = new ItemStack(SkyContent.mesh, 1, t.maxMesh + 1);
+                s.mesh = new ItemStack(SkyContent.mesh, 1, finer);
                 s.fill(null, new FluidStack(FluidRegistry.WATER, 1000), true);
                 s.load(new ItemStack(Blocks.gravel, 4), true);
                 for (int i = 0; i < t.ticks + 5; i++) s.updateEntity();
@@ -258,7 +271,7 @@ public final class SluiceSelfTest {
         }
         p.inventory.setInventorySlotContents(p.inventory.currentItem, null);
         c.check(
-            "sluice: a mesh above the sluice's tier doesn't fit (Wooden: String ... Tungstensteel: all)",
+            "sluice: a mesh above the sluice's tier doesn't fit (Wooden: String ... Bronze: all)",
             bad.length() == 0,
             bad.toString());
     }
@@ -292,7 +305,7 @@ public final class SluiceSelfTest {
      */
     private static void buffer(WorldServer w, int x, int y, int z, Check c) {
         TileSluice s = place(w, x, y, z, SluiceTier.ALUMINIUM, false);
-        s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.TWIG);
+        s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING);
         s.fill(null, new FluidStack(FluidRegistry.WATER, 48000), true);
         s.load(new ItemStack(Blocks.gravel, 64), true);
         for (int i = 0; i < (s.ticksPerBatch() + 1) * 12; i++) s.updateEntity();
@@ -342,7 +355,7 @@ public final class SluiceSelfTest {
         p.inventory.setInventorySlotContents(p.inventory.currentItem, null);
         p.setSneaking(false);
         if (s.filter == null) s.filter = new ItemStack(Items.flint);
-        s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.TWIG);
+        s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING);
         s.fill(null, new FluidStack(FluidRegistry.WATER, 128000), true);
         s.load(new ItemStack(Blocks.gravel, 64), true);
         for (int i = 0; i < (s.ticksPerBatch() + 1) * 11; i++) s.updateEntity();
@@ -414,7 +427,7 @@ public final class SluiceSelfTest {
                 .loadChunk(sx >> 4, sz >> 4);
             w.setBlock(sx, y, sz, b, 0, 2);
             TileSluice s = (TileSluice) w.getTileEntity(sx, y, sz);
-            s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING);
+            s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT);
             s.fill(null, new FluidStack(FluidRegistry.WATER, 128000), true);
             for (int k = 0; k < 8; k++) s.load(new ItemStack(Blocks.gravel, 64), true);
             all.add(s);

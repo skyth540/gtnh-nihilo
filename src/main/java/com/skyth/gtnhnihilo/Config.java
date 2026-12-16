@@ -79,6 +79,8 @@ public class Config {
      * generator's biomes.
      */
     public static int overworldBiomeId = 1;
+    /** Days (24,000 ticks) of world time until a Biome Shrine change wears off; 0 = it lasts. */
+    public static int shrineChangeDays = 7;
     /** Hunger cost of one pebbling click (vanilla: block break 0.025, jump 0.2; 4.0 = one hunger point). */
     public static float pebblingExhaustion = 0.1f;
 
@@ -227,6 +229,13 @@ public class Config {
             0f,
             4f,
             "Exhaustion per pebbling click (4.0 = one hunger point; vanilla breaking a block is 0.025, a jump 0.2). The default costs a hunger point every 40 clicks, about two per cobblestone: pebbling is slow on purpose, a way to start, never a way to farm.");
+        shrineChangeDays = c.getInt(
+            "shrineChangeDays",
+            "living",
+            shrineChangeDays,
+            0,
+            100000,
+            "Days of world time until a Biome Shrine change wears off and the chunk goes back to its old biome, with a short thunderstorm. Witchery's Brew of Shifting Seasons is the lasting way. 0 = Biome Shrine changes last.");
         overworldBiomeId = c.getInt(
             "overworldBiomeId",
             "void",

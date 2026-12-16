@@ -2,10 +2,8 @@ package com.skyth.gtnhnihilo.recipe;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
@@ -19,8 +17,6 @@ import com.skyth.gtnhnihilo.content.ItemMesh;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.voidmine.VoidTables;
 
-import galacticgreg.api.enums.DimensionDef;
-
 /**
  * Sieve pools. Every ore drop is GT's own <b>Raw Ore</b>, the same
  * item mining an ore gives in GTNH 2.9, so sieved ore runs through normal GT processing (hand hammer to crushed,
@@ -28,7 +24,7 @@ import galacticgreg.api.enums.DimensionDef;
  * <p>
  * Sieving is washing: each block uses {@value #FLUID_PER_BLOCK} L of the sieve's fluid. Water runs the normal pools;
  * lava (iron Auto Sieve only) washes netherrack for the Nether ores. The mesh sets the tier: each drop has the lowest
- * mesh that finds it, so ores follow GT's age (Twig = Stone Age, String = Steam, Bronze = LV assembler, Steel = LV/MV,
+ * mesh that finds it, so ores follow GT's age (String and Flint = Stone Age, Bronze = Steam, Steel = LV/MV,
  * Aluminium = MV, Stainless = HV, Titanium = EV, Tungstensteel = IV), and each mesh above that finds it 5% more
  * often (of its base chance). Chances are per sieved block and rolled independently.
  * <p>
@@ -40,7 +36,7 @@ public final class SieveRegistry {
     public static final int FLUID_PER_BLOCK = 100;
     /** Everywhere pools that lose the Twilight-only ores in {@link #addOreTables()}; NEI shows them from there. */
     private static final java.util.Set<String> LATE_POOLS = new java.util.HashSet<>(
-        java.util.Arrays.asList("gravel", "sand", "dust"));
+        java.util.Arrays.asList("gravel", "sand"));
 
     /** Pools NEI gets in loadComplete (from {@link #addOreTables()}), not in postInit. */
     public static boolean filledLate(DropTable t) {
@@ -153,34 +149,23 @@ public final class SieveRegistry {
         worldgenFilled = false;
 
         Fluid water = FluidRegistry.WATER, lava = FluidRegistry.LAVA;
-        final int TWIG = ItemMesh.TWIG, STRING = ItemMesh.STRING, IRON = ItemMesh.IRON, BRONZE = ItemMesh.BRONZE,
-            STEEL = ItemMesh.STEEL, ALU = ItemMesh.ALUMINIUM, STAINLESS = ItemMesh.STAINLESS,
-            TITANIUM = ItemMesh.TITANIUM;
+        final int STRING = ItemMesh.STRING, FLINT = ItemMesh.FLINT, BRONZE = ItemMesh.BRONZE;
 
         // Gravel and sand + water: the Overworld's GT ores, filled from GT's worldgen in addOreTables()
         // (WorldgenPools):
         // sand takes the sand veins (mineral sand, cassiterite sand, oilsands, kaolinite), gravel every other vein and
         // the small ores. Gravel's flint is its own.
         DropTable gravel = table("gravel", water, new ItemStack(Blocks.gravel));
-        gravel.tier(TWIG)
+        gravel.tier(STRING)
             .add("minecraft:flint", 0.25f);
         table("sand", water, new ItemStack(Blocks.sand, 1, 0));
 
-        // Dust block + water: no ores, the fine stuff in it: clay, then sulfur and saltpeter (rubber, gunpowder), sky
-        // stone dust later.
-        DropTable dust = table("dust", water, new ItemStack(com.skyth.gtnhnihilo.content.SkyContent.dust));
-        dust.tier(TWIG)
-            .add("minecraft:clay_ball", 0.15f);
-        dust.tier(STRING);
-        dust.add("ore:dustSmallSulfur", 0.08f);
-        dust.add("ore:dustSmallSaltpeter", 0.04f);
-        dust.tier(STEEL);
-        dust.add("appliedenergistics2:item.ItemMultiMaterial@45", 0.02f); // Sky Stone Dust
+        // No Dust block table: a barrel of water makes it clay, the Sifter gets Sky Stone Dust out of it (SifterVeins)
 
         // Dirt + water: the bootstrap for plants and the first flint. No grass seeds here: in GTNH those come
         // from hoeing grass (Hunger Overhaul), Pasture Seeds turn the first dirt into grass.
         DropTable dirt = table("dirt", water, new ItemStack(Blocks.dirt, 1, 0));
-        dirt.tier(TWIG)
+        dirt.tier(STRING)
             .add("Botania:grassSeeds", 0.2f); // Pasture Seeds: dirt -> grass
         dirt.add("minecraft:sapling", 0.06f);
         dirt.add("minecraft:flint", 0.05f);
@@ -192,17 +177,14 @@ public final class SieveRegistry {
         // wild hives: GTNH's beekeeper vending and the Hiveacynth, not the sluice
 
         // Crushed Netherrack (2x2 netherrack dust) + lava: the Nether's GT veins and small ores, filled in
-        // addOreTables(). A crushed block is 4 dusts, so it gives 4 netherrack's worth (K). Here: what isn't a GT ore.
+        // addOreTables(), only its quartz and sulfur (the rest is the Sifter's). A crushed block gives 4 netherrack
+        // dusts'
+        // worth (K). Here: what isn't a GT ore.
         final float K = BlockCrushed.DUST_PER_BLOCK;
         DropTable nether = table("netherrack", lava, crushed(BlockCrushed.NETHERRACK));
-        nether.tier(STRING);
+        nether.tier(FLINT);
         nether.add("minecraft:glowstone_dust", 0.01f * K);
-        nether.tier(BRONZE);
-        // Tinkers' cobalt and ardite generate only in the Nether: GT's own raw ore for them (GT has both materials),
-        // never the Tinkers ore block
-        addFirst(nether, 0.0025f * K, "ore:rawOreCobalt", "ore:crushedCobalt", "ore:dustCobalt");
-        addFirst(nether, 0.0025f * K, "ore:rawOreArdite", "ore:crushedArdite", "ore:dustArdite");
-        ores(nether, 0.0025f * K, "Firestone"); // once at the bottom of the lava ocean
+        // Tinkers' cobalt and ardite and the firestone: the Sifter (SifterVeins)
 
         // Soul sand + lava (the Stone Barrel's lava + sand): what grows on the Nether's soil and nowhere else. Nether
         // wart's GTNH route is THE NETHER's 16 wart, farmed on soul sand; a little washes out here in case the quest
@@ -210,7 +192,7 @@ public final class SieveRegistry {
         // thornvines (CropsNH), the Nether berry bushes (the Reclamation Nether pool), the Infernal hive (the End's
         // Beekeeper vending, the Hiveacynth).
         DropTable soul = table(SOUL_SAND_TABLE, lava, new ItemStack(Blocks.soul_sand));
-        soul.tier(STRING)
+        soul.tier(FLINT)
             .add("minecraft:nether_wart", 0.02f);
         soul.add("minecraft:glowstone_dust", 0.06f); // lava-washed: the Stone Barrel's netherrack catalyst
         soul.add("fether:glow_flower_seeds", 0.02f);
@@ -226,44 +208,27 @@ public final class SieveRegistry {
                 RUBBLE_TABLE,
                 water,
                 new ItemStack(SkyContent.rubble, 1, com.skyth.gtnhnihilo.content.BlockRubble.MOSSY));
-            mossy.tier(STRING)
+            mossy.tier(FLINT)
                 .addLoot(ChestGenHooks.DUNGEON_CHEST, 0.01f)
                 .addLoot(ChestGenHooks.MINESHAFT_CORRIDOR, 0.01f);
             mossy.tier(BRONZE)
                 .addLoot(ChestGenHooks.VILLAGE_BLACKSMITH, 0.008f);
             // Witchery's village book shops are the only home of its vampire book pages
             mossy.add(witcheryIngredient("vbookpage"), 0.003f);
-            mossy.tier(STEEL)
-                .addLoot(ChestGenHooks.PYRAMID_DESERT_CHEST, 0.006f)
+            // chest loot rolls live, so it stays on the sluice (a Sifter recipe has fixed outputs): at the last mesh
+            mossy.addLoot(ChestGenHooks.PYRAMID_DESERT_CHEST, 0.006f)
                 .addLoot(ChestGenHooks.PYRAMID_JUNGLE_CHEST, 0.006f);
             DropTable brick = table(
                 RUBBLE_BRICK_TABLE,
                 water,
                 new ItemStack(SkyContent.rubble, 1, com.skyth.gtnhnihilo.content.BlockRubble.BRICK));
-            brick.tier(STEEL)
+            brick.tier(BRONZE)
                 .addLoot(ChestGenHooks.STRONGHOLD_CORRIDOR, 0.01f)
-                .addLoot(ChestGenHooks.STRONGHOLD_CROSSING, 0.01f);
-            brick.tier(ALU)
+                .addLoot(ChestGenHooks.STRONGHOLD_CROSSING, 0.01f)
                 .addLoot(ChestGenHooks.STRONGHOLD_LIBRARY, 0.006f);
         }
 
-        // Crushed End Stone (2x2 end stone dust) + water (end stone is an HV recipe, so Stainless mesh first): Hardcore
-        // Ender Expansion's End drops (the Ender hive is a Beekeeper vending trade). The End's GT veins are added from
-        // GT's own table in addOreTables(). HEE's sphalerite ore is GT's raw sphalerite; endium has no GT form, so it
-        // stays HEE's.
-        DropTable end = table(END_TABLE, water, crushed(BlockCrushed.END_STONE));
-        end.tier(STAINLESS)
-            .add("HardcoreEnderExpansion:end_powder", 0.10f * K);
-        end.add("HardcoreEnderExpansion:stardust", 0.03f * K);
-        end.add("HardcoreEnderExpansion:igneous_rock", 0.02f * K);
-        end.add("ore:rawOreSphalerite", 0.01f * K); // Find all the Ores in the End: HEE's sphalerite, as GT's
-        end.add("HardcoreEnderExpansion:instability_orb", 0.01f * K);
-        end.add("HardcoreEnderExpansion:endium_ore", 0.005f * K);
-        // Ectoplasm: only Spooky Logs on HEE's Infested islands drop it, and the void End has no islands
-        end.add("HardcoreEnderExpansion:endoplasm", 0.004f * K);
-        end.tier(TITANIUM)
-            .add("HardcoreEnderExpansion:arcane_shard", 0.003f * K);
-        end.add("HardcoreEnderExpansion:death_flower", 0.002f * K);
+        // The End, the Twilight Forest and the planets: GT's Sifter only (SifterVeins)
 
         for (DropTable t : TABLES) rawOresOnly(t);
         for (DropTable t : TABLES) GTNHNihilo.LOG.info(
@@ -280,9 +245,34 @@ public final class SieveRegistry {
      * the raw ore of the Void Extractor of their voltage.
      */
     public static final float OW_PER_BLOCK = 0.4f;
+    /** What the sluice keeps of the Overworld's gravel ores: copper, tin, iron, coal, redstone, gold, diamond, salt. */
+    public static final java.util.Set<String> GRAVEL_ORES = new java.util.HashSet<>(
+        java.util.Arrays.asList(
+            "Chalcopyrite",
+            "Copper",
+            "Malachite",
+            "Cassiterite",
+            "Tin",
+            "Magnetite",
+            "BrownLimonite",
+            "YellowLimonite",
+            "BandedIron",
+            "Iron",
+            "Coal",
+            "Lignite",
+            "Redstone",
+            "Gold",
+            "Diamond",
+            "Salt",
+            "RockSalt"));
+    /** Sand keeps cassiterite sand. */
+    public static final java.util.Set<String> SAND_ORES = java.util.Collections.singleton("CassiteriteSand");
+    /** Crushed netherrack keeps nether quartz and sulfur (and its own glowstone). */
+    public static final java.util.Set<String> NETHER_ORES = new java.util.HashSet<>(
+        java.util.Arrays.asList("NetherQuartz", "Sulfur"));
     /** Same for sand (the sand veins). */
     public static final float SAND_PER_BLOCK = 0.37f;
-    private static final int TWIG0 = ItemMesh.TWIG;
+    private static final int TWIG0 = ItemMesh.STRING;
     private static boolean worldgenFilled;
 
     private static boolean isOrePool(DropTable t) {
@@ -301,126 +291,41 @@ public final class SieveRegistry {
     /** Pool id of end stone dust; finished in {@link #addOreTables()}, so NEI shows it from there. */
     public static final String END_TABLE = "end_stone_dust";
 
-    /** Mesh a planet pool needs: the mesh of the voltage GTNH reaches the body at (Moon HV = Stainless, ...). */
-    public static int planetMesh(int rocketTier) {
-        return ItemMesh.ALUMINIUM + VoidTables.arrivalVoltage(rocketTier) - 2; // MV Aluminium ... IV Tungstensteel
-    }
-
     /**
-     * loadComplete, after bartworks built GT's Void Miner tables: one sluice pool per body whose crushed stone GTNH
-     * has, giving that body's GT ore table as Raw Ores (the same table the Void Extractor and GT's Void Miner read),
-     * and
-     * the End's veins on the end stone dust pool. Only bodies a mesh reaches (rocket tier 3 at most, Tungstensteel
-     * mesh); farther out is GT's Void Miner. Returns the tables that changed (for NEI).
+     * loadComplete, once GT's worldgen lists exist: the gravel, sand and crushed netherrack pools' GT ores. Returns the
+     * tables that changed (for NEI).
      */
     public static List<DropTable> addOreTables() {
         List<DropTable> added = new ArrayList<>();
-        if (VoidTables.oreTables()
-            .isEmpty()) VoidTables.init();
-        Map<String, VoidTables.OreTable> byName = new HashMap<>();
-        for (VoidTables.OreTable o : VoidTables.oreTables()) byName.put(o.dimName, o);
 
-        // one pool per crushed planet stone (BlockCrushed: 2x2 of GTNH's own "X Stone Dust")
-        for (BlockCrushed.Entry e : BlockCrushed.ENTRIES) {
-            if (e.dimDef == null) continue;
-            DimensionDef def;
-            try {
-                def = DimensionDef.valueOf(e.dimDef);
-            } catch (IllegalArgumentException ex) {
-                continue;
-            }
-            VoidTables.OreTable o = byName.get(def.modDimensionDef.getDimensionName());
-            if (o == null || e.stack(1) == null) continue;
-            int mesh = planetMesh(o.rocketTier);
-            if (mesh > ItemMesh.MAX_TIER) continue;
-            DropTable t = table("planet_" + e.dimDef.toLowerCase(Locale.ROOT), FluidRegistry.WATER, e.stack(1));
-            t.tier(mesh);
-            List<WorldgenPools.Entry> gt = WorldgenPools.entries(o.dimName, v -> true, true, mesh);
-            if (!gt.isEmpty()) WorldgenPools.fill(t, gt, PLANET_ORES_PER_DUST * BlockCrushed.DUST_PER_BLOCK);
-            else addOres(t, o, PLANET_ORES_PER_DUST * BlockCrushed.DUST_PER_BLOCK); // not in GT's lists: its Void Miner
-            rawOresOnly(t);
-            surfaceExtras(t, e.dimDef); // after: it looks for GT's raw ores
-            added.add(t);
-        }
-
-        VoidTables.OreTable endOres = byName.get(DimensionDef.TheEnd.modDimensionDef.getDimensionName());
-        for (DropTable t : TABLES) if (t.id.equals(END_TABLE)) {
-            t.tier(ItemMesh.STAINLESS);
-            List<WorldgenPools.Entry> gt = WorldgenPools.entries("The End", v -> true, true, ItemMesh.STAINLESS);
-            if (!gt.isEmpty()) WorldgenPools.fill(t, gt, END_ORES_PER_DUST * BlockCrushed.DUST_PER_BLOCK);
-            else if (endOres != null) addOres(t, endOres, END_ORES_PER_DUST * BlockCrushed.DUST_PER_BLOCK);
-            rawOresOnly(t);
-            added.add(t);
-        }
-        // The Overworld, the Nether and the Twilight Forest from GT's worldgen (lists built after postInit)
+        // The Overworld and the Nether from GT's worldgen (lists built after postInit): only what gets you to LV
+        // (GRAVEL_ORES, SAND_ORES, NETHER_ORES), at the chance it has among all their ores. Everything else is GT's
+        // Sifter (SifterVeins).
         if (!worldgenFilled) for (DropTable t : TABLES) {
             if (t.id.equals("gravel")) WorldgenPools.fill(
                 t,
                 WorldgenPools.entries("Overworld", v -> !WorldgenPools.sandVein(v), true, TWIG0),
-                OW_PER_BLOCK);
-            else if (t.id.equals("sand")) WorldgenPools
-                .fill(t, WorldgenPools.entries("Overworld", WorldgenPools::sandVein, false, TWIG0), SAND_PER_BLOCK);
+                OW_PER_BLOCK,
+                GRAVEL_ORES);
+            else if (t.id.equals("sand")) WorldgenPools.fill(
+                t,
+                WorldgenPools.entries("Overworld", WorldgenPools::sandVein, false, TWIG0),
+                SAND_PER_BLOCK,
+                SAND_ORES);
             else if (t.id.equals("netherrack")) WorldgenPools.fill(
                 t,
-                WorldgenPools.entries("Nether", v -> true, true, ItemMesh.STRING),
-                NETHER_ORES_PER_DUST * BlockCrushed.DUST_PER_BLOCK);
+                WorldgenPools.entries("Nether", v -> true, true, ItemMesh.FLINT),
+                NETHER_ORES_PER_DUST * BlockCrushed.DUST_PER_BLOCK,
+                NETHER_ORES);
             else continue;
             rawOresOnly(t);
             added.add(t);
         }
         worldgenFilled = true;
-        boolean haveTf = false;
-        for (DropTable t : TABLES) haveTf |= t.id.equals(TwilightPool.TABLE);
-        if (!haveTf && cpw.mods.fml.common.Loader.isModLoaded("TwilightForest")) {
-            TwilightPool.read();
-            ItemStack tfGravel = SkyContent.twilightGravel != null ? new ItemStack(SkyContent.twilightGravel)
-                : new ItemStack(Blocks.gravel);
-            DropTable tf = table(TwilightPool.TABLE, FluidRegistry.WATER, tfGravel);
-            if (SkyContent.twilightGravel == null)
-                tf.dimension(TwilightPool.twilightDimension(), "gtnhnihilo.dim.twilight");
-            WorldgenPools.fill(tf, WorldgenPools.entries("Twilight Forest", v -> true, true, TWIG0), OW_PER_BLOCK);
-            rawOresOnly(tf);
-        }
         WorldgenPools.logLevels();
         for (DropTable t : TABLES) if (isOrePool(t)) WorldgenPools.log(t);
         for (DropTable t : TABLES) if ((isOrePool(t) || filledLate(t)) && !added.contains(t)) added.add(t);
         GTNHNihilo.LOG.info("Sieve: {} pools filled from GT's ore tables", added.size());
         return added;
-    }
-
-    /**
-     * What a body gave from its surface and sky rather than its ore veins, which a void body loses: Galacticraft's
-     * meteors (meteoric iron, the tier 2 rocket's metal) fall into the void, and Mars' slimeling eggs sat in its caves.
-     * Each is added only if GT's ore table doesn't already have it.
-     */
-    private static void surfaceExtras(DropTable t, String dimDef) {
-        final float K = BlockCrushed.DUST_PER_BLOCK;
-        if ("Moon".equals(dimDef)) {
-            if (!hasAny(t, "ore:rawOreMeteoricIron", "GalacticraftCore:item.meteoricIronRaw"))
-                addFirst(t, 0.01f * K, "ore:rawOreMeteoricIron", "GalacticraftCore:item.meteoricIronRaw");
-        } else if ("Mars".equals(dimDef)) {
-            for (int m = 0; m <= 2; m++) // red, blue, yellow
-                addFirst(
-                    t,
-                    0.0005f * K,
-                    "GalacticraftMars:tile.slimelingEgg@" + m,
-                    "GalacticraftMars:slimelingEgg@" + m);
-        }
-    }
-
-    private static boolean hasAny(DropTable t, String... specs) {
-        for (String spec : specs) {
-            if (!Stacks.exists(spec)) continue;
-            ItemStack s = Stacks.resolve(spec, 1);
-            for (DropTable.Drop d : t.getDrops()) if (Stacks.matches(d.stack, s)) return true;
-        }
-        return false;
-    }
-
-    private static void addOres(DropTable t, VoidTables.OreTable o, float perDust) {
-        for (int i = 0; i < o.stacks.size(); i++) {
-            float c = perDust * o.chance(i);
-            if (c >= 0.0001f) t.add(o.stacks.get(i), c);
-        }
     }
 }

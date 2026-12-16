@@ -21,5 +21,4 @@ When you enter the Nether, chat tells you where the nearest fortress is, within 
 
 Fly there and build dark platforms around that spot. Blazes and wither skeletons spawn on them.
 
-> [!TIP]
-> Spawning needs darkness. Leave the platforms unlit and stand far enough away for mobs to spawn.
+Spawning needs darkness. Leave the platforms unlit and stand far enough away for mobs to spawn.

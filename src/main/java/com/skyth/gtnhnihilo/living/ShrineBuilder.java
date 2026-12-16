@@ -55,14 +55,22 @@ public final class ShrineBuilder {
 
     /** Hints (client) or places for free (creative). */
     public static void construct(TileBiomeShrine t, ItemStack trigger, boolean hintsOnly) {
-        if (!hintsOnly) topUp(t, rings(t, trigger), type(t, trigger), null, null); // creative: free
+        if (!hintsOnly) { // creative: free, a full token too
+            topUp(t, rings(t, trigger), type(t, trigger), null, null);
+            if (t.token == null) t.insert(ItemTravelToken.charged());
+        }
         build(t, trigger, hintsOnly, Integer.MAX_VALUE, null, null);
     }
 
-    /** Places up to budget blocks from the source; -1 when the rings are complete. */
+    /** Adds a full token and the catalysts and places up to budget blocks from the source; -1 when all is done. */
     public static int survival(TileBiomeShrine t, ItemStack trigger, int budget, IItemSource source,
         EntityPlayer actor) {
         int added = topUp(t, rings(t, trigger), type(t, trigger), source, actor);
+        // a full Token of Travel from the inventory, if the shrine has none
+        if (t.token == null && source != null) {
+            ItemStack tok = source.takeOne(ItemTravelToken::full, false);
+            if (tok != null) added += t.insert(tok);
+        }
         if (t.catalysts == null) {
             if (actor != null) actor.addChatMessage(new ChatComponentTranslation("gtnhnihilo.shrine.empty"));
             return -1;
@@ -72,7 +80,7 @@ public final class ShrineBuilder {
     }
 
     /**
-     * Puts catalysts on the shrine until it has what the rings need (8, 48 or 112): of the kind already on it, else
+     * Puts catalysts on the shrine until it has what the ring needs (8): of the kind already on it, else
      * the projector's biome channel, else the first kind in the player's inventory. Free with no source. Returns how
      * many were added.
      */

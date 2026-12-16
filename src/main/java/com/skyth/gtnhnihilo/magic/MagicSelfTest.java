@@ -302,7 +302,7 @@ public final class MagicSelfTest {
             w.setBlock(x, y, z, SkyContent.sluice, 0, 3); // wooden, low end +Z
             w.setBlock(x, y, z + 2, Blocks.chest);
             TileSluice s = (TileSluice) w.getTileEntity(x, y, z);
-            s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.TWIG);
+            s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING);
             s.fill(null, new FluidStack(FluidRegistry.WATER, TileSluice.WOOD_TANK), true);
             s.input = new ItemStack(Blocks.gravel, 10);
             return s;

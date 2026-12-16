@@ -141,6 +141,13 @@ public final class WailaNihilo implements IWailaDataProvider {
         ItemStack cat = read(t, "catalysts");
         if (cat == null) tip.add(WailaSluice.tr("gtnhnihilo.waila.no_catalysts"));
         else tip.add(WailaSluice.tr("gtnhnihilo.waila.catalysts", cat.stackSize, cat.getDisplayName()));
+        ItemStack tok = read(t, "token");
+        if (tok == null) tip.add(WailaSluice.tr("gtnhnihilo.waila.no_token"));
+        else tip.add(
+            WailaSluice.tr(
+                "gtnhnihilo.waila.token",
+                com.skyth.gtnhnihilo.living.ItemTravelToken.steps(tok),
+                com.skyth.gtnhnihilo.living.ItemTravelToken.FULL));
         if (ritual) tip.add(EnumChatFormatting.LIGHT_PURPLE + WailaSluice.tr("gtnhnihilo.waila.ritual"));
     }
 

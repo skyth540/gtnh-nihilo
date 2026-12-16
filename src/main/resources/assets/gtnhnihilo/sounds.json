@@ -1,0 +1,10 @@
+{
+  "biome_change": {
+    "category": "block",
+    "sounds": ["biome_change"]
+  },
+  "ritual_thunder": {
+    "category": "block",
+    "sounds": ["ritual_thunder"]
+  }
+}

@@ -28,20 +28,21 @@ public class ItemBlockSluice extends SkyContent.ItemBlockVariants {
     public void addInformation(ItemStack s, EntityPlayer player, List list, boolean adv) {
         SluiceTier t = tier(s);
         String g = EnumChatFormatting.GRAY.toString();
+        if (SluiceTier.retired(t.tier)) list.add(EnumChatFormatting.RED + tr("gtnhnihilo.sluice.tt.retired"));
         list.add(g + tr("gtnhnihilo.tt.stage", t.stage() + g));
         list.add(
             g + tr(
                 "gtnhnihilo.sluice.tt.mesh",
-                SluiceTier.get(SluiceTier.forMesh(t.maxMesh))
-                    .stageColor() + new ItemStack(SkyContent.mesh, 1, t.maxMesh).getDisplayName()
+                SluiceTier.get(SluiceTier.forMesh(t.bestMesh()))
+                    .stageColor() + new ItemStack(SkyContent.mesh, 1, t.bestMesh()).getDisplayName()
                     + g));
-        String twig = new ItemStack(SkyContent.mesh, 1, ItemMesh.TWIG).getDisplayName();
+        String first = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING).getDisplayName();
         list.add(
             g + tr(
                 t.parallel == 1 ? "gtnhnihilo.sluice.tt.rate1" : "gtnhnihilo.sluice.tt.rate",
                 EnumChatFormatting.GOLD + String.valueOf(t.parallel) + g,
                 EnumChatFormatting.GREEN + seconds(t.ticks) + g,
-                twig));
+                first));
         list.add(g + tr("gtnhnihilo.sluice.tt.mesh_speed", EnumChatFormatting.GREEN + "25%" + g));
         list.add(
             g + tr(

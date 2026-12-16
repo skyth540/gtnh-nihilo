@@ -4,7 +4,7 @@ package com.skyth.gtnhnihilo.content;
  * The sluice line, Wooden to Tungstensteel. One row per tier; every feature is a step up on the tier
  * below and the sluice stays a passive, unpowered block. Each tier from Steel up washes out at most an eighth of the
  * raw ore of the Void Extractor of its voltage (1 ore / 10 s at LV, doubling each tier), with its best mesh and bonus
- * rolls. Ticks are for a Twig Mesh; a better mesh is faster ({@link ItemMesh#ticks}). At the same mesh the top tier
+ * rolls. Ticks are for a String Mesh; a better mesh is faster ({@link ItemMesh#ticks}). At the same mesh the top tier
  * (6 blocks per 1050 ticks, 175 a block) is a little faster than one high-pressure Steam Sluice (8 per 1600 ticks, 200
  * a block), and the Steam Sluice only takes meshes up to Bronze (low pressure) or Steel (high pressure). All of them
  * stay far behind GT's electric machines.
@@ -62,7 +62,7 @@ public final class SluiceTier {
     // spotless:off
     private static final SluiceTier[] TIERS = {
         //               tier            name             mesh                     ticks par slots tank    lava   auto   pulls  buffer bonus  filter
-        new SluiceTier(WOOD,          "wood",          ItemMesh.IRON,         3600, 1, 1,  4000,  false, false, false, false, 0f,    false,
+        new SluiceTier(WOOD,          "wood",          ItemMesh.FLINT,       3600, 1, 1,  4000,  false, false, false, false, 0f,    false,
             "planks_oak", "planks_spruce", 0x8f6a3a),
         new SluiceTier(BRONZE,        "bronze",        ItemMesh.BRONZE,       2000, 1, 1, 16000,  true,  true,  false, false, 0f,    false,
             GT + "BLOCK_BRONZE", GT + "BLOCK_BRONZE", 0xffb428),
@@ -84,6 +84,16 @@ public final class SluiceTier {
 
     public static SluiceTier get(int tier) {
         return TIERS[Math.max(0, Math.min(MAX, tier))];
+    }
+
+    /** Steel and up are no longer made (no recipe, not listed); ones already placed still work. */
+    public static boolean retired(int tier) {
+        return tier >= STEEL;
+    }
+
+    /** The finest mesh still made that fits: a retired sluice's own metal mesh is retired too. */
+    public int bestMesh() {
+        return Math.min(maxMesh, ItemMesh.BRONZE);
     }
 
     /** Lowest sluice tier a mesh fits in. */

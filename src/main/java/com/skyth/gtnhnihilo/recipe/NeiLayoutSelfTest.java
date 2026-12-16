@@ -38,7 +38,8 @@ public final class NeiLayoutSelfTest {
                 pages++;
                 int lines = r.getNeiDesc() == null ? 0 : r.getNeiDesc().length;
                 if (!(f instanceof SkyRecipeMaps.HandFrontend) && r.mDuration > 0) lines++; // "Time:"
-                if (!(f instanceof SkyRecipeMaps.PrimitiveFrontend) && r.mEUt > 0) lines += 3; // total, usage, voltage
+                if (!(f instanceof SkyRecipeMaps.PrimitiveFrontend) && r.mEUt > 0) lines += 2; // "Total:", "Usage:
+                                                                                               // (MV)"
                 if (lines <= room) continue;
                 int[] b = bad.computeIfAbsent(map.unlocalizedName, k -> new int[] { 0, 0, room });
                 b[0]++;

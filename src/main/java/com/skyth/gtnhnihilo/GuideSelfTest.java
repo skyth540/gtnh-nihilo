@@ -51,6 +51,7 @@ final class GuideSelfTest {
             "Guide: pages ship in the jar",
             pages.size() >= 40 && pages.containsKey("index.md"),
             pages.size() + " pages");
+        List<String> badRaw = new ArrayList<>();
         List<String> badItems = new ArrayList<>(), badResearch = new ArrayList<>(), badHandlers = new ArrayList<>();
         int items = 0;
         for (Map.Entry<String, String> e : pages.entrySet()) {
@@ -70,6 +71,16 @@ final class GuideSelfTest {
             for (String id : ids) {
                 items++;
                 if (!resolves(id)) badItems.add(page + ": " + id);
+                else if (id.startsWith("gregtech:gt.metaitem.03:5")) {
+                    // raw ore icons are written by GT material id: the name must say Raw ... Ore
+                    net.minecraft.item.ItemStack s = new net.minecraft.item.ItemStack(
+                        GameRegistry.findItem("gregtech", "gt.metaitem.03"),
+                        1,
+                        Integer.parseInt(id.substring(id.lastIndexOf(':') + 1)));
+                    String n = s.getDisplayName();
+                    if (n == null || !n.startsWith("Raw ") || !n.endsWith(" Ore"))
+                        badRaw.add(page + ": " + id + "=" + n);
+                }
             }
             if (Loader.isModLoaded("Thaumcraft")) {
                 Matcher r = RESEARCH.matcher(text);
@@ -81,6 +92,7 @@ final class GuideSelfTest {
                 badHandlers.add(page + ": " + h.group(1));
         }
         c.check("Guide: every item on a page exists", badItems.isEmpty(), items + " ids; " + badItems);
+        c.check("Guide: every raw ore icon is a raw ore", badRaw.isEmpty(), badRaw.toString());
         c.check("Guide: every research key exists", badResearch.isEmpty(), badResearch.toString());
         c.check("Guide: every NEI handler a page opens exists", badHandlers.isEmpty(), badHandlers.toString());
     }

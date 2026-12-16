@@ -16,7 +16,7 @@ bindings:
   <ImportStructureLib controller="gregtech:gt.blockmachines:17431" />
 </GameScene>
 
-A steam multiblock that washes 8 blocks at once with the same tables as a [sluice](../sifting/sluices.md). It finds nothing a placed sluice can't. A high-pressure one washes as much as about 7 Steel Sluices.
+A steam multiblock that washes 8 blocks at once with the same tables as a [sluice](../sifting/sluices.md). It finds nothing a placed sluice can't. A high-pressure one washes as much as several Bronze Sluices.
 
 ## Building it
 
@@ -41,10 +41,10 @@ The first time, it fills each of the 18 trough blocks with 1,000 L from the inpu
 | | Low pressure | High pressure |
 | --- | --- | --- |
 | Blocks at once | 8 | 8 |
-| Time per batch, Twig Mesh | 160 s | 80 s |
+| Time per batch, String Mesh | 160 s | 80 s |
 | Steam | 20 L/t | 40 L/t |
 
-Finer meshes are faster, as in a placed sluice: a Bronze Mesh makes low pressure 1.75 times as fast as Twig, and a Steel Mesh makes high pressure twice as fast.
+Finer meshes are faster, as in a placed sluice: a Bronze Mesh makes low pressure 1.75 times as fast as String. Bronze is the finest mesh it takes.
 
 To switch between water and lava, let the hatch run low and fill it with the other fluid. The troughs boil dry and refill.
 

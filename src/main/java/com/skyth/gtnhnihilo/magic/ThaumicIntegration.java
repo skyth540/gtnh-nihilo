@@ -387,9 +387,9 @@ public final class ThaumicIntegration {
             Aspect.DEATH,
             1);
         if (SkyContent.mesh != null) {
-            tag(new ItemStack(SkyContent.mesh, 1, ItemMesh.TWIG), Aspect.TREE, 1, Aspect.TRAP, 1);
             tag(new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING), Aspect.CLOTH, 1, Aspect.TRAP, 1);
-            for (int t = ItemMesh.IRON; t <= ItemMesh.MAX_TIER; t++)
+            tag(new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT), Aspect.EARTH, 1, Aspect.TRAP, 1);
+            for (int t = ItemMesh.BRONZE; t <= ItemMesh.MAX_TIER; t++) if (!ItemMesh.retired(t))
                 tag(new ItemStack(SkyContent.mesh, 1, t), Aspect.METAL, 2, Aspect.TRAP, 2, Aspect.ORDER, 1);
         }
         if (SkyContent.sluice != null) {
@@ -406,7 +406,16 @@ public final class ThaumicIntegration {
                 1);
             for (int t = com.skyth.gtnhnihilo.content.SluiceTier.STEEL; t
                 < com.skyth.gtnhnihilo.content.SluiceTier.COUNT; t++)
-                tag(SkyContent.sluiceStack(t), Aspect.METAL, 6, Aspect.WATER, 2, Aspect.MOTION, 2, Aspect.MECHANISM, 2);
+                if (!com.skyth.gtnhnihilo.content.SluiceTier.retired(t)) tag(
+                    SkyContent.sluiceStack(t),
+                    Aspect.METAL,
+                    6,
+                    Aspect.WATER,
+                    2,
+                    Aspect.MOTION,
+                    2,
+                    Aspect.MECHANISM,
+                    2);
         }
         if (SkyContent.barrel != null) {
             tag(new ItemStack(SkyContent.barrel, 1, 0), Aspect.TREE, 4, Aspect.VOID, 2);
