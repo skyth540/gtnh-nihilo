@@ -21,7 +21,7 @@ bindings:
   <ImportStructureLib controller="gregtech:gt.blockmachines:17424" />
 </GameScene>
 
-Pumps the fluids GregTech's drilling rigs would find in that dimension: oil and natural gas at home, helium-3 on the Moon, and so on. It never runs dry, and any number of pumps can work side by side.
+Pumps that dimension's underground fluids: oil and natural gas at home, helium-3 on the Moon, and so on. It never runs dry, and any number of pumps can work side by side.
 
 ## Building it
 
@@ -58,7 +58,5 @@ These numbers come from GregTech's fluid list and change with its config. NEI sh
 
 &[Every dimension's fluids in NEI](nei:handler?handlerId=gtnhnihilo.recipe.voidfluids)
 
-> [!NOTE]
-> The Nether, the End and the Twilight Forest have no fluids. Neither do bodies missing from GregTech's list, such as Phobos, Deimos, Ceres and Ganymede.
+The Nether, the End and the Twilight Forest have no fluids. Neither do bodies missing from GregTech's list, such as Phobos, Deimos, Ceres and Ganymede.
 
-<RecipeFor id="gregtech:gt.blockmachines:17424" handlerName="assembler" fallbackText="MV Assembler: MV hull, 4 MV pumps, 4 MV circuits, 2 large steel fluid pipes, 2 Item Filters." />

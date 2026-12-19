@@ -92,6 +92,14 @@ public final class LivingSelfTest {
             "n=" + SkyLiving.BIOME_CHANGER.getAllRecipes()
                 .size());
 
+        BiomeShrine.Kind beachWater = BiomeShrine.ring(ItemBiomeCatalyst.BEACH)[1];
+        c.check(
+            "living: ring water counts while it spreads (flowing source), not as a flowing stream",
+            beachWater.matches(net.minecraft.init.Blocks.water, 0)
+                && beachWater.matches(net.minecraft.init.Blocks.flowing_water, 0)
+                && !beachWater.matches(net.minecraft.init.Blocks.flowing_water, 1),
+            "");
+
         StringBuilder eggs = new StringBuilder();
         boolean eggsOk = SkyLiving.EGGS.size() == 10;
         for (var e : SkyLiving.EGGS.entrySet()) {

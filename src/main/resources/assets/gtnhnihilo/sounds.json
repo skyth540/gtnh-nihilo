@@ -3,6 +3,10 @@
     "category": "block",
     "sounds": ["biome_change"]
   },
+  "peltier_loop": {
+    "category": "block",
+    "sounds": ["peltier_loop"]
+  },
   "ritual_thunder": {
     "category": "block",
     "sounds": ["ritual_thunder"]

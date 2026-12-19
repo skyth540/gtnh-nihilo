@@ -30,22 +30,22 @@ The infused stone, amber and cinnabar veins only exist in the Twilight Forest. S
 
 ## Soils of the Wilds
 
-Crucible recipes for soils no void world has, for Witchery's Book of Biomes and anything else that needs them.
+Crucible recipes for soils no void world has, for Witchery's Book of Biomes and anything else that needs them. NEI shows them.
 
-| Result | Throw in | Aspects |
-| --- | --- | --- |
-| Mycelium | Dirt | Herba 2, Tenebrae 2, Perditio 2 |
-| Podzol | Dirt | Arbor 2, Herba 2 |
-| Quicksand | Sand | Aqua 2, Vinculum 2 |
+<Row gap="2">
+  <ItemImage id="minecraft:mycelium" scale="2" />
+  <ItemImage id="minecraft:dirt:2" scale="2" />
+  <ItemImage id="BiomesOPlenty:mud:1" scale="2" />
+</Row>
 
 ## Controlled Corruption
 
-Taint without a tainted land, for Forbidden Magic, Tainted Magic and the Tainted Storm focus.
+Crucible recipes for taint without a tainted land, for Forbidden Magic, Tainted Magic and the Tainted Storm focus. NEI shows them.
 
-| Result | Throw in | Aspects |
-| --- | --- | --- |
-| Tainted Goo | Slimeball | Praecantatio 4, Perditio 4, Limus 2 |
-| Taint Tendril | String | Praecantatio 2, Perditio 2, Motus 2, Bestia 2 |
+<Row gap="2">
+  <ItemImage id="Thaumcraft:ItemResource:11" scale="2" />
+  <ItemImage id="Thaumcraft:ItemResource:12" scale="2" />
+</Row>
 
 ## Aspects
 

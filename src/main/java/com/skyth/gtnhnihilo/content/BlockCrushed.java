@@ -33,7 +33,7 @@ public class BlockCrushed extends BlockFalling {
 
         public final int meta;
         public final String name;
-        /** The dust 2x2 makes it from (item spec, see {@link Stacks}). */
+        /** Its stone's dust (item spec, see {@link Stacks}); empty if it has none. */
         public final String dust;
         /** Planet body (PlanetStones name) or null. */
         public final String body;

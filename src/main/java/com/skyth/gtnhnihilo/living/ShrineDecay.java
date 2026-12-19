@@ -21,7 +21,8 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /**
- * A Biome Shrine change wears off after {@link Config#shrineChangeDays} days of world time: the chunk goes back to the
+ * A Biome Shrine change (or a Biome Changer run, without Thaumcraft) wears off after {@link Config#shrineChangeDays}
+ * days of world time (never at 0): the chunk goes back to the
  * biome it had before, with a short, heavy thunderstorm. Witchery's Brew of Shifting Seasons is the lasting way.
  * <p>
  * Only columns that still have the shrine's biome go back, so a later Witchery change to part of the chunk stays. A
@@ -201,7 +202,8 @@ public final class ShrineDecay {
     private static void stormTick(WorldServer w) {
         for (Iterator<Storm> it = STORMS.iterator(); it.hasNext();) {
             Storm s = it.next();
-            if (s.tick % (STRIKE_TICKS / STRIKES) == 0) {
+            int every = STRIKE_TICKS / STRIKES;
+            if (s.tick % every == 0 && s.tick / every < STRIKES) {
                 double x = (s.cx << 4) + w.rand.nextInt(16) + 0.5, z = (s.cz << 4) + w.rand.nextInt(16) + 0.5;
                 double y = Math.max(1, w.getHeightValue((int) x, (int) z));
                 com.skyth.gtnhnihilo.Net.bolt(w, x, y, z, s.colour);

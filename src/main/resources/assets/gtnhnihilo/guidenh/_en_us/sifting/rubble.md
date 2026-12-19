@@ -28,8 +28,8 @@ Wash it in water. Each hit is one roll from that structure's chest, with every m
 
 | Rubble | Mesh | Chest | Chance a block |
 | --- | --- | --- | --- |
-| Mossy | String | Dungeon | 1% |
-| Mossy | String | Mineshaft | 1% |
+| Mossy | Flint | Dungeon | 1% |
+| Mossy | Flint | Mineshaft | 1% |
 | Mossy | Bronze | Village Blacksmith | 0.8% |
 | Mossy | Bronze | Vampire book page (Witchery) | 0.3% |
 | Mossy | Bronze | Desert Temple | 0.6% |

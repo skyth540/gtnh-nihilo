@@ -147,15 +147,15 @@ public final class MagicSelfTest {
                     outs,
                     ThaumicIntegration.INFUSION.keySet()
                         .toString());
-                thaumcraft.api.crafting.InfusionRecipe sr = ThaumicIntegration.INFUSION.get("biome_shrine");
-                c.check(
-                    "magic/tc: Biome Shrine infuses from an Arcane Pedestal",
-                    com.skyth.gtnhnihilo.living.SkyLiving.shrine == null
-                        || sr != null && sr.getRecipeOutput() instanceof ItemStack o
-                            && net.minecraft.block.Block.getBlockFromItem(o.getItem())
-                                == com.skyth.gtnhnihilo.living.SkyLiving.shrine,
-                    "");
             }
+            thaumcraft.api.crafting.InfusionRecipe sr = ThaumicIntegration.INFUSION.get("biome_shrine");
+            c.check(
+                "magic/tc: Biome Shrine infuses from an Arcane Pedestal",
+                com.skyth.gtnhnihilo.living.SkyLiving.shrine == null
+                    || sr != null && sr.getRecipeOutput() instanceof ItemStack o
+                        && net.minecraft.block.Block.getBlockFromItem(o.getItem())
+                            == com.skyth.gtnhnihilo.living.SkyLiving.shrine,
+                "");
             boolean tagged = SkyContent.dust == null
                 || thaumcraft.api.ThaumcraftApi.exists(net.minecraft.item.Item.getItemFromBlock(SkyContent.dust), 0);
             c.check(
@@ -165,7 +165,11 @@ public final class MagicSelfTest {
 
             List<String> keys = new ArrayList<>();
             keys.add("tc.research_category." + ThaumicIntegration.CATEGORY);
-            for (String k : research) {
+            List<String> translated = new ArrayList<>(research);
+            // (the Node Seed's text is NodeSeedSelfTest's)
+            if (thaumcraft.api.research.ResearchCategories.getResearch(ThaumicIntegration.SHRINE) != null)
+                translated.add(ThaumicIntegration.SHRINE);
+            for (String k : translated) {
                 keys.add("tc.research_name." + k);
                 keys.add("tc.research_text." + k);
                 for (thaumcraft.api.research.ResearchPage pg : thaumcraft.api.research.ResearchCategories.getResearch(k)

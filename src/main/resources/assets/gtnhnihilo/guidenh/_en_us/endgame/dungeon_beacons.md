@@ -32,17 +32,17 @@ Rocket schematics from Tier 2 to Tier 8 come from boss dungeons, which don't gen
 
 ## Making one
 
-Assembler, 30 seconds: **16 of the body's stone dust**, a sensor, 2 circuits, 4 plates and an Eye of Ender. Get the stone dust by macerating the centre of the [landing platform](../void_world/landing_platforms.md), then [make more stone](../stone_generation/stone_generation.md).
+Each beacon needs **16 of its body's stone dust**. Macerate stone from the [landing platform](../void_world/landing_platforms.md) twice: once to its crushed block, once to dust. The platform gives 9. [Make more stone](../stone_generation/stone_generation.md) for the rest.
 
-| Beacon | Use on | Boss | Key | Assembler |
-| --- | --- | --- | --- | --- |
-| Moon | Moon | Evolved Skeleton Boss | Tier 1 | HV, Stainless Steel plates |
-| Mars | Mars | Evolved Creeper Boss | Tier 2 | EV, Titanium plates |
-| Ceres | Ceres | Evolved Blaze Boss | Tier 4 | IV, Tungstensteel plates |
-| Io | Io | Evolved Ghast Boss | Tier 5 | IV, Tungstensteel plates |
-| Enceladus | Enceladus | Evolved Crystal Boss | Tier 6 | LuV, Chrome plates |
-| Proteus | Proteus | Evolved Slime Boss | Tier 7 | ZPM, Iridium plates |
-| Pluto | Pluto | Evolved Wolf Boss | Tier 8 | UV, Osmium plates |
+| Beacon | Use on | Boss | Key |
+| --- | --- | --- | --- |
+| Moon | Moon | Evolved Skeleton Boss | Tier 1 |
+| Mars | Mars | Evolved Creeper Boss | Tier 2 |
+| Ceres | Ceres | Evolved Blaze Boss | Tier 4 |
+| Io | Io | Evolved Ghast Boss | Tier 5 |
+| Enceladus | Enceladus | Evolved Crystal Boss | Tier 6 |
+| Proteus | Proteus | Evolved Slime Boss | Tier 7 |
+| Pluto | Pluto | Evolved Wolf Boss | Tier 8 |
 
 ## Using it
 

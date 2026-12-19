@@ -38,6 +38,8 @@ public class CommonProxy {
         if (Config.voidMachines) com.skyth.gtnhnihilo.voidmine.SkyVoid.register(); // Void Extractor / Pump / Excavator
         if (Config.livingMachines) com.skyth.gtnhnihilo.living.SkyLiving.register(); // Biome Changer, Genesis Chamber
         if (Config.steamMachines) com.skyth.gtnhnihilo.steam.SkySteam.register(Config.sieving); // Stone Gen, Sluice
+        if (Config.peltier) com.skyth.gtnhnihilo.peltier.SkyPeltier.register(); // Dimensional Peltier Generator and
+                                                                                // Array
         com.skyth.gtnhnihilo.endgame.DungeonBeacons.register(); // module dungeonBeacons, needs Galacticraft
         if (Config.nodeSeeds) com.skyth.gtnhnihilo.magic.NodeSeeds.preInit(); // item only, with Thaumcraft
         // touch the recipe maps so GT's NEI plugin sees them (owner mod = GTNHNihilo)
@@ -105,6 +107,7 @@ public class CommonProxy {
         if (Config.endgame) com.skyth.gtnhnihilo.endgame.SkyEndgame.recipes(); // frame, end stone, obelisk, TF metals
         com.skyth.gtnhnihilo.endgame.DungeonBeacons.recipes(); // boss rooms of the void planets
         if (Config.steamMachines) com.skyth.gtnhnihilo.steam.SkySteam.recipes();
+        if (Config.peltier) com.skyth.gtnhnihilo.peltier.SkyPeltier.recipes();
         if (Config.sieving) SkyRecipeMaps.populate();
         if (Config.ae2Presses && cpw.mods.fml.common.Loader.isModLoaded("appliedenergistics2"))
             com.skyth.gtnhnihilo.recipe.AE2Presses.recipes();
@@ -130,4 +133,7 @@ public class CommonProxy {
     public void shrineRitual(com.skyth.gtnhnihilo.living.TileBiomeShrine t) {}
 
     public void burst(double x, double y, double z, net.minecraft.nbt.NBTTagCompound fireworks) {}
+
+    /** Client only: shows the Peltier link screen. */
+    public void peltierScreen(com.skyth.gtnhnihilo.peltier.PeltierNet.Screen m) {}
 }

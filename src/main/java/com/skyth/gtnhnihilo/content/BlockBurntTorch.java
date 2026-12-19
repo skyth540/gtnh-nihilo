@@ -27,6 +27,7 @@ public class BlockBurntTorch extends BlockTorch {
     }
 
     @Override
+    @SideOnly(Side.CLIENT)
     public void registerBlockIcons(IIconRegister reg) {
         blockIcon = reg.registerIcon("redstone_torch_off");
     }

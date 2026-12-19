@@ -66,13 +66,4 @@ Every sluice draws water or lava once a second from a Wooden Barrel, Stone Barre
 
 From Bronze up a sluice can hold lava instead of water, for [Crushed Netherrack and soul sand](pools.md). It holds one fluid at a time. A block that needs the other fluid waits in its slot.
 
-### Results
-
-Results drop off the far end. Put a hopper under it.
-
-## Recipes
-
-<RecipesFor id="gtnhnihilo:sluice:0" handlerName="crafting" limit="1" />
-<RecipesFor id="gtnhnihilo:sluice:1" handlerName="crafting" limit="1" />
-
-The [Steam Sluice](../steam/steam_sluice.md) washes 8 blocks at a time on steam, faster than any placed sluice.
+The [Steam Sluice](../steam/steam_sluice.md) washes 8 blocks at a time on steam.

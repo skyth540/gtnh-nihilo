@@ -30,7 +30,7 @@ Each dimension's stone forms when flowing lava touches that place's own fluid, t
 | Venus | Liquid Carbon Dioxide | Molten Lead | Venus stone | About 8 |
 | Mercury | Liquid Helium-3 | Molten Iron | Mercury stone | About 8 |
 | Enceladus, Titan | Liquid Methane | Lava | Their stone | About 8 |
-| Further out | That body's Void Pump fluid | Lava or a molten metal | Their stone | About 8 |
+| Further out | Most use that body's Void Pump fluid. Horus, Anubis and Maahes use Molten Obsidian. NEI lists each one. | Lava or a molten metal | Their stone | About 8 |
 
 NEI lists every row:
 

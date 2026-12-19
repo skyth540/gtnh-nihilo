@@ -137,7 +137,6 @@ public final class SkyVoid {
             .addTo(RecipeMaps.assemblerRecipes);
     }
 
-    /** loadComplete, after bartworks built GT's Void Miner tables: read them and fill the NEI pages. */
     /** Ticks as seconds for NEI: "20", "2.5", "1.25". */
     static String seconds(int ticks) {
         return java.math.BigDecimal.valueOf(ticks)
@@ -146,6 +145,7 @@ public final class SkyVoid {
             .toPlainString();
     }
 
+    /** loadComplete, after bartworks built GT's Void Miner tables: read them and fill the NEI pages. */
     public static void loadComplete() {
         VoidTables.init();
         int ores = 0, fluids = 0;

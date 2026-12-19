@@ -18,9 +18,9 @@ Each block gives about 0.4 of the vein's Raw Ores (0.37 from sand, 0.34 from Cru
 | --- | --- | --- | --- |
 | <ItemLink id="minecraft:gravel" /> | The Overworld (not sand veins) | LV | 24: GregTech's flint |
 | <ItemLink id="minecraft:sand" /> | The Overworld's sand veins | LV | |
-| <ItemLink id="gtnhnihilo:crushed:0" /> | The Nether | LV | After the veins: cobalt, ardite and firestone |
+| <ItemLink id="gtnhnihilo:crushed:0" /> | The Nether | LV | After the veins: cobalt, ardite and firestone (MV) |
 | <ItemLink id="gtnhnihilo:twilight_gravel" /> | The Twilight Forest | LV | |
-| <ItemLink id="gtnhnihilo:crushed:1" /> | The End and its asteroids | HV | After the veins: two for Hardcore Ender Expansion's End drops |
+| <ItemLink id="gtnhnihilo:crushed:1" /> | The End and its asteroids | HV | After the veins: two for Hardcore Ender Expansion's End drops (HV) |
 | Crushed planet stone | That planet or moon | The voltage you reach it at | Moon: meteoric iron. Mars: slimeling eggs. |
 | <ItemLink id="gtnhnihilo:dust" /> | None | LV | 1: Sky Stone Dust |
 
@@ -28,7 +28,7 @@ A vein's voltage is set by its hardest ore: LV for ores a steel pickaxe mines, M
 
 ## Which circuit
 
-Circuits go in the order of the veins' names. NEI's ore vein page lists, under each vein, the block and circuit that sift it. Look up any ore's recipes and open the ore vein tab.
+A vein has the same circuit in every block it sifts out of. NEI's ore vein page lists, under each vein, the block and circuit that sift it. Look up any ore's recipes and open the ore vein tab.
 
 ## Crushed stone
 

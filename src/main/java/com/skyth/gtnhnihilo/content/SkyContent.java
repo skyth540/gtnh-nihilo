@@ -252,15 +252,9 @@ public final class SkyContent {
             new Object[] { "RhR", "RMR", "RfR", 'R', "stickBronze", 'M', new ItemStack(mesh, 1, ItemMesh.FLINT) });
 
         // ---- Barrels and crucibles ----
+        // no slab: GTNH slabs need a saw (metal)
         GTModHandler
-            .addCraftingRecipe(new ItemStack(barrel, 1, 0), new Object[] { "PkP", "P P", "PPP", 'P', "plankWood" }); // no
-                                                                                                                     // slab:
-                                                                                                                     // GTNH
-                                                                                                                     // slabs
-                                                                                                                     // need
-                                                                                                                     // a
-                                                                                                                     // saw
-                                                                                                                     // (metal)
+            .addCraftingRecipe(new ItemStack(barrel, 1, 0), new Object[] { "PkP", "P P", "PPP", 'P', "plankWood" });
         GTModHandler.addCraftingRecipe(
             new ItemStack(barrel, 1, 1),
             new Object[] { "ChC", "C C", "CSC", 'C', "cobblestone", 'S', new ItemStack(Blocks.stone_slab, 1, 0) });

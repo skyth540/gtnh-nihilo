@@ -7,7 +7,6 @@ import net.minecraftforge.common.config.Configuration;
 public class Config {
 
     // Modules: every feature can be switched off
-    /** One line for "I only want the Tool Crafting Table": turns every other module off. */
     /** Sluices, meshes, barrels, crucibles, Dust, pebbling, Reclamation Bone Meal, the flint hammer recipe. */
     public static boolean sieving = true;
     /** Hammer in the world, mortar in the grid (removes GT's hammer/mortar grid shortcuts). */
@@ -18,6 +17,8 @@ public class Config {
     public static boolean livingMachines = true;
     /** Steam Stone Generator and Steam Sluice (the Steam Sluice needs sieving: it washes the sluice pools). */
     public static boolean steamMachines = true;
+    /** Dimensional Peltier Generator and Array: free power from the heat difference between two dimensions. */
+    public static boolean peltier = true;
     public static boolean voidRescue = true;
     /** Void rescue only on Peaceful; on other difficulties the void kills as usual. */
     public static boolean voidRescuePeacefulOnly = true;
@@ -29,7 +30,7 @@ public class Config {
     public static boolean nodeSeeds = true;
     /** HV Laser Engraver recipes for the four AE2 inscriber presses from Sky Stone (no meteorites in the void). */
     public static boolean ae2Presses = true;
-    /** Optional quest book rework, installed over BetterQuesting's default quests (off by default). */
+    /** Optional quest book rework, installed over BetterQuesting's default quests. */
     public static boolean questBook = true;
     /** End Portal Frame and end stone recipes, obelisk placer, steeleaf/knightmetal first sources. */
     public static boolean endgame = true;
@@ -90,6 +91,15 @@ public class Config {
     public static int oceanBiomeId = 0, oceanWaterTop = 63;
     /** Ocean world type: the sea every other dimension gets, "dimension id=fluid:top level" ("other" = the rest). */
     public static String[] oceanSeas = { "-1=lava:31", "1=enderGoo:30", "7=water:31", "other=water:63" };
+    /**
+     * Peltier heat (°F) of whole dimensions, by name, in place of the biome's: real surface temperatures where there
+     * are.
+     */
+    public static String[] peltierHeatOverrides = { "Venus=872", "Mercury=333", "Horus=125", "Vega B=125",
+        "α Centauri Bb=125", "Seth=48", "Mehen Belt=38", "Barnarda E=0", "Barnarda F=0", "Phobos=-40", "Deimos=-40",
+        "Mars=-85", "Asteroids=-100", "Ceres=-157", "Anubis=-200", "Io=-202", "Callisto=-218", "Europa=-260",
+        "Titan=-290", "Ganymede=-297", "Enceladus=-330", "Oberon=-330", "Miranda=-350", "Proteus=-370",
+        "Kuiper Belt=-380", "Pluto=-387", "Triton=-391", "Haumea=-400", "Makemake=-400" };
 
     public static void synchronizeConfiguration(File configFile) {
         Configuration c = new Configuration(configFile);
@@ -120,6 +130,11 @@ public class Config {
             M,
             steamMachines,
             "Steam multiblocks: Steam Stone Generator and Steam Sluice. The Steam Sluice needs sieving.");
+        peltier = c.getBoolean(
+            "peltier",
+            M,
+            peltier,
+            "Dimensional Peltier Generator and Array: free power from the heat difference between two dimensions.");
         voidRescue = c.getBoolean(
             "voidRescue",
             M,
@@ -265,6 +280,11 @@ public class Config {
             1,
             250,
             "Ocean world type: the Overworld is water from y 1 up to this level, on a bedrock floor at y 0. The starting dirt block takes the top water layer, level with the sea.");
+        peltierHeatOverrides = c.getStringList(
+            "heatOverrides",
+            "peltier",
+            peltierHeatOverrides,
+            "Peltier heat in °F of whole dimensions, as name=heat (the name the game gives the dimension). A dimension listed here has this heat everywhere in it, in place of its biome's. The NEI calculator lists these.");
         oceanSeas = c.getStringList(
             "seas",
             "ocean",

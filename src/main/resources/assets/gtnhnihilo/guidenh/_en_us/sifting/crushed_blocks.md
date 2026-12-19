@@ -37,8 +37,8 @@ Planet stone no longer macerates straight to dust: it goes through the crushed b
 
 | Block | Where | Gives |
 | --- | --- | --- |
-| <ItemLink id="gtnhnihilo:crushed:0" /> | Sluice, in lava | Glowstone, nether quartz, sulfur |
-| <ItemLink id="gtnhnihilo:crushed:0" /> | Sifter, LV | Every Nether vein; cobalt, ardite and firestone |
+| <ItemLink id="gtnhnihilo:crushed:0" /> | Sluice, in lava | Glowstone, nether quartz, sulfur, sphalerite |
+| <ItemLink id="gtnhnihilo:crushed:0" /> | Sifter, LV | Every Nether vein. Cobalt, ardite and firestone at MV |
 | <ItemLink id="gtnhnihilo:crushed:1" /> | Sifter, HV | Every End vein; End Powder, stardust, igneous rock, Instability Orbs, Endium, Endoplasm, Arcane Shards, Death Flowers |
 | Crushed planet stone | Sifter, at the voltage you reach the planet | That planet's veins. The Moon also gives meteoric iron, Mars slimeling eggs. |
 

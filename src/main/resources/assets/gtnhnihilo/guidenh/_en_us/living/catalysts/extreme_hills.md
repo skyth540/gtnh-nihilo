@@ -23,8 +23,3 @@ Ring: <ItemImage id="minecraft:stone:0" /> Stone and <ItemImage id="minecraft:gr
 
 8 catalysts and a 5x5 ring: 8 of each block. Changes the shrine's chunk.
 
-## Making it
-
-MV Mixer, with Terra and Aer infused dusts. The full list of ingredients is on [Biome Catalysts](../biome_catalysts.md).
-
-<RecipeFor id="gtnhnihilo:biome_catalyst:13" handlerName="mixer" fallbackText="MV Mixer: Reclamation Bone Meal, Terra and Aer infused dusts and the biome's blocks." />

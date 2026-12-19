@@ -23,6 +23,16 @@ public final class Net {
         CHANNEL.registerMessage(Bolt.Handler.class, Bolt.class, 0, Side.CLIENT);
         CHANNEL.registerMessage(Biome.Handler.class, Biome.class, 1, Side.CLIENT);
         CHANNEL.registerMessage(Burst.Handler.class, Burst.class, 2, Side.CLIENT);
+        CHANNEL.registerMessage(
+            com.skyth.gtnhnihilo.peltier.PeltierNet.Screen.Handler.class,
+            com.skyth.gtnhnihilo.peltier.PeltierNet.Screen.class,
+            3,
+            Side.CLIENT);
+        CHANNEL.registerMessage(
+            com.skyth.gtnhnihilo.peltier.PeltierNet.Action.Handler.class,
+            com.skyth.gtnhnihilo.peltier.PeltierNet.Action.class,
+            4,
+            Side.SERVER);
     }
 
     /** Shows a lightning bolt in the given colour to players within 160 blocks. Only for show. */

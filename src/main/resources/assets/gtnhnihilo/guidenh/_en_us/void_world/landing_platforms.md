@@ -19,7 +19,7 @@ Planets, moons and asteroid fields are empty. The first time anything arrives on
 
 Landers and parachests that would fall into the void are steered over the platform, and it is where you return after a rescue or find your grave.
 
-Macerate the centre stone for the body's stone dust, the start of [Crushed Planet Stone](../sifting/crushed_blocks.md) and [Dungeon Beacons](../endgame/dungeon_beacons.md). More stone comes from [lava and the body's own fluid](../stone_generation/stone_generation.md).
+Macerate the centre stone into its crushed block, then macerate that for the body's stone dust. The 9 centre stones give 9 dust, the start of [Crushed Planet Stone](../sifting/crushed_blocks.md) and [Dungeon Beacons](../endgame/dungeon_beacons.md). More stone comes from [lava and the body's own fluid](../stone_generation/stone_generation.md).
 
 | Rocket tier | Bodies with a stone centre |
 | --- | --- |
@@ -35,5 +35,4 @@ Macerate the centre stone for the body's stone dust, the start of [Crushed Plane
 
 Ross128b and ba, Barnarda C, the Kuiper and Mehen belts, Neper and Seth have no GT stone, so their platform is all cobblestone.
 
-> [!WARNING]
-> Mobs spawn on the platform at night if it is dark. Light it up.
+Mobs spawn on the platform at night if it is dark. Light it up.

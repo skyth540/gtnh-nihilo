@@ -9,7 +9,11 @@ import com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader;
 
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 
-/** Loads the early (vanilla-class) mixins: void terrain for every dimension and an exact spawn point. */
+/**
+ * Loads the early (vanilla and Forge class) mixins: void terrain and no mod world generation in void dimensions, an
+ * exact spawn point, a single Overworld biome, stone generation by dimension, the shrine's ring water, and on the
+ * client the death screen fix, the ritual sky and the Token of Travel's held animation.
+ */
 @IFMLLoadingPlugin.MCVersion("1.7.10")
 @IFMLLoadingPlugin.TransformerExclusions({ "com.skyth.gtnhnihilo.core" })
 public class GTNHNihiloCore implements IFMLLoadingPlugin, IEarlyMixinLoader {

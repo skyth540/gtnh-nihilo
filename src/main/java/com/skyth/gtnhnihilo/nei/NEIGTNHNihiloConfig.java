@@ -16,6 +16,10 @@ public class NEIGTNHNihiloConfig implements IConfigureNEI {
 
     @Override
     public void loadConfig() {
+        // the Peltier calculator's biome icons
+        if (com.skyth.gtnhnihilo.peltier.SkyPeltier.biomeDisplay != null)
+            for (int m = 0; m < com.skyth.gtnhnihilo.peltier.BlockBiomeDisplay.NAMES.length; m++)
+                API.hideItem(new ItemStack(com.skyth.gtnhnihilo.peltier.SkyPeltier.biomeDisplay, 1, m));
         for (net.minecraft.block.Block b : com.skyth.gtnhnihilo.content.SkyFluids.FLUID_BLOCKS)
             API.hideItem(new ItemStack(b)); // world blocks; NEI shows the fluids themselves
         joinBucketGroup();

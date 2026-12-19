@@ -308,6 +308,9 @@ public final class GapSelfTest {
     // ---------------------------------------------------------------- Twilight Forest
 
     private static void twilight(WorldServer overworld, PoolSelfTest.Check c) {
+        // nothing else reads GT's Twilight veins any more; read them here so the checks below aren't empty
+        if (TwilightPool.ores()
+            .isEmpty()) TwilightPool.read();
         DropTable tf = table(TwilightPool.TABLE), gravel = table("gravel");
         int dim = TwilightPool.twilightDimension();
         GTNHNihilo.LOG.info("[gaps] GT worldgen dimension names: {}", TwilightPool.dimensionNames());

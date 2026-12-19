@@ -40,8 +40,10 @@ public final class BiomeShrine {
         }
 
         public boolean matches(Block b, int m) {
+            // a water source next to a change turns into flowing_water (still meta 0) while it spreads
+            if (block == Blocks.water || block == Blocks.flowing_water)
+                return (b == Blocks.water || b == Blocks.flowing_water) && m == 0;
             if (b != block) return false;
-            if (block == Blocks.water || block == Blocks.flowing_water) return m == 0;
             return meta < 0 || (m & mask) == meta;
         }
 

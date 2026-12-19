@@ -181,7 +181,6 @@ public class TileSluice extends TileSynced implements ISidedInventory, IFluidHan
         SluiceTier t = info();
         if (worldObj.isRemote) {
             // the client runs the progress itself; the server only syncs when a batch starts and when it is done
-            FluidStack cf = tank.getFluid();
             if (working()) {
                 progress = Math.min(1f, progress + 1f / ticksPerBatch());
                 washParticles();

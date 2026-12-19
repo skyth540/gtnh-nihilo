@@ -106,7 +106,7 @@ public final class SifterVeins {
             res(first("ore:dustQuartzSand", "ore:dustSand")));
         ItemStack netherrack = crushed(BlockCrushed.NETHERRACK);
         if (netherrack != null) {
-            int n = medium(
+            medium(
                 "Crushed Netherrack",
                 netherrack,
                 new String[] { "Nether" },
@@ -127,7 +127,7 @@ public final class SifterVeins {
         }
         ItemStack end = crushed(BlockCrushed.END_STONE);
         if (end != null) {
-            int n = medium(
+            medium(
                 "Crushed End Stone",
                 end,
                 new String[] { "The End", "EndAsteroid" },
@@ -153,7 +153,7 @@ public final class SifterVeins {
                 end,
                 free(2),
                 "Hardcore Ender Expansion: endium, ectoplasm, arcane shards, death flowers",
-                4,
+                3,
                 endDust,
                 new Object[] { "HardcoreEnderExpansion:endium_ore", 0.02f },
                 new Object[] { "HardcoreEnderExpansion:endoplasm", 0.016f },
@@ -200,7 +200,7 @@ public final class SifterVeins {
             }
             ItemStack in = e.stack(1);
             String name = in.getDisplayName();
-            int n = medium(
+            medium(
                 name,
                 in,
                 dims,

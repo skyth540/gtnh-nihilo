@@ -27,7 +27,7 @@ import gregtech.api.util.GTUtility;
  * <p>
  * The void has no meteorites, so it gets the meteorite's own material back at the meteorite's tier: an <b>HV</b>
  * Laser Engraver turns one Sky Stone into a press, with the same lens GTNH uses for that press (lens kept). Sky Stone
- * is compressed from the Sky Stone Dust the Dust pool gives over a Steel Mesh (9 dust, LV Compressor, as every
+ * is compressed from the Sky Stone Dust GT's Sifter finds in the Dust block (9 dust, LV Compressor, as every
  * storage block here). The EV iron-block route and the Inscriber copy stay as they are.
  */
 public final class AE2Presses {

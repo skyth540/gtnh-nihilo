@@ -29,7 +29,7 @@ There is no crafting or machine recipe. **Drop one of each of these into water, 
   <ItemImage id="minecraft:redstone" scale="2" />
 </Row>
 
-Bone meal, apatite dust, dirt, any sapling and redstone. Each must be a single item, not a stack, and within a block and a half of the bone meal. A second copy of any of them nearby stops it.
+Each must be a single item, not a stack, and within a block and a half of the bone meal. A second copy of any of them nearby stops it.
 
 &[Made in Water, in NEI](nei:handler?handlerId=gtnhnihilo.recipe.inwater)
 

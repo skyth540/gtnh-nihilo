@@ -34,8 +34,6 @@ Melts into water, no heat needed, a bucket every 25 seconds.
 | Cactus | 500 L |
 | Snow block, ice | 1,000 L |
 
-<RecipeFor id="gtnhnihilo:crucible:0" handlerName="crafting" />
-
 ## Fired Crucible: lava
 
 Melts stone into lava, but only with heat right under it.
@@ -52,12 +50,6 @@ Melts stone into lava, but only with heat right under it.
 | Fire (lit netherrack) | 1 bucket a minute | 1 bucket, then it goes out |
 
 Lava doesn't count as heat, so a crucible can't feed itself.
-
-### Making one
-
-Line a Wooden Crucible with unfired clay bricks (clay balls in a brick form) and Fireclay Dust and wet it with a water bucket. That gives an **Unfired Crucible**. Smelt it in a furnace.
-
-<RecipeFor id="gtnhnihilo:crucible:2" handlerName="crafting" />
 
 &[Everything a Wooden Crucible melts](nei:handler?handlerId=gtnhnihilo.recipe.crucible)
 

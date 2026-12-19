@@ -16,9 +16,9 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * Biome catalysts for the Biome Changer, one per Overworld biome family the void plains world is missing. Mixed in an
- * MV Mixer from that biome's own materials plus Reclamation Bone Meal. Uses GT's leafy dust icon tinted in the biome's
- * colour, so no new texture.
+ * Biome catalysts for the Biome Shrine (or the Biome Changer without Thaumcraft), one per Overworld biome family the
+ * void plains world is missing. Mixed in an MV Mixer from that biome's own materials plus Reclamation Bone Meal. One
+ * icon per biome.
  */
 public class ItemBiomeCatalyst extends Item {
 

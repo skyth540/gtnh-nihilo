@@ -6,7 +6,7 @@ package com.skyth.gtnhnihilo.content;
  * raw ore of the Void Extractor of its voltage (1 ore / 10 s at LV, doubling each tier), with its best mesh and bonus
  * rolls. Ticks are for a String Mesh; a better mesh is faster ({@link ItemMesh#ticks}). At the same mesh the top tier
  * (6 blocks per 1050 ticks, 175 a block) is a little faster than one high-pressure Steam Sluice (8 per 1600 ticks, 200
- * a block), and the Steam Sluice only takes meshes up to Bronze (low pressure) or Steel (high pressure). All of them
+ * a block), and the Steam Sluice only takes meshes up to Bronze at either pressure. All of them
  * stay far behind GT's electric machines.
  * <ul>
  * <li>{@link #maxMesh}: the best mesh that fits, so the mesh tier and the sluice tier go up together.</li>

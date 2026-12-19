@@ -23,8 +23,3 @@ Ring: <ItemImage id="minecraft:water_bucket" /> Water (source) and <ItemImage id
 
 8 catalysts and a 5x5 ring: 8 of each block. Changes the shrine's chunk.
 
-## Making it
-
-MV Mixer, with Aer and Aqua infused dusts. The full list of ingredients is on [Biome Catalysts](../biome_catalysts.md).
-
-<RecipeFor id="gtnhnihilo:biome_catalyst:17" handlerName="mixer" fallbackText="MV Mixer: Reclamation Bone Meal, Aer and Aqua infused dusts and the biome's blocks." />

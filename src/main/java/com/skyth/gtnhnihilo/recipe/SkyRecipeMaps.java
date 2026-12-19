@@ -779,10 +779,6 @@ public final class SkyRecipeMaps {
             .addTo(CRUCIBLE_HEAT);
     }
 
-    /**
-     * Stone generation by dimension, from {@link StoneGenTable}: the in-world generator page and the
-     * Stone Barrel page of every row. (The Reclamation Bone Meal's End page: {@link #addEndReclamation}.)
-     */
     /** Widest NEI description line (font pixels) that stays inside the recipe panel, clear of NEI's side buttons. */
     public static final int NEI_WIDTH = 146;
 
@@ -823,6 +819,10 @@ public final class SkyRecipeMaps {
         return out.toArray(new String[0]);
     }
 
+    /**
+     * Stone generation by dimension, from {@link StoneGenTable}: the in-world generator page and the
+     * Stone Barrel page of every row. (The Reclamation Bone Meal's End page: {@link #addEndReclamation}.)
+     */
     private static void addStoneGen() {
         for (StoneGenTable.Row r : StoneGenTable.rows()) {
             ItemStack out = r.output();

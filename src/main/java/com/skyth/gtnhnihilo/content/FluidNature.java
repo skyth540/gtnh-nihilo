@@ -86,7 +86,7 @@ public final class FluidNature {
         if (k == null || k == Kind.CRYO) return null;
         if (k == Kind.HOT) return true;
         int dim = w.provider.dimensionId;
-        if (dim == 0 || dim == 7) return true;
+        if (dim == 0 || dim == com.skyth.gtnhnihilo.recipe.TwilightPool.twilightDimension()) return true;
         if (dim == -1) return k != Kind.SALT; // salt water boils in the Nether, like water
         return null; // a planet: only its own (the table)
     }

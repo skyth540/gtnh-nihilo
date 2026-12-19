@@ -33,7 +33,7 @@ public abstract class MixinItemSorter_NihiloOrder {
             if (!(name instanceof String n) || !n.startsWith("gtnhnihilo:")) return -1;
             n = n.substring("gtnhnihilo:".length());
             for (int i = 0; i < gtnhnihilo$ORDER.length; i++) if (gtnhnihilo$ORDER[i].equals(n)) return i;
-            return gtnhnihilo$ORDER.length; // anything not listed (the fluid blocks) after the rest
+            return gtnhnihilo$ORDER.length; // anything not listed (fluid blocks, Peltier parts) after the rest
         });
     }
 
@@ -44,5 +44,20 @@ public abstract class MixinItemSorter_NihiloOrder {
     private void gtnhnihilo$order(ItemStack a, ItemStack b, CallbackInfoReturnable<Integer> cir) {
         int ra = gtnhnihilo$rank(a), rb = gtnhnihilo$rank(b);
         if (ra >= 0 && rb >= 0 && ra != rb) cir.setReturnValue(Integer.compare(ra, rb));
+        // the Peltier machines are GT machines, sorted by id: show them MV, HV, EV, then the Array
+        int pa = gtnhnihilo$peltier(a), pb = gtnhnihilo$peltier(b);
+        if (pa >= 0 && pb >= 0 && pa != pb) cir.setReturnValue(Integer.compare(pa, pb));
+    }
+
+    private static int gtnhnihilo$peltier(ItemStack s) {
+        if (s == null || s.getItem() == null
+            || net.minecraft.block.Block.getBlockFromItem(s.getItem()) != gregtech.api.GregTechAPI.sBlockMachines)
+            return -1;
+        int m = s.getItemDamage();
+        if (m == com.skyth.gtnhnihilo.peltier.SkyPeltier.ID_GENERATOR_MV) return 0;
+        if (m == com.skyth.gtnhnihilo.peltier.SkyPeltier.ID_GENERATOR) return 1;
+        if (m == com.skyth.gtnhnihilo.peltier.SkyPeltier.ID_GENERATOR_EV) return 2;
+        if (m == com.skyth.gtnhnihilo.peltier.SkyPeltier.ID_ARRAY) return 3;
+        return -1;
     }
 }

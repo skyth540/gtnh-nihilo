@@ -24,11 +24,4 @@ The Twilight Forest's four magic trees never generate in a void world. <Research
 
 Every one starts from a **Robust Twilight Oak sapling**, from Thaumic Tinkerer's Herba infused seeds.
 
-| Sapling | Around it (6) | Essentia |
-| --- | --- | --- |
-| Tree of Time | 2 clocks, 2 gold plates, 2 Liveroot | Tempus 32, Arbor 24, Herba 16, Praecantatio 16 |
-| Tree of Transformation | 2 Transformation Powder, 2 thaumium plates, 2 Liveroot | Permutatio 32, Arbor 24, Herba 16, Praecantatio 16 |
-| Miner's Tree | 2 diamond pickaxes, 2 steel plates, 2 Liveroot | Perfodio 32, Arbor 24, Terra 16, Praecantatio 16 |
-| Sorting Tree | 2 chests, a comparator, a hopper, 2 Liveroot | Ordo 32, Arbor 24, Vacuos 16, Praecantatio 16 |
-
-All four have instability 5.
+The Thaumonomicon and NEI show each infusion.

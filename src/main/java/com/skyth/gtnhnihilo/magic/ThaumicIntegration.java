@@ -43,9 +43,11 @@ import thaumcraft.api.research.ResearchPage;
  * Brewed from Praecantatio + Perditio (what Vitium is made of), so it needs no Vitium source.</li>
  * <li><b>NIHILO_TWILIGHT</b> (after Infusion): the four Twilight Forest magic tree saplings (Time, Transformation,
  * Mining, Sorting). They only came from Twilight structure chests; here they are infused from a Robust Twilight Oak
- * sapling (Reclamation Bone Meal in the Twilight Forest).</li>
+ * sapling (Thaumic Tinkerer's Herba infused seeds).</li>
  * <li><b>NIHILO_NODE_SEED</b> (after Infusion + Thaumium, module {@code nodeSeeds}): the Node Seed. The void grows no
  * aura nodes; a seed infused with phials of essentia plants a small pale node of those aspects.</li>
+ * <li><b>NIHILO_BIOME_SHRINE</b> (after Infusion, with the living machines): the Biome Shrine, infused from an Arcane
+ * Pedestal. Its ritual turns its chunk into a Biome Catalyst's biome.</li>
  * </ul>
  * Plus aspects on every GTNH Nihilo item, so they can be scanned and smelted in the Alchemical Furnace.
  */

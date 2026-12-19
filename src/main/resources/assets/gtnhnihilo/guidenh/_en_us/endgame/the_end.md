@@ -16,13 +16,9 @@ bindings:
 
 ## Getting there
 
-There are no strongholds. Build your own portal frame:
+There are no strongholds, so you build the portal yourself from End Portal Frames.
 
-<RecipeFor id="minecraft:end_portal_frame" handlerName="assembler" fallbackText="HV Assembler: 4 end stone, an Eye of Ender, 2 steel plates." />
-
-End stone comes from an HV Chemical Reactor before you have been to the End:
-
-<RecipeFor id="minecraft:end_stone" handlerName="chemical" fallbackText="HV Chemical Reactor: glowstone dust, ender pearl dust and 1,000 L lava make 4 end stone." />
+End stone comes from an HV Chemical Reactor before you have been to the End.
 
 Once you are there, make it from lava and [Chorus Juice](../stone_generation/stone_generation.md).
 

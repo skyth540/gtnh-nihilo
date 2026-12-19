@@ -19,22 +19,24 @@ bindings:
 
 ## Twilight Forest bosses
 
-Boss spawn eggs come from the Vending Machine. Each trade wants a "proof" block from that boss's home, which you keep. GTNH Nihilo adds Assembler recipes for the proofs (programmed circuit 9). The trophies used are not consumed.
+Boss spawn eggs come from the Vending Machine. Each trade wants a "proof" block from that boss's home, which you keep. GTNH Nihilo adds a recipe for each proof. NEI shows them. The trophies used are not consumed.
 
-| Boss | Proof | Assembler recipe |
-| --- | --- | --- |
-| Naga | Nagastone | LV: 8 stone bricks, a Twilight Oak log (makes 8) |
-| Lich | Lich Bone | MV: 16 bones, Naga Trophy |
-| Minoshroom | Mazestone Mosaic | MV: 8 stone bricks, Lich Trophy (makes 8) |
-| Hydra | Smoking block | HV: a smoker, 2 blaze rods, a castle brick, 1,000 L water |
-| Knight Phantom | Underbrick | HV: 8 stone bricks, Hydra Trophy (makes 8) |
+| Boss | Proof |
+| --- | --- |
+| Naga | Nagastone |
+| Lich | Lich Bone |
+| Minoshroom | Mazestone Mosaic |
+| Hydra | Smoking block |
+| Knight Phantom | Underbrick |
 
 ## Materials
 
-| Material | How | Normally from |
-| --- | --- | --- |
-| Steeleaf Dust | LV Mixer: steel dust, 8 leaves, Salis Mundus. Alloy Smelter it into ingots. | Twilight Forest steeleaf |
-| Knightmetal Ingot | MV Assembler: steel ingot, Salis Mundus, Lich Trophy (kept) | Knight Phantom stronghold |
-| Obelisk Placer | EV Assembler: Runed Tablet, 2 Eldritch Eyes, 4 Void Metal plates, 8 obsidian, 576 L molten Thaumium | Thaumcraft's Eldritch obelisks |
+These have recipes because where they normally come from doesn't generate. NEI shows them.
+
+| Material | Normally from |
+| --- | --- |
+| Steeleaf Dust | Twilight Forest steeleaf |
+| Knightmetal Ingot | Knight Phantom stronghold |
+| Obelisk Placer | Thaumcraft's Eldritch obelisks |
 
 The Obelisk Placer isn't used up. It needs 7 blocks of air above it.

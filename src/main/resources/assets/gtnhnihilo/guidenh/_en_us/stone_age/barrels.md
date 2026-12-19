@@ -64,18 +64,12 @@ Pour in a fluid, then right-click with an item. Only the fluid it needs is used.
 
 Take the result out by hand or with a hopper underneath.
 
-> [!NOTE]
-> Barrels don't make obsidian. Put water next to placed lava, like in vanilla.
+Barrels don't make obsidian. Pour water next to placed lava.
 
 ## Making stone in other dimensions
 
 In the Nether, the End and on planets, a Stone Barrel holding lava makes that place's own stone when you pour the right fluid on top. See [Stone Generation](../stone_generation/stone_generation.md).
 
 ## Recipes
-
-<Row gap="6">
-<RecipeFor id="gtnhnihilo:barrel:0" handlerName="crafting" />
-<RecipeFor id="gtnhnihilo:barrel:1" handlerName="crafting" />
-</Row>
 
 &[All barrel recipes in NEI](nei:handler?handlerId=gtnhnihilo.recipe.barrel)

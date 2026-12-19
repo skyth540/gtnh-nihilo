@@ -23,8 +23,3 @@ Ring: <ItemImage id="minecraft:sand:0" /> Sand and <ItemImage id="minecraft:sand
 
 8 catalysts and a 5x5 ring: 8 of each block. Changes the shrine's chunk.
 
-## Making it
-
-MV Mixer, with Terra and Ignis infused dusts. The full list of ingredients is on [Biome Catalysts](../biome_catalysts.md).
-
-<RecipeFor id="gtnhnihilo:biome_catalyst:6" handlerName="mixer" fallbackText="MV Mixer: Reclamation Bone Meal, Terra and Ignis infused dusts and the biome's blocks." />

@@ -129,7 +129,7 @@ public final class BarrelRegistry {
         Fluid milk = FluidRegistry.getFluid("milk");
         if (milk != null) MIXES.add(new Mix(false, milk, 1000, new ItemStack(Blocks.dirt), slimeBlock(), 1200));
         // Stone Barrel: lava + glowstone -> netherrack, the Steam-age stand-in for GT's Rock Breaker (glowstone
-        // catalyst, LV); a dust of glowstone sets four blocks. Obsidian needs no barrel: water next to placed lava
+        // catalyst, LV); a dust of glowstone sets one block. Obsidian needs no barrel: water next to placed lava
         // makes it, as in vanilla.
         MIXES.add(
             new Mix(true, lava, 1000, new ItemStack(Items.glowstone_dust), new ItemStack(Blocks.netherrack, 1), 100));
@@ -139,7 +139,7 @@ public final class BarrelRegistry {
         MIXES.add(new Mix(true, lava, 250, new ItemStack(Blocks.sand, 1, 0), new ItemStack(Blocks.soul_sand), 200));
         // GregTech's and Chisel's worldgen stones (marble, basalt, granites, limestone) are Stone Age blocks in a
         // normal world, wanted by building quests and recipes. Lava sets them around a Stone Age catalyst, four a
-        // bucket like netherrack; limestone settles out of water.
+        // bucket; limestone settles out of water.
         ItemStack boneMeal = new ItemStack(Items.dye, 1, 15);
         stone(lava, boneMeal, "gregtech:gt.blockstones@0"); // marble: lime baked by lava
         stone(lava, new ItemStack(Blocks.gravel), "gregtech:gt.blockstones@8"); // basalt

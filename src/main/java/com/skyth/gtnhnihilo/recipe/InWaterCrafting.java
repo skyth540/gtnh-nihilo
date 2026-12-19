@@ -29,7 +29,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
  * and one redstone dust into water, close together, and they bind into one Reclamation Bone Meal. Each ingredient
  * must be a single item: a stack of two or more of any of them nearby and nothing happens, so it can't be made in
  * bulk. There is no machine recipe either: it stands in for the grind of exploring (droppers or AE2 annihilation /
- * formation planes can feed the water for anyone who wants more). Redstone (Dust washed with a String Mesh) is the
+ * formation planes can feed the water for anyone who wants more). Redstone (gravel washed with a Flint Mesh) is the
  * gate.
  */
 public class InWaterCrafting {

@@ -25,4 +25,3 @@ Each spot needs a **lava source block** touching it from outside the 3x3. Lava a
 
 Hit the frame from above with a **Tinkers' Construct Hammer**. Its 3x3 breaks all eight cobblestones at once, the frame stays, and the cobblestone flies to you. Any other tool picks up the frame.
 
-<RecipeFor id="gtnhnihilo:cobble_gen" handlerName="crafting" />

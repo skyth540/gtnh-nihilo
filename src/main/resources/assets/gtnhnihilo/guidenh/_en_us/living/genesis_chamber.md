@@ -33,4 +33,3 @@ Every recipe takes **a chicken egg, the mob's materials and 1,000 L of Biomass**
 
 &[All recipes in NEI](nei:handler?handlerId=gtnhnihilo.recipe.genesis)
 
-<RecipeFor id="gregtech:gt.blockmachines:17441" handlerName="assembler" fallbackText="HV Assembler: HV hull, 2 robot arms, 2 emitters, 2 sensors, 2 HV circuits, 4 stainless steel plates." />

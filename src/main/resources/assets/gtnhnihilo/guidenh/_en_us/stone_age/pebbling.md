@@ -27,8 +27,6 @@ bindings:
 
 3 <ItemLink id="gregtech:gt.metaitem.01:2299" /> and 1 flint make a cobblestone, even in the 2x2 inventory grid.
 
-<RecipeFor id="minecraft:cobblestone" input="minecraft:flint" fallbackText="3 Stone Dust + 1 Flint, shapeless." />
-
 From there, see [Hammers and Dust](hammers_and_dust.md).
 
 &[Pebbling chances in NEI](nei:handler?handlerId=gtnhnihilo.recipe.pebbling)

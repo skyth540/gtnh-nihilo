@@ -60,8 +60,8 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteam
 
 /**
  * Steam Sluice: a bank of Bronze Sluices on one steam line. Gravel, sand, Dust, dirt (water) or netherrack
- * (lava) go in the steam input bus with a mesh (not used up; the best one in the bus counts, up to Bronze at low
- * pressure and Steel at high pressure, like the hand sluices of those stages); it washes several blocks
+ * (lava) go in the steam input bus with a mesh (not used up; the best one in the bus counts, up to Bronze at either
+ * pressure); it washes several blocks
  * at once with exactly the hand sluice's pools ({@link SieveRegistry}), {@value SieveRegistry#FLUID_PER_BLOCK} L of
  * fluid per block, like the sluice.
  * <p>
@@ -71,7 +71,7 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteam
  * for netherrack and soul sand. Pump the other one in once the first runs out and the troughs boil dry in a puff of
  * steam and refill; it only washes with troughs full of the fluid it uses. Bronze Plated Bricks + Bronze
  * Gear Box Casings (low pressure: 8 blocks per 160 s), or Solid Steel Machine Casings + Steel Gear Box Casings (high
- * pressure: 8 blocks per 80 s, about 7 Steel Sluices, and with a Steel Mesh close to an LV Void Extractor). The mesh,
+ * pressure: 8 blocks per 80 s). The mesh,
  * not the machine, sets what it finds, so it never beats an LV sifting line
  * on content, only on hands.
  */
@@ -271,7 +271,7 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
         return tier;
     }
 
-    /** Finest mesh each pressure takes, like the hand sluice of its stage: Bronze at low pressure, Steel at high. */
+    /** Finest mesh each pressure takes, Bronze at either pressure. */
     public static final int MAX_MESH_LP = ItemMesh.BRONZE, MAX_MESH_HP = ItemMesh.BRONZE;
 
     public int maxMesh() {

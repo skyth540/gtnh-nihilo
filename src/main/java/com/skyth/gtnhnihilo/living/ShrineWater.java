@@ -4,7 +4,7 @@ import net.minecraft.world.World;
 
 /**
  * Water in a Biome Shrine's ring only spreads toward the shrine, so a water ring needs no walls around it. A ring
- * position is 2 to 4 blocks out (5x5, 7x7, 9x9) on the shrine's level.
+ * position is 2 blocks out (the 5x5) on the shrine's level.
  */
 public final class ShrineWater {
 

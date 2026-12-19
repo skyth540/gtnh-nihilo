@@ -248,14 +248,19 @@ public class TileBarrel extends TileSynced implements ISidedInventory, IFluidHan
 
     @Override
     public FluidStack drain(ForgeDirection from, FluidStack resource, boolean doDrain) {
-        if (resource == null || !resource.isFluidEqual(tank.getFluid())) return null;
-        return drain(from, resource.amount, doDrain);
+        if (resource == null) return null;
+        if (resource.isFluidEqual(tank.getFluid())) return drain(from, resource.amount, doDrain);
+        // the catalyst poured in for a mix comes back out once the main fluid is gone
+        if (tank.getFluidAmount() <= 0 && resource.isFluidEqual(mix.getFluid()))
+            return drain(from, resource.amount, doDrain);
+        return null;
     }
 
     @Override
     public FluidStack drain(ForgeDirection from, int max, boolean doDrain) {
         if (pending != null) return null;
-        FluidStack r = tank.drain(max, doDrain);
+        // once the main fluid is gone, a leftover catalyst drains instead, so it can't get stuck
+        FluidStack r = tank.getFluidAmount() > 0 ? tank.drain(max, doDrain) : mix.drain(max, doDrain);
         if (doDrain && r != null) sync();
         return r;
     }

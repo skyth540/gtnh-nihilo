@@ -13,13 +13,13 @@ bindings:
 
 ## Botania
 
-The Lexica Botania has an entry, **Botany in the Void**. Three new mana alchemy recipes (Alchemy Catalyst on a mana pool, 200 mana each):
+The Lexica Botania has an entry, **Botany in the Void**. Three new mana alchemy recipes make these soils. NEI shows them.
 
-| In | Out |
-| --- | --- |
-| Dirt | Podzol |
-| Podzol | Mycelium |
-| Mud | Quicksand |
+<Row gap="2">
+  <ItemImage id="minecraft:dirt:2" scale="2" />
+  <ItemImage id="minecraft:mycelium" scale="2" />
+  <ItemImage id="BiomesOPlenty:mud:1" scale="2" />
+</Row>
 
 The Orechid works on the stone you make, and the Gaia arena needs a platform 25 blocks across.
 

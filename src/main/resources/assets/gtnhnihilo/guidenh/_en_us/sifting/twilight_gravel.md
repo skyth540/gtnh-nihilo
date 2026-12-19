@@ -20,7 +20,7 @@ There is no recipe. **Any gravel that drops as an item in the Twilight Forest tu
 
 Put it in a Sifter, anywhere, with a programmed circuit for the vein. Every Twilight Forest vein has one, from LV. See [Sifter Veins](sifter_veins.md).
 
-Infused ores and amber from Twilight Gravel. Their dusts are used in the [Biome Shrine](../living/biome_shrine.md) and every [Biome Catalyst](../living/biome_catalysts.md).
+Twilight Gravel gives these infused ores and amber. Their dusts are used in the [Biome Shrine](../living/biome_shrine.md) and every [Biome Catalyst](../living/biome_catalysts.md).
 
 <Row gap="2">
   <ItemImage id="gregtech:gt.metaitem.03:5540" />

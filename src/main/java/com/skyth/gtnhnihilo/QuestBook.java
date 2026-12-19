@@ -24,6 +24,8 @@ public final class QuestBook {
     private static final String ZIP = "/assets/gtnhnihilo/questbook.zip";
     private static final String MARKER = "gtnhnihilo-questbook.txt";
     private static final String BACKUP = "DefaultQuests-original";
+    /** Written inside the installed folder: if it is gone, the folder is no longer ours (a pack update replaced it). */
+    private static final String STAMP = ".gtnhnihilo";
 
     private QuestBook() {}
 
@@ -43,14 +45,18 @@ public final class QuestBook {
                 GTNHNihilo.LOG.warn("questBook is on, but this jar carries no quest book");
                 return;
             }
-            if (marker.isFile() && version.equals(read(marker)) && target.isDirectory()) return;
+            boolean ours = ours(target, marker);
+            if (marker.isFile() && version.equals(read(marker)) && ours) return;
             bq.mkdirs();
-            if (target.isDirectory() && !backup.exists() && !marker.isFile()) {
+            // keep the folder that is there now as the original, unless it is our own book
+            if (target.isDirectory() && !ours) {
+                FileUtils.deleteDirectory(backup);
                 if (!target.renameTo(backup)) FileUtils.copyDirectory(target, backup);
             }
             FileUtils.deleteDirectory(target);
             extract(bq);
-            Files.write(marker.toPath(), version.getBytes(StandardCharsets.UTF_8));
+            Files.write(new File(target, STAMP).toPath(), version.getBytes(StandardCharsets.UTF_8));
+            Files.write(marker.toPath(), (version + "\nstamped").getBytes(StandardCharsets.UTF_8));
             GTNHNihilo.LOG.info(
                 "Installed the GTNH Nihilo quest book into {} (original kept in {}). New worlds use it; for an existing world run /bq_admin default load.",
                 target,
@@ -61,15 +67,30 @@ public final class QuestBook {
     }
 
     private static void restore(File target, File backup, File marker) throws IOException {
-        if (backup.isDirectory()) {
+        boolean ours = ours(target, marker);
+        if (backup.isDirectory() && (!target.isDirectory() || ours)) {
             FileUtils.deleteDirectory(target);
             if (!backup.renameTo(target)) {
                 FileUtils.copyDirectory(backup, target);
                 FileUtils.deleteDirectory(backup);
             }
             GTNHNihilo.LOG.info("questBook is off: put the original default quests back.");
+        } else if (target.isDirectory() && ours) {
+            // there was no original: take our book out, but never a folder something else put there since
+            FileUtils.deleteDirectory(target);
+            GTNHNihilo.LOG.info("questBook is off: removed the GTNH Nihilo quest book.");
         }
         Files.delete(marker.toPath());
+    }
+
+    /**
+     * Whether DefaultQuests is our installed book: it has our stamp, or it was installed by a version from before the
+     * stamp (its marker holds only the fingerprint).
+     */
+    private static boolean ours(File target, File marker) throws IOException {
+        if (new File(target, STAMP).isFile()) return true;
+        return target.isDirectory() && marker.isFile()
+            && !new String(Files.readAllBytes(marker.toPath()), StandardCharsets.UTF_8).contains("stamped");
     }
 
     private static void extract(File into) throws IOException {
@@ -104,7 +125,9 @@ public final class QuestBook {
         }
     }
 
+    /** The marker's fingerprint (its first line). */
     private static String read(File f) throws IOException {
-        return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim();
+        return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim()
+            .split("\n")[0].trim();
     }
 }

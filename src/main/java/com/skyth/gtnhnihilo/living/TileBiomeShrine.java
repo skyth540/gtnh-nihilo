@@ -25,8 +25,8 @@ import net.minecraft.world.biome.BiomeGenBase;
 public class TileBiomeShrine extends TileEntity
     implements com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable {
 
-    /** 7 s of charging, a ring block every 0.3 s, then one volley of fireworks over the changed chunks. */
-    public static final int CHARGE_TICKS = 140, TICKS_PER_BLOCK = 6, FINALE_TICKS = 60;
+    /** 10 s of charging, a ring block every 0.5 s, then one volley of fireworks over the changed chunks. */
+    public static final int CHARGE_TICKS = 200, TICKS_PER_BLOCK = 10, FINALE_TICKS = 60;
     /** Length of the biome change sound (the dragon's death crackle): it ends as the chunk changes. */
     public static final int SOUND_TICKS = 156;
     /** Ticks the final bolt stays lit. */
@@ -168,10 +168,16 @@ public class TileBiomeShrine extends TileEntity
             int[] two = ringColours(c);
             double radius = 3.5 * (1 - ticks / (double) CHARGE_TICKS) + 0.4;
             for (int i = 0; i < 3; i++) {
-                double a = ticks * 0.35 + i * 2.094;
-                dust(w, cx + Math.cos(a) * radius, cy + ticks / 40.0, cz + Math.sin(a) * radius, two[i % 2]);
+                double a = ticks * 0.25 + i * 2.094;
+                dust(
+                    w,
+                    cx + Math.cos(a) * radius,
+                    cy + ticks * 3.5 / CHARGE_TICKS,
+                    cz + Math.sin(a) * radius,
+                    two[i % 2]);
             }
-            if (ticks % 20 == 0) w.playSoundEffect(cx, cy, cz, "fireworks.twinkle", 1.0F, 0.8F + ticks / 100F);
+            if (ticks % 20 == 0)
+                w.playSoundEffect(cx, cy, cz, "fireworks.twinkle", 1.0F, 0.8F + ticks * 1.4F / CHARGE_TICKS);
         } else if (finale >= 0) {
             finaleTick(w, c);
             return;
@@ -320,11 +326,11 @@ public class TileBiomeShrine extends TileEntity
         w.playSoundEffect(cx, cy, cz, "random.explode", 4.0F, 0.6F);
         w.playSoundEffect(cx, cy, cz, "random.explode", 4.0F, 0.8F);
         w.func_147487_a("hugeexplosion", cx, cy, cz, 3, 1.0, 0.5, 1.0, 0);
-        // the final note: a giant bolt on the shrine (six side by side) that stays lit for 3 seconds, and a loud
+        // the final note: a giant bolt on the shrine (three side by side) that stays lit for 3 seconds, and a loud
         // thunderclap heard at full volume from far away (volume over 1 only widens the range)
         int bolt = boltColour(w);
-        for (int k = 0; k < 6; k++) com.skyth.gtnhnihilo.Net
-            .bolt(w, cx + (k % 3 - 1) * 0.35, yCoord + 1, cz + (k / 3 - 0.5) * 0.35, bolt, 512, FINAL_BOLT_TICKS);
+        for (int k = 0; k < 3; k++)
+            com.skyth.gtnhnihilo.Net.bolt(w, cx + (k - 1) * 0.3, yCoord + 1, cz, bolt, 512, FINAL_BOLT_TICKS);
         w.playSoundEffect(cx, cy, cz, "gtnhnihilo:ritual_thunder", 10000.0F, 1.0F);
         w.playSoundEffect(cx, cy, cz, "gtnhnihilo:ritual_thunder", 10000.0F, 0.85F);
         w.playSoundEffect(cx, cy, cz, "ambient.weather.thunder", 10000.0F, 0.7F);

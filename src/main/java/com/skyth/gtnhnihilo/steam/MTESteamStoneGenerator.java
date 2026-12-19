@@ -50,7 +50,7 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteam
  * A tall barrel, 5 across (corners cut) and 7 high, standing on a 3x3 firebox floor that keeps the lava molten: two
  * hoops of pipe casing carry the water and lava round it, a lid of gear boxes drives the hammers that break the stone
  * loose, and the 3x3x5 inside stays open for the quench. Bronze (low pressure) or steel throughout (high
- * pressure: twice as fast, twice the steam per block); 8 parallel either way; casings, fireboxes, pipes and gear boxes
+ * pressure: twice as fast, twice the steam per tick); 8 parallel either way; casings, fireboxes, pipes and gear boxes
  * must match.
  */
 public class MTESteamStoneGenerator extends MTESteamMultiBlockBase<MTESteamStoneGenerator>

@@ -23,13 +23,13 @@ import com.skyth.gtnhnihilo.voidmine.VoidTables;
  * furnace, macerator, ...). No custom ore pieces.
  * <p>
  * Sieving is washing: each block uses {@value #FLUID_PER_BLOCK} L of the sieve's fluid. Water runs the normal pools;
- * lava (iron Auto Sieve only) washes netherrack for the Nether ores. The mesh sets the tier: each drop has the lowest
- * mesh that finds it, so ores follow GT's age (String and Flint = Stone Age, Bronze = Steam, Steel = LV/MV,
- * Aluminium = MV, Stainless = HV, Titanium = EV, Tungstensteel = IV), and each mesh above that finds it 5% more
- * often (of its base chance). Chances are per sieved block and rolled independently.
+ * lava (Bronze Sluice and up) washes crushed netherrack and soul sand for the Nether. The mesh sets the tier: each
+ * drop has the lowest mesh that finds it, so ores follow GT's age (String and Flint = Stone Age, Bronze = Steam), and
+ * each mesh above that finds it 5% more often (of its base chance). Chances are per sieved block and rolled
+ * independently.
  * <p>
- * Late pools: end stone dust (HV, Hardcore Ender Expansion's End ores + the End's GT veins) and one pool per planet
- * stone dust (GTNH's own crushed planet stone), filled from GT's ore table of that body in {@link #addOreTables()}.
+ * Late pools: gravel, sand and crushed netherrack get their GT ores from GT's worldgen in {@link #addOreTables()}.
+ * The End, the Twilight Forest and the planets have no sluice pool: their ores are GT's Sifter's ({@link SifterVeins}).
  */
 public final class SieveRegistry {
 
@@ -176,10 +176,9 @@ public final class SieveRegistry {
         dirt.add("minecraft:reeds", 0.02f);
         // wild hives: GTNH's beekeeper vending and the Hiveacynth, not the sluice
 
-        // Crushed Netherrack (2x2 netherrack dust) + lava: the Nether's GT veins and small ores, filled in
-        // addOreTables(), only its quartz and sulfur (the rest is the Sifter's). A crushed block gives 4 netherrack
-        // dusts'
-        // worth (K). Here: what isn't a GT ore.
+        // Crushed Netherrack (hammered netherrack) + lava: the Nether's GT veins and small ores, filled in
+        // addOreTables(), only its quartz, sulfur and sphalerite (the rest is the Sifter's). A crushed block gives 4
+        // netherrack dusts' worth (K). Here: what isn't a GT ore.
         final float K = BlockCrushed.DUST_PER_BLOCK;
         DropTable nether = table("netherrack", lava, crushed(BlockCrushed.NETHERRACK));
         nether.tier(FLINT);
@@ -245,7 +244,10 @@ public final class SieveRegistry {
      * the raw ore of the Void Extractor of their voltage.
      */
     public static final float OW_PER_BLOCK = 0.4f;
-    /** What the sluice keeps of the Overworld's gravel ores: copper, tin, iron, coal, redstone, gold, diamond, salt. */
+    /**
+     * What the sluice keeps of the Overworld's gravel ores: copper, tin, iron, coal, redstone, gold, diamond, salt,
+     * apatite.
+     */
     public static final java.util.Set<String> GRAVEL_ORES = new java.util.HashSet<>(
         java.util.Arrays.asList(
             "Chalcopyrite",
@@ -264,12 +266,14 @@ public final class SieveRegistry {
             "Gold",
             "Diamond",
             "Salt",
-            "RockSalt"));
+            "RockSalt",
+            // Reclamation Bone Meal needs apatite before LV
+            "Apatite"));
     /** Sand keeps cassiterite sand. */
     public static final java.util.Set<String> SAND_ORES = java.util.Collections.singleton("CassiteriteSand");
-    /** Crushed netherrack keeps nether quartz and sulfur (and its own glowstone). */
+    /** Crushed netherrack keeps nether quartz, sulfur and sphalerite (and its own glowstone). */
     public static final java.util.Set<String> NETHER_ORES = new java.util.HashSet<>(
-        java.util.Arrays.asList("NetherQuartz", "Sulfur"));
+        java.util.Arrays.asList("NetherQuartz", "Sulfur", "Sphalerite")); // sphalerite: zinc before LV, for Obzinite
     /** Same for sand (the sand veins). */
     public static final float SAND_PER_BLOCK = 0.37f;
     private static final int TWIG0 = ItemMesh.STRING;

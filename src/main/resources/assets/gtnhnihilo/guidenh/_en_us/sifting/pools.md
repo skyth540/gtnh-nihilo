@@ -104,12 +104,13 @@ A Bronze Sluice or better can wash with lava.
   <Tab title="Crushed Netherrack">
     <ItemImage id="gtnhnihilo:crushed:0" scale="2" align="left" />
 
-    Glowstone dust (Flint), nether quartz and sulfur. The Nether's other veins, cobalt, ardite and firestone come from the [Sifter](sifter_veins.md).
+    Glowstone dust (Flint), nether quartz, sulfur and sphalerite (zinc). The Nether's other veins, cobalt, ardite and firestone come from the [Sifter](sifter_veins.md).
 
     <Row gap="2">
       <ItemImage id="minecraft:glowstone_dust" />
       <ItemImage id="gregtech:gt.metaitem.03:5522" />
       <ItemImage id="gregtech:gt.metaitem.03:5022" />
+      <ItemImage id="gregtech:gt.metaitem.03:5839" />
     </Row>
   </Tab>
   <Tab title="Soul Sand">

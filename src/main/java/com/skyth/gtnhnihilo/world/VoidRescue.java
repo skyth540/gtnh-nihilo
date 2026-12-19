@@ -41,8 +41,9 @@ public class VoidRescue {
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof EntityPlayerMP p) || p.worldObj.isRemote) return;
+        boolean justRespawned = respawned.remove(p.getUniqueID()); // cleared in any world, so it can't go stale
         if (!VoidWorlds.isVoid(p.worldObj)) return;
-        if (respawned.remove(p.getUniqueID())) respawnFood(p); // a tick after respawn, after Hunger Overhaul's own
+        if (justRespawned) respawnFood(p); // a tick after respawn, after Hunger Overhaul's own
         Integer wait = arrivals.get(p.getUniqueID());
         if (wait != null) {
             if (wait <= 0) {

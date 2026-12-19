@@ -19,7 +19,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * Reclamation Bone Meal (Skyth's idea): use on grass and one or two things that would grow wild in the Overworld pop
- * up (fruit saplings incl. coconut, cactus, cane, flowers, rubber sapling...). Like bone meal they're placed on the
+ * up (coconut sapling, tall grass and ferns, flowers, berry bushes...). Like bone meal they're placed on the
  * grass around it, even the ones that wouldn't grow there (cactus, cane, lily pads...). In the Twilight Forest it
  * grows that world's saplings and plants instead.
  * On end stone in the End it gives a chorus flower, or one time in four grows an Enderlotus: the void End

@@ -49,4 +49,3 @@ For smooth stone, smelt the cobblestone.
 
 &[All recipes in NEI](nei:handler?handlerId=gtnhnihilo.recipe.steamstone)
 
-<RecipeFor id="gregtech:gt.blockmachines:17430" handlerName="crafting" fallbackText="Bronze plates, a bronze gear, bronze fluid pipes, a Stone Barrel and a wrench." />

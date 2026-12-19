@@ -23,8 +23,3 @@ Ring: <ItemImage id="minecraft:log:2" /> Birch Log and <ItemImage id="minecraft:
 
 8 catalysts and a 5x5 ring: 8 of each block. Changes the shrine's chunk.
 
-## Making it
-
-MV Mixer, with Terra and Ordo infused dusts. The full list of ingredients is on [Biome Catalysts](../biome_catalysts.md).
-
-<RecipeFor id="gtnhnihilo:biome_catalyst:9" handlerName="mixer" fallbackText="MV Mixer: Reclamation Bone Meal, Terra and Ordo infused dusts and the biome's blocks." />

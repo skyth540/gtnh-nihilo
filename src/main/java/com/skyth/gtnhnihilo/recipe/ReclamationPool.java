@@ -12,7 +12,7 @@ import com.skyth.gtnhnihilo.GTNHNihilo;
 /**
  * Reclamation Bone Meal pool: one or two random things that would grow in the Overworld. The Overworld is
  * all plains, so the default pool holds every overworld plant the pack has; Biome Changer patches can get their own
- * pools later. Mod plants are found by registry scan (fruit saplings), so nothing is missed.
+ * pools later.
  */
 public final class ReclamationPool {
 

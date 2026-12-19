@@ -168,7 +168,10 @@ public final class SkySteam {
         return null;
     }
 
-    /** Steam per tick per parallel at each pressure, as GT's steam multis: high pressure costs more per block. */
+    /**
+     * Steam per tick per parallel at each pressure, as GT's steam multis: high pressure uses twice the steam per tick
+     * at twice the speed, so the same per block.
+     */
     static double steamFactor(int tier) {
         return tier >= 2 ? 2.5 : 1.25;
     }

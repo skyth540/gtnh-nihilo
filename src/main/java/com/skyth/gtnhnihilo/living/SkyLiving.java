@@ -38,8 +38,9 @@ import gregtech.common.tileentities.machines.basic.MTEBasicMachineWithRecipeBuil
  * The living-world machines, cut down to what GTNH 2.9.2 does not already cover in a void
  * world:
  * <ul>
- * <li><b>Biome Changer</b> (MV, the tier GTNH's own biome tools start at): one Biome Catalyst rewrites the biome of
- * its chunk. Plants, bees and biome tags: the animals are Steam Lootbag spawn eggs.</li>
+ * <li><b>Biome Changer</b> (MV, the tier GTNH's own biome tools start at): 8 Biome Catalysts rewrite the biome of
+ * its chunk; with Thaumcraft the Biome Shrine's ritual does it instead. Plants, bees and biome tags: the animals are
+ * Steam Lootbag spawn eggs.</li>
  * <li><b>Genesis Chamber</b> (HV): grows spawn eggs, only for mobs whose home is a structure that never generates in
  * the void and that have no vending egg, no platform spawn and no structure-zone spawn: the Witchery Coven Witch and
  * the Hardcore Ender Expansion island and dungeon mobs.</li>

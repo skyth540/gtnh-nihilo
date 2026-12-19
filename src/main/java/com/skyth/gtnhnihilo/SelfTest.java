@@ -27,8 +27,9 @@ import com.skyth.gtnhnihilo.recipe.PebblingHandler;
 import com.skyth.gtnhnihilo.recipe.SkyRecipeMaps;
 
 /**
- * Headless check of the Stone Age blocks, run on server start only with -Dgtnhnihilo.selftest=true. Builds a test
- * row far from spawn, drives every block like a player would (fake player, manual ticks) and logs PASS/FAIL lines.
+ * Headless check of the mod's blocks, machines and worlds, run on server start only with
+ * -Dgtnhnihilo.selftest=true. Builds test rows far from spawn, drives every block like a player would (fake player,
+ * manual ticks) and logs PASS/FAIL lines.
  */
 public final class SelfTest {
 
@@ -83,6 +84,8 @@ public final class SelfTest {
             com.skyth.gtnhnihilo.world.StoneGenSelfTest.run(w, x + 80, y, z + 400, SelfTest::check);
             if (Config.steamMachines)
                 com.skyth.gtnhnihilo.steam.SteamSelfTest.run(w, p, x + 60, y, z + 60, SelfTest::check);
+            if (Config.peltier)
+                com.skyth.gtnhnihilo.peltier.PeltierSelfTest.run(w, x + 120, y, z + 60, SelfTest::check);
             com.skyth.gtnhnihilo.recipe.AE2SelfTest.run(SelfTest::check); // AE2 presses
             if (Config.nodeSeeds && com.skyth.gtnhnihilo.magic.SkyMagic.thaumcraft)
                 com.skyth.gtnhnihilo.magic.NodeSeedSelfTest.run(w, p, x + 60, y, z + 320, SelfTest::check); // Node Seed
@@ -351,7 +354,6 @@ public final class SelfTest {
         }
     }
 
-    /** Copies from other mods turn into the GT item; mechanics-bound mods are left alone. */
     /** FoodStats.setFoodLevel is client-only; addStats works on the server. */
     private static void setFood(EntityPlayer p, int food) {
         p.getFoodStats()
@@ -431,6 +433,62 @@ public final class SelfTest {
             "void death grave: on the spawn block, on a sapling, beside a tree",
             bare.posY == y + 1 && sap.posY == y + 2 && kept && tree.posY == y + 1 && bare.posX == x && bare.posZ == z,
             bare.posY - y + " " + (sap.posY - y) + " " + kept + " " + (tree.posY - y));
+        testGraveMerge(w, x + 4, y, z);
+    }
+
+    /** A second void death adds its head and meat to the grave already at spawn: one grave, stacks merged. */
+    private static void testGraveMerge(WorldServer w, int x, int y, int z) {
+        net.minecraft.block.Block grave = (net.minecraft.block.Block) net.minecraft.block.Block.blockRegistry
+            .getObject("OpenBlocks:grave");
+        if (grave == null || grave == Blocks.air) {
+            check("void death grave merge (no OpenBlocks)", true, "");
+            return;
+        }
+        w.setBlock(x, y, z, Blocks.dirt);
+        w.setBlock(x, y + 1, z, grave);
+        net.minecraft.tileentity.TileEntity t = w.getTileEntity(x, y + 1, z);
+        String who = "SkyTester";
+        boolean found = false, absent = false;
+        int heads = -1, slots = -1;
+        try {
+            t.getClass()
+                .getMethod("setUsername", String.class)
+                .invoke(t, who);
+            ItemStack head = new ItemStack(net.minecraft.init.Items.skull, 1, 3);
+            List<ItemStack> first = new java.util.ArrayList<>();
+            first.add(head.copy());
+            first.add(new ItemStack(Items.rotten_flesh, 3));
+            com.skyth.gtnhnihilo.world.VoidGraves.addToGrave(t, first);
+            net.minecraft.util.ChunkCoordinates at = new net.minecraft.util.ChunkCoordinates(x + 2, y + 1, z);
+            found = com.skyth.gtnhnihilo.world.VoidGraves.ownGrave(w, at, who) == t;
+            absent = com.skyth.gtnhnihilo.world.VoidGraves.ownGrave(w, at, "Someone") == null;
+            List<ItemStack> second = new java.util.ArrayList<>();
+            second.add(head.copy());
+            second.add(new ItemStack(Items.rotten_flesh, 2));
+            com.skyth.gtnhnihilo.world.VoidGraves.addToGrave(t, second);
+            net.minecraft.inventory.IInventory inv = (net.minecraft.inventory.IInventory) t.getClass()
+                .getMethod("getInventory")
+                .invoke(t);
+            slots = 0;
+            heads = 0;
+            int flesh = 0;
+            for (int i = 0; i < inv.getSizeInventory(); i++) {
+                ItemStack s = inv.getStackInSlot(i);
+                if (s == null) continue;
+                slots++;
+                if (s.getItem() == net.minecraft.init.Items.skull) heads += s.stackSize;
+                if (s.getItem() == Items.rotten_flesh) flesh += s.stackSize;
+            }
+            if (flesh != 5) heads = -flesh;
+        } catch (ReflectiveOperationException ex) {
+            heads = -100;
+        }
+        w.setBlockToAir(x, y + 1, z);
+        w.setBlockToAir(x, y, z);
+        check(
+            "void death grave merge: found by owner, heads and meat stack",
+            found && absent && heads == 2 && slots == 2,
+            found + " " + absent + " heads=" + heads + " slots=" + slots);
     }
 
     /** 1000 working Bronze Sluices: their server tick must stay well under a millisecond each. */
@@ -1148,27 +1206,6 @@ public final class SelfTest {
     private static void tickAll(int ticks, gregtech.api.interfaces.tileentity.IGregTechTileEntity... tes) {
         for (int t = 0; t < ticks; t++) for (gregtech.api.interfaces.tileentity.IGregTechTileEntity te : tes)
             ((net.minecraft.tileentity.TileEntity) te).updateEntity();
-    }
-
-    /** What a hopper does: fill accessible slots that accept the stack. Returns how many went in. */
-    private static int hopperInsert(net.minecraft.inventory.ISidedInventory inv, ItemStack stack, int side) {
-        int before = stack.stackSize;
-        for (int slot : inv.getAccessibleSlotsFromSide(side)) {
-            if (stack.stackSize <= 0) break;
-            ItemStack one = stack.copy();
-            one.stackSize = 1;
-            while (stack.stackSize > 0 && inv.canInsertItem(slot, one, side) && inv.isItemValidForSlot(slot, one)) {
-                ItemStack cur = inv.getStackInSlot(slot);
-                if (cur == null) inv.setInventorySlotContents(slot, one.copy());
-                else if (cur.isItemEqual(one)
-                    && cur.stackSize < Math.min(cur.getMaxStackSize(), inv.getInventoryStackLimit())) {
-                        cur.stackSize++;
-                        inv.setInventorySlotContents(slot, cur);
-                    } else break;
-                stack.stackSize--;
-            }
-        }
-        return before - stack.stackSize;
     }
 
     private static boolean hasCraftingRecipe(ItemStack want) {

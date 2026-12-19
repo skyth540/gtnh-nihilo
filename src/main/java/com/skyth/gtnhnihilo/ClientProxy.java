@@ -131,4 +131,11 @@ public class ClientProxy extends CommonProxy {
             }
         });
     }
+
+    @Override
+    public void peltierScreen(com.skyth.gtnhnihilo.peltier.PeltierNet.Screen m) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        if (mc.currentScreen instanceof com.skyth.gtnhnihilo.client.GuiPeltierLink g && g.isFor(m)) g.refresh(m);
+        else mc.displayGuiScreen(new com.skyth.gtnhnihilo.client.GuiPeltierLink(m));
+    }
 }

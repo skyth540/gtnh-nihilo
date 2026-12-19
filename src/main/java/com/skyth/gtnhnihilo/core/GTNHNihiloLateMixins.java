@@ -36,6 +36,17 @@ public class GTNHNihiloLateMixins implements ILateMixinLoader {
         // NEI lists this mod's items in a fixed order, sluices and meshes together
         if (loadedMods.contains("NotEnoughItems") && cpw.mods.fml.relauncher.FMLLaunchHandler.side()
             .isClient()) mixins.add("MixinItemSorter_NihiloOrder");
+        // the Peltier Array's NEI structure page gets a calculator row under its sliders
+        if (loadedMods.contains("blockrenderer6343") && loadedMods.contains("gregtech")
+            && cpw.mods.fml.relauncher.FMLLaunchHandler.side()
+                .isClient()) {
+            mixins.add("MixinGuiMultiblockHandler_PeltierCalculator");
+            mixins.add("MixinMultiblockHandler_PeltierRecipeFirst");
+            mixins.add("MixinMultiblockHandler_PeltierPartsOrder");
+        }
+        // the top-left readout shows a planet's set Peltier heat
+        if (loadedMods.contains("InGameInfoXML") && cpw.mods.fml.relauncher.FMLLaunchHandler.side()
+            .isClient()) mixins.add("MixinLocalTemperature_PlanetHeat");
         // any sapling dries into a Dead Bush on the drying rack
         if (loadedMods.contains("TConstruct")) mixins.add("MixinDryingRecipe_AnySapling");
         // planet stones from the Rock Breaker and the Boldarnator only on their own planet
