@@ -15,10 +15,11 @@ import gregtech.api.enums.OrePrefixes;
 import gregtech.api.enums.TierEU;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTOreDictUnificator;
+import gregtech.api.util.GTRecipeConstants;
 
 /**
- * GT machine recipes for things only world generation gives, and the void world doesn't. None
- * of them exists in GTNH 2.9.2 (checked against GT, dreamcraft and the mods' own recipes).
+ * GT machine recipes for things only world generation gives, and the void world doesn't. GTNH 2.9.2 has no recipe for
+ * any of them.
  * <ul>
  * <li>End Portal Frame (HV Assembler) and end stone (HV Chemical Reactor): no strongholds, no End terrain.</li>
  * <li>Obelisk placer, Thaumcraft's eldritch object meta 4 (EV Assembler): obelisks don't generate in the void, and
@@ -63,7 +64,7 @@ public final class SkyEndgame {
             .itemOutputs(endStone.copy())
             .duration(20 * 20)
             .eut(TierEU.RECIPE_HV)
-            .addTo(gregtech.api.util.GTRecipeConstants.UniversalChemical); // single block and LCR
+            .addTo(GTRecipeConstants.UniversalChemical); // single block and LCR
 
         // ---- Obelisk placer (EV): runed tablet + eldritch eyes + void metal, Thaumium bound ----
         obeliskPlacer = Stacks.resolve("Thaumcraft:ItemEldritchObject@4", 1);

@@ -4,7 +4,9 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.play.server.S2FPacketSetSlot;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
@@ -63,7 +65,6 @@ public class BlockBiomeShrine extends BlockShaped implements IWandable {
         if (w.isRemote) return true;
         ItemStack held = p.getHeldItem();
         if (held != null) {
-            // the whole stack in hand, as many as fit
             if (t.insert(held) > 0) {
                 if (held.stackSize <= 0) p.inventory.setInventorySlotContents(p.inventory.currentItem, null);
                 sync(p);
@@ -76,14 +77,13 @@ public class BlockBiomeShrine extends BlockShaped implements IWandable {
         return true;
     }
 
-    /** Tell the player's client the new stack size right away (it kept showing the old count). */
+    /** Tells the player's client the new stack size right away; otherwise it keeps showing the old count. */
     private static void sync(EntityPlayer p) {
         p.inventory.markDirty();
         p.inventoryContainer.detectAndSendChanges();
-        if (p instanceof net.minecraft.entity.player.EntityPlayerMP mp && mp.playerNetServerHandler != null) {
+        if (p instanceof EntityPlayerMP mp && mp.playerNetServerHandler != null) {
             int slot = p.inventory.currentItem;
-            mp.playerNetServerHandler.sendPacket(
-                new net.minecraft.network.play.server.S2FPacketSetSlot(0, 36 + slot, p.inventory.getStackInSlot(slot)));
+            mp.playerNetServerHandler.sendPacket(new S2FPacketSetSlot(0, 36 + slot, p.inventory.getStackInSlot(slot)));
         }
     }
 
@@ -91,8 +91,7 @@ public class BlockBiomeShrine extends BlockShaped implements IWandable {
     public void breakBlock(World w, int x, int y, int z, Block b, int meta) {
         if (w.getTileEntity(x, y, z) instanceof TileBiomeShrine t) {
             t.refundSpent(); // broken mid-ritual: what it had spent drops too, as when the ring is broken
-            for (ItemStack s : TileBiomeShrine.stacks(t.catalysts))
-                w.spawnEntityInWorld(new EntityItem(w, x + 0.5, y + 0.5, z + 0.5, s));
+            if (t.catalysts != null) w.spawnEntityInWorld(new EntityItem(w, x + 0.5, y + 0.5, z + 0.5, t.catalysts));
             if (t.token != null) w.spawnEntityInWorld(new EntityItem(w, x + 0.5, y + 0.5, z + 0.5, t.token));
         }
         super.breakBlock(w, x, y, z, b, meta);

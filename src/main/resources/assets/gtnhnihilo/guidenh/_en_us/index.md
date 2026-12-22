@@ -15,9 +15,7 @@ navigation:
 
 Every world here is void. The Overworld starts as one dirt block and one oak tree. The Nether, the End, the Twilight Forest and every planet are empty too. There are no ore veins, villages or dungeons.
 
-Everything from GT New Horizons is still in the game, but you get it in other ways: gravel washed in a sluice, stone made from lava, fluids pumped out of the void and biomes changed by a ritual.
-
-This guide covers every block, machine and rule the mod adds. Quests link to the right page. Hold <KeyBind id="key.guidenh.open_guide" /> over any GTNH Nihilo item to open its page.
+Hold <KeyBind id="key.guidenh.open_guide" /> over any GTNH Nihilo item to open its page.
 
 ## Where to start
 

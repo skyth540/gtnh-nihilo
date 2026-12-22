@@ -1,88 +1,117 @@
 package com.skyth.gtnhnihilo.world;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+import java.util.Set;
+
+import net.minecraft.block.Block;
+import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.WorldType;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 
 import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.GTNHNihilo;
 
+import cpw.mods.fml.common.IWorldGenerator;
+import cpw.mods.fml.common.registry.GameRegistry;
+import cpw.mods.fml.relauncher.ReflectionHelper;
+
 /** Decides which dimensions are void and wraps their terrain generators. */
 public final class VoidWorlds {
 
+    private static final Class<?> ORBIT = find("micdoodle8.mods.galacticraft.api.world.IOrbitDimension");
+
+    /**
+     * Provider classes that keep their terrain: the config's, plus space stations and Amun-Ra motherships (their
+     * generator only builds the starter base). Asked every tick for every player, so remembered per class.
+     */
+    private static final ClassValue<Boolean> KEEPS_TERRAIN = new ClassValue<Boolean>() {
+
+        @Override
+        protected Boolean computeValue(Class<?> c) {
+            String name = c.getName();
+            if (ORBIT != null && ORBIT.isAssignableFrom(c) || name.contains("amunra.mothership")) return true;
+            for (String excluded : Config.voidExcludedProviderClasses)
+                if (!excluded.isEmpty() && name.contains(excluded)) return true;
+            return false;
+        }
+    };
+
+    private static List<IWorldGenerator> allowed;
+
     private VoidWorlds() {}
 
+    /** A class of a mod that may be missing: null then. */
+    static Class<?> find(String name) {
+        try {
+            return Class.forName(name, false, VoidWorlds.class.getClassLoader());
+        } catch (ClassNotFoundException | LinkageError e) {
+            return null;
+        }
+    }
+
     public static boolean isVoid(World world) {
-        return world != null && isVoid(world.provider);
+        return isVoid(world.provider);
     }
 
     public static boolean isVoid(WorldProvider provider) {
-        if (!Config.voidEnabled || provider == null) {
-            return false;
-        }
-        if (Config.voidOnlyWorldType) { // only worlds created as GTNH Nihilo (every dimension shares its world info)
-            net.minecraft.world.WorldType type = provider.worldObj != null ? provider.worldObj.getWorldInfo()
-                .getTerrainType() : provider.terrainType;
-            if (!NihiloWorldType.is(type)) return false;
-        }
-        for (int dim : Config.voidExcludedDimensions) {
-            if (dim == provider.dimensionId) {
-                return false;
-            }
-        }
-        String cls = provider.getClass()
-            .getName();
-        // space stations and Amun-Ra motherships: their generator only builds the starter base, keep it
-        if (isOrbit(provider) || cls.contains("amunra.mothership")) return false;
-        for (String excluded : Config.voidExcludedProviderClasses) {
-            if (!excluded.isEmpty() && cls.contains(excluded)) {
-                return false;
-            }
-        }
-        return true;
+        if (!Config.voidEnabled) return false;
+        // only worlds created as GTNH Nihilo (every dimension shares its world info)
+        if (Config.voidOnlyWorldType && !NihiloWorldType.is(worldType(provider))) return false;
+        for (int dim : Config.voidExcludedDimensions) if (dim == provider.dimensionId) return false;
+        return !KEEPS_TERRAIN.get(provider.getClass());
     }
 
-    private static java.util.List<cpw.mods.fml.common.IWorldGenerator> allowed;
+    /** A provider made outside a world (a dimension scan) only knows its own terrain type. */
+    private static WorldType worldType(WorldProvider provider) {
+        return provider.worldObj == null ? provider.terrainType
+            : provider.worldObj.getWorldInfo()
+                .getTerrainType();
+    }
 
     /** The registered mod world generators that Config.voidAllowedGenerators lets run in void dimensions. */
-    @SuppressWarnings("unchecked")
-    public static java.util.List<cpw.mods.fml.common.IWorldGenerator> allowedGenerators() {
+    public static List<IWorldGenerator> allowedGenerators() {
         if (allowed == null) {
-            allowed = new java.util.ArrayList<>();
+            allowed = new ArrayList<>();
             try {
-                java.lang.reflect.Field f = cpw.mods.fml.common.registry.GameRegistry.class
-                    .getDeclaredField("worldGenerators");
-                f.setAccessible(true);
-                for (cpw.mods.fml.common.IWorldGenerator g : (java.util.Set<cpw.mods.fml.common.IWorldGenerator>) f
-                    .get(null)) {
-                    String n = g.getClass()
-                        .getName();
-                    for (String a : Config.voidAllowedGenerators) if (!a.isEmpty() && n.contains(a)) {
-                        allowed.add(g);
-                        break;
-                    }
-                }
-            } catch (Throwable t) {
-                GTNHNihilo.LOG.warn("Can't read the mod world generators; none run in void dimensions", t);
+                Set<IWorldGenerator> all = ReflectionHelper
+                    .getPrivateValue(GameRegistry.class, null, "worldGenerators");
+                for (IWorldGenerator g : all) if (isAllowed(
+                    g.getClass()
+                        .getName()))
+                    allowed.add(g);
+            } catch (RuntimeException e) {
+                GTNHNihilo.LOG.warn("Can't read the mod world generators; none run in void dimensions", e);
             }
             GTNHNihilo.LOG.info("World generators kept in void dimensions: {}", allowed.size());
         }
         return allowed;
     }
 
+    private static boolean isAllowed(String generator) {
+        for (String a : Config.voidAllowedGenerators) if (!a.isEmpty() && generator.contains(a)) return true;
+        return false;
+    }
+
     /** GameRegistry.generateWorld for the allowed generators only, with FML's own per-chunk seed. */
     public static void runAllowedGenerators(int chunkX, int chunkZ, World world, IChunkProvider generator,
         IChunkProvider provider) {
-        java.util.List<cpw.mods.fml.common.IWorldGenerator> gens = allowedGenerators();
+        List<IWorldGenerator> gens = allowedGenerators();
         if (gens.isEmpty()) return;
         long worldSeed = world.getSeed();
-        java.util.Random rand = new java.util.Random(worldSeed);
+        Random rand = new Random(worldSeed);
         long xSeed = rand.nextLong() >> 2 + 1L;
         long zSeed = rand.nextLong() >> 2 + 1L;
         long chunkSeed = (xSeed * chunkX + zSeed * chunkZ) ^ worldSeed;
-        for (cpw.mods.fml.common.IWorldGenerator g : gens) {
+        for (IWorldGenerator g : gens) {
             rand.setSeed(chunkSeed);
             try {
                 g.generate(rand, chunkX, chunkZ, world, generator, provider);
@@ -92,29 +121,9 @@ public final class VoidWorlds {
         }
     }
 
-    private static Class<?> orbitClass;
-    private static boolean orbitLooked;
-
-    private static boolean isOrbit(WorldProvider provider) {
-        if (!orbitLooked) {
-            orbitLooked = true;
-            try {
-                orbitClass = Class.forName(
-                    "micdoodle8.mods.galacticraft.api.world.IOrbitDimension",
-                    false,
-                    VoidWorlds.class.getClassLoader());
-            } catch (Throwable t) {
-                orbitClass = null;
-            }
-        }
-        return orbitClass != null && orbitClass.isInstance(provider);
-    }
-
     /** Called once per server world when it creates its terrain generator. */
     public static IChunkProvider wrap(WorldServer world, WorldProvider provider, IChunkProvider original) {
-        if (original == null || original instanceof VoidChunkProvider || !isVoid(provider)) {
-            return original;
-        }
+        if (original == null || !isVoid(provider)) return original;
         GTNHNihilo.LOG.info(
             "Void terrain for dimension {} ({}), wrapping {}",
             provider.dimensionId,
@@ -125,24 +134,21 @@ public final class VoidWorlds {
         return new VoidChunkProvider(world, original, runOriginal);
     }
 
-    /**
-     * The one biome a void dimension uses everywhere, or null to keep its own biome map. Only the Overworld for now.
-     */
+    /** The one biome a void dimension uses everywhere (the Overworld only), or null to keep its own biome map. */
     public static BiomeGenBase singleBiome(WorldProvider provider) {
-        if (provider == null || provider.dimensionId != 0 || !isVoid(provider)) return null;
+        if (provider.dimensionId != 0 || !isVoid(provider)) return null;
         int id = isOceanOverworld(provider) ? Config.oceanBiomeId : Config.overworldBiomeId;
-        if (id < 0) return null;
         BiomeGenBase[] list = BiomeGenBase.getBiomeGenArray();
-        return id < list.length ? list[id] : null;
+        return id >= 0 && id < list.length ? list[id] : null;
     }
 
     /** What an ocean-type world fills a dimension with: a fluid block from bedrock (y 0) up to {@link #top}. */
     public static final class Sea {
 
-        public final net.minecraft.block.Block block;
+        public final Block block;
         public final int top;
 
-        Sea(net.minecraft.block.Block block, int top) {
+        Sea(Block block, int top) {
             this.block = block;
             this.top = top;
         }
@@ -153,13 +159,9 @@ public final class VoidWorlds {
      * End...), or null: other world types, planets and space stay void.
      */
     public static Sea sea(World w) {
-        if (w == null || w.provider == null || !isVoid(w)) return null;
-        if (!NihiloWorldType.isOcean(
-            w.getWorldInfo()
-                .getTerrainType()))
-            return null;
+        if (!NihiloWorldType.isOcean(worldType(w.provider)) || !isVoid(w)) return null;
         int dim = w.provider.dimensionId;
-        if (dim == 0) return new Sea(net.minecraft.init.Blocks.water, Config.oceanWaterTop);
+        if (dim == 0) return new Sea(Blocks.water, Config.oceanWaterTop);
         if (LandingPlatforms.isSpace(w)) return null;
         String spec = null, other = null;
         for (String line : Config.oceanSeas) {
@@ -170,30 +172,29 @@ public final class VoidWorlds {
             if (key.equals(String.valueOf(dim))) spec = line.substring(eq + 1);
             else if (key.equalsIgnoreCase("other")) other = line.substring(eq + 1);
         }
-        if (spec == null) spec = other;
-        if (spec == null) return null;
-        int colon = spec.lastIndexOf(':');
+        return parseSea(spec != null ? spec : other);
+    }
+
+    /** "fluid:top level", or null if it isn't one. */
+    private static Sea parseSea(String spec) {
+        int colon = spec == null ? -1 : spec.lastIndexOf(':');
         if (colon < 0) return null;
-        net.minecraftforge.fluids.Fluid f = net.minecraftforge.fluids.FluidRegistry.getFluid(
+        Fluid f = FluidRegistry.getFluid(
             spec.substring(0, colon)
                 .trim()
-                .toLowerCase(java.util.Locale.ENGLISH)); // Forge keeps fluid names in lower case
-        int top;
+                .toLowerCase(Locale.ENGLISH)); // Forge keeps fluid names in lower case
         try {
-            top = Integer.parseInt(
+            int top = Integer.parseInt(
                 spec.substring(colon + 1)
                     .trim());
+            return f == null || f.getBlock() == null || top < 1 ? null : new Sea(f.getBlock(), top);
         } catch (NumberFormatException e) {
             return null;
         }
-        return f == null || f.getBlock() == null || top < 1 ? null : new Sea(f.getBlock(), top);
     }
 
     /** The Overworld of a world made with the ocean type: water down to bedrock instead of void. */
     public static boolean isOceanOverworld(WorldProvider provider) {
-        if (provider == null || provider.dimensionId != 0) return false;
-        net.minecraft.world.WorldType type = provider.worldObj != null ? provider.worldObj.getWorldInfo()
-            .getTerrainType() : provider.terrainType;
-        return NihiloWorldType.isOcean(type);
+        return provider.dimensionId == 0 && NihiloWorldType.isOcean(worldType(provider));
     }
 }

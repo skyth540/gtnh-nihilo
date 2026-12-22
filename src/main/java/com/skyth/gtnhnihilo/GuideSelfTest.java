@@ -1,8 +1,11 @@
 package com.skyth.gtnhnihilo;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -17,9 +20,13 @@ import java.util.zip.ZipFile;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.registry.GameRegistry;
+import gregtech.api.GregTechAPI;
+import gregtech.api.recipe.RecipeMap;
+import thaumcraft.api.research.ResearchCategories;
 
 /**
  * Checks the GuideNH pages shipped in the jar against the running game: every item a page shows, links or binds to
@@ -39,11 +46,6 @@ final class GuideSelfTest {
     private static final Pattern HANDLER = Pattern.compile("handlerId=(gtnhnihilo\\.recipe\\.[a-z_]+)");
 
     private GuideSelfTest() {}
-
-    interface Check {
-
-        void check(String name, boolean ok, String detail);
-    }
 
     static void run(Check c) {
         Map<String, String> pages = readPages();
@@ -73,7 +75,7 @@ final class GuideSelfTest {
                 if (!resolves(id)) badItems.add(page + ": " + id);
                 else if (id.startsWith("gregtech:gt.metaitem.03:5")) {
                     // raw ore icons are written by GT material id: the name must say Raw ... Ore
-                    net.minecraft.item.ItemStack s = new net.minecraft.item.ItemStack(
+                    ItemStack s = new ItemStack(
                         GameRegistry.findItem("gregtech", "gt.metaitem.03"),
                         1,
                         Integer.parseInt(id.substring(id.lastIndexOf(':') + 1)));
@@ -84,12 +86,12 @@ final class GuideSelfTest {
             }
             if (Loader.isModLoaded("Thaumcraft")) {
                 Matcher r = RESEARCH.matcher(text);
-                while (r.find()) if (thaumcraft.api.research.ResearchCategories.getResearch(r.group(1)) == null)
-                    badResearch.add(page + ": " + r.group(1));
+                while (r.find())
+                    if (ResearchCategories.getResearch(r.group(1)) == null) badResearch.add(page + ": " + r.group(1));
             }
             Matcher h = HANDLER.matcher(text);
-            while (h.find()) if (!gregtech.api.recipe.RecipeMap.ALL_RECIPE_MAPS.containsKey(h.group(1)))
-                badHandlers.add(page + ": " + h.group(1));
+            while (h.find())
+                if (!RecipeMap.ALL_RECIPE_MAPS.containsKey(h.group(1))) badHandlers.add(page + ": " + h.group(1));
         }
         c.check("Guide: every item on a page exists", badItems.isEmpty(), items + " ids; " + badItems);
         c.check("Guide: every raw ore icon is a raw ore", badRaw.isEmpty(), badRaw.toString());
@@ -109,8 +111,7 @@ final class GuideSelfTest {
         if (item == null) return false;
         if (p.length > 2 && !"*".equals(p[2]) && "gregtech".equals(p[0]) && "gt.blockmachines".equals(p[1])) {
             int meta = Integer.parseInt(p[2]);
-            return meta < gregtech.api.GregTechAPI.METATILEENTITIES.length
-                && gregtech.api.GregTechAPI.METATILEENTITIES[meta] != null;
+            return meta < GregTechAPI.METATILEENTITIES.length && GregTechAPI.METATILEENTITIES[meta] != null;
         }
         return true;
     }
@@ -121,7 +122,7 @@ final class GuideSelfTest {
             URL loc = GuideSelfTest.class.getProtectionDomain()
                 .getCodeSource()
                 .getLocation();
-            String path = java.net.URLDecoder.decode(loc.getPath(), "UTF-8");
+            String path = URLDecoder.decode(loc.getPath(), "UTF-8");
             int bang = path.indexOf('!');
             if (bang >= 0) path = path.substring(0, bang);
             if (path.startsWith("file:")) path = path.substring(5);
@@ -158,7 +159,7 @@ final class GuideSelfTest {
                                     .toString()
                                     .replace('\\', '/'),
                                 new String(Files.readAllBytes(q), StandardCharsets.UTF_8));
-                        } catch (java.io.IOException ignored) {}
+                        } catch (IOException ignored) {}
                     });
             }
         } catch (Exception e) {
@@ -167,8 +168,8 @@ final class GuideSelfTest {
         return out;
     }
 
-    private static byte[] readAll(InputStream in) throws java.io.IOException {
-        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+    private static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
         for (int n; (n = in.read(buf)) > 0;) b.write(buf, 0, n);
         return b.toByteArray();

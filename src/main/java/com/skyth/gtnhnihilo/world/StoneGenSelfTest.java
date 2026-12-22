@@ -1,13 +1,19 @@
 package com.skyth.gtnhnihilo.world;
 
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
+import net.minecraft.potion.Potion;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayerFactory;
@@ -16,10 +22,16 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.mojang.authlib.GameProfile;
+import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.Config;
+import com.skyth.gtnhnihilo.content.FluidNature;
+import com.skyth.gtnhnihilo.content.ItemReclamationBoneMeal;
+import com.skyth.gtnhnihilo.content.LiquefiedGases;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.SkyFluids;
 import com.skyth.gtnhnihilo.content.TileBarrel;
+import com.skyth.gtnhnihilo.recipe.RockBreakerStones;
+import com.skyth.gtnhnihilo.recipe.SkyRecipeMaps;
 import com.skyth.gtnhnihilo.recipe.Stacks;
 import com.skyth.gtnhnihilo.recipe.StoneGenTable;
 import com.skyth.gtnhnihilo.steam.SkySteam;
@@ -29,6 +41,7 @@ import gregtech.api.objects.GTUODimension;
 import gregtech.api.objects.GTUOFluid;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
+import gregtech.api.util.GTUtility;
 
 /**
  * Self-test of stone generation by dimension: in-world generators per dimension, use-up of valuable
@@ -36,11 +49,6 @@ import gregtech.api.util.GTRecipe;
  * {@code SelfTest}.
  */
 public final class StoneGenSelfTest {
-
-    public interface Check {
-
-        void check(String name, boolean ok, String detail);
-    }
 
     private StoneGenSelfTest() {}
 
@@ -70,7 +78,7 @@ public final class StoneGenSelfTest {
         c.check("no gas gets a GTNH Nihilo bucket", gasBucket.length() == 0, gasBucket.toString());
         Fluid methane = FluidRegistry.getFluid("methane");
         StoneGenTable.Row titan = StoneGenTable.row("titan");
-        java.util.List<Fluid> titanFluids = titan == null ? java.util.Collections.emptyList() : titan.catalystFluids();
+        List<Fluid> titanFluids = titan == null ? Collections.emptyList() : titan.catalystFluids();
         Fluid liquidMethane = titanFluids.isEmpty() ? null : titanFluids.get(0);
         c.check(
             "Titan's methane is liquefied: a bucketable liquid, in the world and the barrel, Vacuum Freezer recipe",
@@ -81,54 +89,47 @@ public final class StoneGenSelfTest {
                     && SkyFluids.filledBucket(liquidMethane) != null
                     && titan.formsInWorld()
                     && titan.inBarrel()
-                    && com.skyth.gtnhnihilo.content.LiquefiedGases.hasFreezerRecipe(methane, liquidMethane),
+                    && LiquefiedGases.hasFreezerRecipe(methane, liquidMethane),
             "liquid " + (liquidMethane == null ? "none" : liquidMethane.getName()));
         StringBuilder gasRows = new StringBuilder();
         for (StoneGenTable.Row r : StoneGenTable.allRows())
             for (Fluid f : r.catalystFluids()) if (f.isGaseous()) gasRows.append(r.where)
                 .append(' ');
         c.check(
-            "no stone-generation row asks for a gas (all liquefied) "
-                + com.skyth.gtnhnihilo.content.LiquefiedGases.all(),
+            "no stone-generation row asks for a gas (all liquefied) " + LiquefiedGases.all(),
             gasRows.length() == 0,
             gasRows.toString());
         StringBuilder wide = new StringBuilder();
-        for (String l : com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.nei(
+        for (String l : SkyRecipeMaps.nei(
             "In the world, Alpha Centauri Bb only: flowing Molten Copper touching an Unknown Liquid source block. A bucket makes ~8.",
             "Void Pump on Barnarda C (UHV)."))
-            if (com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.textWidth(l)
-                > com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.NEI_WIDTH)
-                wide.append(l)
-                    .append('|');
+            if (SkyRecipeMaps.textWidth(l) > SkyRecipeMaps.NEI_WIDTH) wide.append(l)
+                .append('|');
         c.check("NEI descriptions wrap to the panel", wide.length() == 0, wide.toString());
         // every planet stone from the Boldarnator (its planet's fluid pair, circuit 8), from the Rock Breaker where
         // both fluids have blocks, and only on its own planet
         StringBuilder noBreaker = new StringBuilder();
         int multiStones = 0, singleStones = 0;
-        net.minecraft.world.World overworld = net.minecraft.server.MinecraftServer.getServer()
+        World overworld = MinecraftServer.getServer()
             .worldServerForDimension(0);
         for (PlanetStones.Body b : PlanetStones.BODIES) {
-            net.minecraft.item.ItemStack stone = b.stack(1);
+            ItemStack stone = b.stack(1);
             if (stone == null) continue;
             boolean multi = false, single = false, fluids = false;
-            for (gregtech.api.util.GTRecipe r : gregtech.api.recipe.RecipeMaps.multiblockRockBreakerRecipes
-                .getAllRecipes())
-                if (r.mOutputs.length > 0 && gregtech.api.util.GTUtility.areStacksEqual(r.mOutputs[0], stone)) {
+            for (GTRecipe r : RecipeMaps.multiblockRockBreakerRecipes.getAllRecipes())
+                if (r.mOutputs.length > 0 && GTUtility.areStacksEqual(r.mOutputs[0], stone)) {
                     multi = true;
-                    fluids = r.mFluidInputs.length == 2
-                        && !com.skyth.gtnhnihilo.recipe.RockBreakerStones.allowed(r, overworld);
+                    fluids = r.mFluidInputs.length == 2 && !RockBreakerStones.allowed(r, overworld);
                 }
-            for (gregtech.api.util.GTRecipe r : gregtech.api.recipe.RecipeMaps.rockBreakerFakeRecipes.getAllRecipes())
-                if (r.mOutputs.length > 0 && gregtech.api.util.GTUtility.areStacksEqual(r.mOutputs[0], stone))
-                    single = true;
+            for (GTRecipe r : RecipeMaps.rockBreakerFakeRecipes.getAllRecipes())
+                if (r.mOutputs.length > 0 && GTUtility.areStacksEqual(r.mOutputs[0], stone)) single = true;
             if (multi && fluids) multiStones++;
             else noBreaker.append(b.display)
                 .append(!multi ? " (no Boldarnator)" : " (Boldarnator works off its planet)")
                 .append("; ");
             if (single) singleStones++;
-            if (single && com.skyth.gtnhnihilo.recipe.RockBreakerStones.allowed(stone, overworld))
-                noBreaker.append(b.display)
-                    .append(" (Rock Breaker works off its planet); ");
+            if (single && RockBreakerStones.allowed(stone, overworld)) noBreaker.append(b.display)
+                .append(" (Rock Breaker works off its planet); ");
         }
         c.check(
             "every planet stone from the Boldarnator and most from the Rock Breaker, only on its planet (" + multiStones
@@ -137,8 +138,7 @@ public final class StoneGenSelfTest {
                 + ")",
             noBreaker.length() == 0 && multiStones > 20
                 && singleStones > 10
-                && com.skyth.gtnhnihilo.recipe.RockBreakerStones
-                    .allowed(new net.minecraft.item.ItemStack(net.minecraft.init.Blocks.cobblestone), overworld),
+                && RockBreakerStones.allowed(new ItemStack(Blocks.cobblestone), overworld),
             noBreaker.toString());
         // the planets' signature fluids come from Void Pumps (molten obsidian: the Amun-Ra worlds have none)
         Set<String> pumped = new HashSet<>();
@@ -186,7 +186,7 @@ public final class StoneGenSelfTest {
                 "acid " + ow.getBlock(x + 10, y, z) + " made " + madeOw);
             ow.setBlockToAir(x + 10, y, z);
             // a liquefied gas boils off here
-            Fluid he3Ow = FluidRegistry.getFluid(com.skyth.gtnhnihilo.content.LiquefiedGases.signature("helium-3"));
+            Fluid he3Ow = FluidRegistry.getFluid(LiquefiedGases.signature("helium-3"));
             if (he3Ow != null && he3Ow.getBlock() instanceof SkyFluids.BlockSkyFluid) {
                 ow.setBlock(x + 9, y, z - 3, he3Ow.getBlock(), 0, 3);
                 c.check(
@@ -196,22 +196,18 @@ public final class StoneGenSelfTest {
                 ow.setBlockToAir(x + 9, y, z - 3);
             }
             // swimming in it: a pig in acid gets hurt and poisoned
-            net.minecraft.entity.passive.EntityPig pig = new net.minecraft.entity.passive.EntityPig(ow);
+            EntityPig pig = new EntityPig(ow);
             pig.setPosition(x + 9.5, y + 5, z + 0.5);
             float hp = pig.getHealth();
-            com.skyth.gtnhnihilo.content.FluidNature
-                .apply(pig, com.skyth.gtnhnihilo.content.FluidNature.kind(acidOw), acidOw);
+            FluidNature.apply(pig, FluidNature.kind(acidOw), acidOw);
             Fluid oil = FluidRegistry.getFluid("liquid_extra_heavy_oil"), salt = FluidRegistry.getFluid("saltwater");
             c.check(
                 "swimming: sulfuric acid hurts and poisons, oil is an OIL, salt water a SALT, liquid helium-3 freezing",
-                pig.getHealth() < hp && pig.isPotionActive(net.minecraft.potion.Potion.poison)
-                    && pig.isPotionActive(net.minecraft.potion.Potion.blindness)
-                    && (oil == null || com.skyth.gtnhnihilo.content.FluidNature.kind(oil)
-                        == com.skyth.gtnhnihilo.content.FluidNature.Kind.OIL)
-                    && (salt == null || com.skyth.gtnhnihilo.content.FluidNature.kind(salt)
-                        == com.skyth.gtnhnihilo.content.FluidNature.Kind.SALT)
-                    && com.skyth.gtnhnihilo.content.FluidNature.kind(he3Ow)
-                        == com.skyth.gtnhnihilo.content.FluidNature.Kind.CRYO,
+                pig.getHealth() < hp && pig.isPotionActive(Potion.poison)
+                    && pig.isPotionActive(Potion.blindness)
+                    && (oil == null || FluidNature.kind(oil) == FluidNature.Kind.OIL)
+                    && (salt == null || FluidNature.kind(salt) == FluidNature.Kind.SALT)
+                    && FluidNature.kind(he3Ow) == FluidNature.Kind.CRYO,
                 "hp " + hp + " -> " + pig.getHealth());
         }
         if (juice != null && juice.getBlock() != null) {
@@ -271,16 +267,15 @@ public final class StoneGenSelfTest {
             clear(end, ex, 100, ez);
             if (SkyContent.barrel != null) barrel(end, ex, 102, ez, juice, FluidRegistry.LAVA, "End", c);
             // the first chorus flower: Reclamation Bone Meal on end stone
-            ItemStack flower = com.skyth.gtnhnihilo.content.ItemReclamationBoneMeal.chorusFlower();
+            ItemStack flower = ItemReclamationBoneMeal.chorusFlower();
             if (flower != null && SkyContent.reclamationBoneMeal != null) {
                 end.setBlock(ex, 110, ez, Blocks.end_stone);
                 EntityPlayer p = FakePlayerFactory.get(end, new GameProfile(null, "[SkyStoneTest]"));
                 ItemStack meal = new ItemStack(SkyContent.reclamationBoneMeal, 2);
                 boolean used1 = meal.getItem()
                     .onItemUse(meal, p, end, ex, 110, ez, 1, 0.5f, 1f, 0.5f);
-                ItemStack lotus = com.skyth.gtnhnihilo.content.ItemReclamationBoneMeal.enderlotus();
-                boolean grew = lotus != null
-                    && end.getBlock(ex, 111, ez) == net.minecraft.block.Block.getBlockFromItem(lotus.getItem())
+                ItemStack lotus = ItemReclamationBoneMeal.enderlotus();
+                boolean grew = lotus != null && end.getBlock(ex, 111, ez) == Block.getBlockFromItem(lotus.getItem())
                     && end.getBlockMetadata(ex, 111, ez) == lotus.getItemDamage();
                 c.check(
                     "Reclamation Bone Meal on end stone in the End drops a chorus flower or grows an Enderlotus",
@@ -344,7 +339,7 @@ public final class StoneGenSelfTest {
         // Mercury: its own molten iron is the hot half, liquid helium-3 the signature fluid
         WorldServer mercury = world("mercury");
         Fluid iron = FluidRegistry.getFluid("molten.iron"),
-            he3 = FluidRegistry.getFluid(com.skyth.gtnhnihilo.content.LiquefiedGases.signature("helium-3"));
+            he3 = FluidRegistry.getFluid(LiquefiedGases.signature("helium-3"));
         if (mercury != null && iron != null && he3 != null && iron.getBlock() != null && he3.getBlock() != null) {
             int mx = 3000, mz = 3000;
             mercury.theChunkProviderServer.loadChunk(mx >> 4, mz >> 4);
@@ -375,9 +370,9 @@ public final class StoneGenSelfTest {
 
     private static boolean dropped(World w, int x, int y, int z, ItemStack want) {
         for (Object o : w.getEntitiesWithinAABB(
-            net.minecraft.entity.item.EntityItem.class,
-            net.minecraft.util.AxisAlignedBB.getBoundingBox(x - 1, y - 1, z - 1, x + 2, y + 2, z + 2))) {
-            net.minecraft.entity.item.EntityItem e = (net.minecraft.entity.item.EntityItem) o;
+            EntityItem.class,
+            AxisAlignedBB.getBoundingBox(x - 1, y - 1, z - 1, x + 2, y + 2, z + 2))) {
+            EntityItem e = (EntityItem) o;
             ItemStack s = e.getEntityItem();
             boolean ok = s != null && s.getItem() == want.getItem();
             e.setDead();

@@ -15,10 +15,10 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.WorldServer;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 
+import com.gtnewhorizon.gtnhlib.util.data.ImmutableBlockMeta;
 import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.GTNHNihilo;
 
@@ -44,11 +44,12 @@ public class LandingPlatforms {
     public static final int RADIUS = 4;
     private static final String DATA = "gtnhnihilo_landing";
 
-    private static final String[] CARRIER_CLASSES = { "micdoodle8.mods.galacticraft.core.entities.EntityLanderBase",
-        "micdoodle8.mods.galacticraft.core.entities.EntityParachest" };
-    private static Class<?> spaceProvider, orbitProvider, parachest;
-    private static final List<Class<?>> carriers = new ArrayList<>();
-    private static boolean classesLooked;
+    private static final Class<?> SPACE_PROVIDER = VoidWorlds
+        .find("micdoodle8.mods.galacticraft.api.prefab.world.gen.WorldProviderSpace");
+    private static final Class<?> LANDER = VoidWorlds
+        .find("micdoodle8.mods.galacticraft.core.entities.EntityLanderBase");
+    private static final Class<?> PARACHEST = VoidWorlds
+        .find("micdoodle8.mods.galacticraft.core.entities.EntityParachest");
     /** entity class -> is it a lander/parachest. Server thread only. */
     private static final Map<Class<?>, Boolean> CARRIER = new IdentityHashMap<>();
     /** Landers/parachests that spawned this tick, moved at the end of the server tick. */
@@ -83,44 +84,19 @@ public class LandingPlatforms {
 
     // ---------------------------------------------------------------- which dimensions
 
-    private static void lookClasses() {
-        if (classesLooked) return;
-        classesLooked = true;
-        spaceProvider = find("micdoodle8.mods.galacticraft.api.prefab.world.gen.WorldProviderSpace");
-        orbitProvider = find("micdoodle8.mods.galacticraft.api.world.IOrbitDimension");
-        parachest = find(CARRIER_CLASSES[1]);
-        for (String n : CARRIER_CLASSES) {
-            Class<?> c = find(n);
-            if (c != null) carriers.add(c);
-        }
-    }
-
-    private static Class<?> find(String name) {
-        try {
-            return Class.forName(name, false, LandingPlatforms.class.getClassLoader());
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
     /** A void planet, moon or asteroid field of Galacticraft and its addons (not a space station). */
     public static boolean isSpace(World w) {
-        if (w == null || w.isRemote || !VoidWorlds.isVoid(w)) return false;
-        lookClasses();
-        return spaceProvider != null && spaceProvider.isInstance(w.provider)
-            && (orbitProvider == null || !orbitProvider.isInstance(w.provider));
+        return SPACE_PROVIDER != null && SPACE_PROVIDER.isInstance(w.provider) && !w.isRemote && VoidWorlds.isVoid(w); // never
+                                                                                                                       // true
+                                                                                                                       // of
+                                                                                                                       // a
+                                                                                                                       // station
     }
 
     private static boolean isCarrier(Entity e) {
-        Class<?> c = e.getClass();
-        Boolean b = CARRIER.get(c);
-        if (b == null) {
-            lookClasses();
-            b = false;
-            for (Class<?> k : carriers) if (k.isAssignableFrom(c)) b = true;
-            CARRIER.put(c, b);
-        }
-        return b;
+        return CARRIER.computeIfAbsent(
+            e.getClass(),
+            c -> LANDER != null && LANDER.isAssignableFrom(c) || PARACHEST != null && PARACHEST.isAssignableFrom(c));
     }
 
     // ---------------------------------------------------------------- the platform
@@ -128,14 +104,9 @@ public class LandingPlatforms {
     /** Per-dimension record: where the platform is (and whether it was built). */
     public static class Data extends WorldSavedData {
 
-        private static final String[] OWN = { "built", "x", "y", "z" };
-
         public boolean built;
         public int x, y, z;
-        /**
-         * Every other key of the saved record, kept as it is: {@link PlatformListener}s store their own flags here
-         * (and keys written by older versions survive).
-         */
+        /** {@link PlatformListener}s store their own flags here. */
         public NBTTagCompound extra = new NBTTagCompound();
 
         public Data(String name) {
@@ -148,20 +119,16 @@ public class LandingPlatforms {
             x = t.getInteger("x");
             y = t.getInteger("y");
             z = t.getInteger("z");
-            extra = (NBTTagCompound) t.copy();
-            for (String k : OWN) extra.removeTag(k);
+            extra = t.getCompoundTag("extra");
         }
 
         @Override
         public void writeToNBT(NBTTagCompound t) {
-            for (Object k : extra.func_150296_c()) t.setTag(
-                (String) k,
-                extra.getTag((String) k)
-                    .copy());
             t.setBoolean("built", built);
             t.setInteger("x", x);
             t.setInteger("y", y);
             t.setInteger("z", z);
+            t.setTag("extra", extra);
         }
     }
 
@@ -176,14 +143,15 @@ public class LandingPlatforms {
 
     /**
      * Builds the platform the first time (only in void space dimensions) and returns the spot to stand on (its
-     * centre, one above the platform), or null if this world gets no platform.
+     * centre, one above the platform), or null if this world gets no platform. One that was taken away, with nothing
+     * left under its centre, is built again: arrivals would fall into the void with their cargo.
      */
     public static ChunkCoordinates ensure(World w) {
         if (!Config.landingPlatform || !isSpace(w)) return null;
         Data d = data(w);
-        if (!d.built) {
+        boolean first = !d.built;
+        if (first) {
             ChunkCoordinates s = w.getSpawnPoint();
-            build(w, s.posX, Y, s.posZ);
             d.built = true;
             d.x = s.posX;
             d.y = Y;
@@ -192,6 +160,7 @@ public class LandingPlatforms {
             GTNHNihilo.LOG
                 .info("Landing platform for dimension {} at {}, {}, {}", w.provider.dimensionId, d.x, d.y, d.z);
         }
+        if (first || overVoid(w, d.x, d.y, d.z)) build(w, d.x, d.y, d.z);
         for (PlatformListener l : listeners) {
             try {
                 l.onPlatform(w, d.x, d.y, d.z, d);
@@ -203,13 +172,14 @@ public class LandingPlatforms {
     }
 
     /** 9x9 at y: centre 3x3 the body's stone, the rest cobblestone. Never replaces a block that is already there. */
-    public static void build(World w, int x, int y, int z) {
-        int[] meta = new int[1];
-        Block centre = PlanetStones.platformCentre(w, meta);
+    private static void build(World w, int x, int y, int z) {
+        ImmutableBlockMeta stone = PlanetStones.stone(w);
+        Block centre = stone == null ? Blocks.cobblestone : stone.getBlock();
+        int meta = stone == null ? 0 : stone.getBlockMeta();
         for (int dx = -RADIUS; dx <= RADIUS; dx++) for (int dz = -RADIUS; dz <= RADIUS; dz++) {
             if (!w.isAirBlock(x + dx, y, z + dz)) continue;
             boolean mid = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
-            w.setBlock(x + dx, y, z + dz, mid ? centre : Blocks.cobblestone, mid ? meta[0] : 0, 3);
+            w.setBlock(x + dx, y, z + dz, mid ? centre : Blocks.cobblestone, mid ? meta : 0, 3);
         }
     }
 
@@ -217,28 +187,27 @@ public class LandingPlatforms {
 
     @SubscribeEvent
     public void onJoin(EntityJoinWorldEvent e) {
-        if (e.world.isRemote || !isCarrier(e.entity) || !isSpace(e.world)) return;
-        if (ensure(e.world) != null && overVoid(e.world, e.entity)) pending.add(e.entity);
+        if (!e.world.isRemote && isCarrier(e.entity) && isSpace(e.world)) pending.add(e.entity);
     }
 
-    /** Arriving carriers hang over nothing; one parked on something (reloaded with its chunk) stays where it is. */
-    private static boolean overVoid(World w, Entity e) {
-        int x = MathHelper.floor_double(e.posX), z = MathHelper.floor_double(e.posZ);
-        int y = Math.min(MathHelper.floor_double(e.posY), w.getHeight() - 1);
-        if (!w.getChunkProvider()
-            .chunkExists(x >> 4, z >> 4)) return true;
-        for (; y >= 0; y--) if (!w.isAirBlock(x, y, z)) return false;
+    /** Nothing in this column from y down. */
+    private static boolean overVoid(World w, int x, int y, int z) {
+        for (int i = Math.min(y, w.getHeight() - 1); i >= 0; i--) if (!w.isAirBlock(x, i, z)) return false;
         return true;
     }
 
     @SubscribeEvent
     public void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.player instanceof EntityPlayerMP p) ensure(p.worldObj);
+        ensure(e.player.worldObj);
     }
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent e) {
-        if (e.phase != TickEvent.Phase.END || pending.isEmpty()) return;
+        if (e.phase == TickEvent.Phase.END && !pending.isEmpty()) flushPending();
+    }
+
+    /** Runs the queued moves. */
+    static void flushPending() {
         List<Entity> now = new ArrayList<>(pending);
         pending.clear();
         for (Entity en : now) {
@@ -250,20 +219,26 @@ public class LandingPlatforms {
         }
     }
 
-    /** Runs the queued moves now (self-test). */
-    public static void flushPending() {
-        new LandingPlatforms().onServerTick(new TickEvent.ServerTickEvent(TickEvent.Phase.END));
-    }
-
-    /** Moves a lander (and its rider) or parachest over the platform, keeping its height. */
-    public static void steer(Entity e) {
-        if (e.isDead || !(e.worldObj instanceof WorldServer w)) return;
+    /**
+     * Moves a lander (and its rider) or parachest over the platform, keeping its height. One with ground below
+     * (reloaded with its chunk, or coming down over a base) stays on its course.
+     */
+    private static void steer(Entity e) {
+        // a world closed since (single player: back to the menu with a lander still queued) is left alone
+        if (e.isDead || !(e.worldObj instanceof WorldServer w)
+            || DimensionManager.getWorld(w.provider.dimensionId) != w
+            || !overVoid(
+                w,
+                MathHelper.floor_double(e.posX),
+                MathHelper.floor_double(e.posY),
+                MathHelper.floor_double(e.posZ)))
+            return;
         ChunkCoordinates top = ensure(w);
         if (top == null) return;
-        lookClasses();
         // parachests come down beside the lander, still on the platform
-        double tx = top.posX + 0.5 + (parachest != null && parachest.isInstance(e) ? 3 : 0), tz = top.posZ + 0.5;
-        if (Math.abs(e.posX - tx) < 1 && Math.abs(e.posZ - tz) < 1) return;
+        double tx = top.posX + 0.5 + (PARACHEST != null && PARACHEST.isInstance(e) ? 3 : 0), tz = top.posZ + 0.5;
+        int bx = MathHelper.floor_double(tx);
+        if (overVoid(w, bx, top.posY - 1, top.posZ)) w.setBlock(bx, top.posY - 1, top.posZ, Blocks.cobblestone);
         // the lander keeps ticking only with its surroundings loaded
         int cx = top.posX >> 4, cz = top.posZ >> 4;
         for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) w.theChunkProviderServer.loadChunk(cx + i, cz + j);
@@ -271,7 +246,7 @@ public class LandingPlatforms {
         if (e.riddenByEntity instanceof EntityPlayerMP p) {
             e.updateRiderPosition();
             p.fallDistance = 0;
-            if (!(p instanceof FakePlayer) && p.playerNetServerHandler != null) {
+            if (p.playerNetServerHandler != null) {
                 p.playerNetServerHandler.setPlayerLocation(p.posX, p.posY, p.posZ, p.rotationYaw, p.rotationPitch);
                 w.getPlayerManager()
                     .updatePlayerPertinentChunks(p);
@@ -280,7 +255,7 @@ public class LandingPlatforms {
     }
 
     /** Sets the position and moves the entity to its new chunk's list right away. */
-    static void moveEntity(WorldServer w, Entity e, double x, double y, double z) {
+    private static void moveEntity(WorldServer w, Entity e, double x, double y, double z) {
         int ocx = e.chunkCoordX, ocz = e.chunkCoordZ;
         e.setPosition(x, y, z);
         e.prevPosX = e.lastTickPosX = x;
@@ -292,8 +267,8 @@ public class LandingPlatforms {
                 .chunkExists(ocx, ocz))
                 w.getChunkFromChunkCoords(ocx, ocz)
                     .removeEntity(e);
-            Chunk c = w.getChunkFromChunkCoords(ncx, ncz);
-            c.addEntity(e);
+            w.getChunkFromChunkCoords(ncx, ncz)
+                .addEntity(e);
         }
     }
 }

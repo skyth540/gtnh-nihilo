@@ -19,7 +19,7 @@ bindings:
 
 ## Twilight Forest bosses
 
-Boss spawn eggs come from the Vending Machine. Each trade wants a "proof" block from that boss's home, which you keep. GTNH Nihilo adds a recipe for each proof. NEI shows them. The trophies used are not consumed.
+The Vending Machine sells the boss spawn eggs. Each trade needs a proof block, which you keep. The trophies in the proof recipes aren't used up.
 
 | Boss | Proof |
 | --- | --- |
@@ -31,7 +31,7 @@ Boss spawn eggs come from the Vending Machine. Each trade wants a "proof" block 
 
 ## Materials
 
-These have recipes because where they normally come from doesn't generate. NEI shows them.
+These have recipes now:
 
 | Material | Normally from |
 | --- | --- |

@@ -2,11 +2,13 @@ package com.skyth.gtnhnihilo.recipe;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
 import net.minecraft.init.Blocks;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -52,8 +54,8 @@ public final class ChestLoot {
     /** The blacklist from the config (item specs, see {@link Stacks}); call once in postInit. */
     public static void init() {
         blacklist.clear();
-        List<String> specs = new ArrayList<>(java.util.Arrays.asList(BUILT_IN_BLACKLIST));
-        specs.addAll(java.util.Arrays.asList(Config.rubbleLootBlacklist));
+        List<String> specs = new ArrayList<>(Arrays.asList(BUILT_IN_BLACKLIST));
+        specs.addAll(Arrays.asList(Config.rubbleLootBlacklist));
         for (String spec : specs) {
             String s = spec.trim();
             if (s.isEmpty()) continue;
@@ -113,17 +115,13 @@ public final class ChestLoot {
         if (items.length == 0) return Collections.emptyList();
         for (int i = 0; i < TRIES; i++) {
             WeightedRandomChestContent c = (WeightedRandomChestContent) WeightedRandom.getRandomItem(rand, items);
-            if (c == null) continue;
             List<ItemStack> out = new ArrayList<>();
             for (ItemStack s : generate(c, rand)) {
                 if (s == null || s.getItem() == null || s.stackSize <= 0 || blacklisted(s)) continue;
                 if (SieveRegistry.isOreBlock(s)) { // the sluice gives Raw Ore, never ore blocks
                     ItemStack raw = VoidTables.rawOre(s);
-                    if (raw != null) {
-                        raw = raw.copy();
-                        raw.stackSize = s.stackSize;
-                        s = raw;
-                    }
+                    raw.stackSize = s.stackSize;
+                    s = raw;
                 }
                 out.add(s);
             }
@@ -138,7 +136,7 @@ public final class ChestLoot {
             generateLooked = true;
             try {
                 generate = WeightedRandomChestContent.class
-                    .getDeclaredMethod("generateChestContent", Random.class, net.minecraft.inventory.IInventory.class);
+                    .getDeclaredMethod("generateChestContent", Random.class, IInventory.class);
                 generate.setAccessible(true);
             } catch (Throwable t) {
                 GTNHNihilo.LOG.warn("Rubble loot: no generateChestContent hook, plain stacks only", t);

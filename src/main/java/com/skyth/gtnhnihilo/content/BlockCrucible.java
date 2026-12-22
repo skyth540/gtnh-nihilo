@@ -5,11 +5,14 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 /**
- * Wooden Crucible (0, leaves to water), Fired Crucible (1, stone to lava over heat; GT firebricks, what fire clay
- * becomes) and Unfired Crucible (2: shaped
- * Fire Clay dust, cooked in a furnace into the Fired Crucible; does nothing itself).
+ * Wooden Crucible (0, leaves to water), Fired Crucible (1, stone to lava over heat) and Unfired Crucible (2, fired in
+ * a furnace; does nothing itself).
  */
 public class BlockCrucible extends BlockShaped {
+
+    public static final int UNFIRED = 2;
+    private static final int[][] BOXES = { { 2, 0, 2, 14, 2, 14 }, { 1, 2, 1, 15, 15, 3 }, { 1, 2, 13, 15, 15, 15 },
+        { 1, 2, 3, 3, 15, 13 }, { 13, 2, 3, 15, 15, 13 } };
 
     public BlockCrucible() {
         super(
@@ -25,11 +28,8 @@ public class BlockCrucible extends BlockShaped {
 
     @Override
     public int[][] boxes(int meta) {
-        return new int[][] { { 2, 0, 2, 14, 2, 14 }, { 1, 2, 1, 15, 15, 3 }, { 1, 2, 13, 15, 15, 15 },
-            { 1, 2, 3, 3, 15, 13 }, { 13, 2, 3, 15, 15, 13 } };
+        return BOXES;
     }
-
-    public static final int UNFIRED = 2;
 
     @Override
     public boolean hasTileEntity(int meta) {

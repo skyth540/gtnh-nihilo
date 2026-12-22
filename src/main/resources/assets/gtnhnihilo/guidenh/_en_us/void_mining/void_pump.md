@@ -21,24 +21,19 @@ bindings:
   <ImportStructureLib controller="gregtech:gt.blockmachines:17424" />
 </GameScene>
 
-Pumps that dimension's underground fluids: oil and natural gas at home, helium-3 on the Moon, and so on. It never runs dry, and any number of pumps can work side by side.
+Pumps the underground fluids of the dimension it stands in. It never runs dry.
 
 ## Building it
 
-A hollow 3x3x3 cube of **Solid Steel Machine Casings** (at least 14), with the controller in the middle of the front. The centre stays empty. On any casing:
-
-- an Energy Hatch,
-- an Output Hatch,
-- a Maintenance Hatch,
-- an Input Bus, if you want to put the circuit there instead of in the controller.
+At least 14 **Solid Steel Machine Casings**. An Energy Hatch, an Output Hatch, a Maintenance Hatch and an optional Input Bus for the circuit go on any casing.
 
 ## Choosing the fluid
 
-A programmed circuit picks the fluid: circuit 1 is the first fluid on the list, 2 the second, and so on. Look at the pump with a scanner to see its list.
+A programmed circuit picks the fluid.
 
 ## Power
 
-At home it needs an MV Energy Hatch. Further out it needs more: HV on the Moon, EV on Mars, IV for Jupiter's moons, Venus, Io and Mercury, and so on. Each tier above that doubles the fluid for four times the EU.
+Each hatch tier above the lowest doubles the fluid for four times the EU.
 
 ## Fluids at home and nearby
 
@@ -54,9 +49,6 @@ At home it needs an MV Energy Hatch. Further out it needs more: HV on the Moon, 
 | Mercury | IV | 1 Helium-3 400, 2 Molten Iron 200 |
 | Titan | LuV | 1 Ethane 100, 2 Methane 400 |
 
-These numbers come from GregTech's fluid list and change with its config. NEI shows the current list:
-
 &[Every dimension's fluids in NEI](nei:handler?handlerId=gtnhnihilo.recipe.voidfluids)
 
 The Nether, the End and the Twilight Forest have no fluids. Neither do bodies missing from GregTech's list, such as Phobos, Deimos, Ceres and Ganymede.
-

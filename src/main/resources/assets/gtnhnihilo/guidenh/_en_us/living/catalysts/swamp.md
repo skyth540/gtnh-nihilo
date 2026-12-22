@@ -12,14 +12,11 @@ item_ids:
 
 <ItemImage id="gtnhnihilo:biome_catalyst:5" scale="2" />
 
-Turns the shrine's chunk into Swamp on the [Biome Shrine](../biome_shrine.md).
+Turns a [Biome Shrine](../biome_shrine.md)'s chunk into Swamp.
 
-Ring: <ItemImage id="BiomesOPlenty:mud:0" /> Mud and <ItemImage id="minecraft:water_bucket" /> Water (source), half of each, in any order.
+Ring: <ItemImage id="BiomesOPlenty:mud:0" /> Mud and <ItemImage id="minecraft:water_bucket" /> Water (source), 8 of each, in any order.
 
 <GameScene interactive={true} width="260" height="190">
   <ImportStructure src="/assets/scenes/catalyst_swamp_1.snbt" />
   <ImportPonder src="/assets/scenes/catalyst_swamp_1.json" loop="true" />
 </GameScene>
-
-8 catalysts and a 5x5 ring: 8 of each block. Changes the shrine's chunk.
-

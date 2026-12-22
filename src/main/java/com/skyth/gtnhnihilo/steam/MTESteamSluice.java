@@ -1,24 +1,18 @@
 package com.skyth.gtnhnihilo.steam;
 
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
-import static gregtech.api.enums.HatchElement.InputHatch;
-import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 import static gregtech.api.util.GTStructureUtility.chainAllGlasses;
 import static gregtech.api.util.GTStructureUtility.ofAnyWater;
 import static gregtech.api.util.GTUtility.validMTEList;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -27,17 +21,15 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
-import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.NotNull;
 
-import com.google.common.collect.ImmutableList;
-import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
+import com.gtnewhorizon.structurelib.structure.AutoPlaceEnvironment;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
-import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.skyth.gtnhnihilo.content.ItemMesh;
 import com.skyth.gtnhnihilo.content.SkyContent;
+import com.skyth.gtnhnihilo.content.SluiceTier;
 import com.skyth.gtnhnihilo.recipe.DropTable;
 import com.skyth.gtnhnihilo.recipe.SieveRegistry;
 import com.skyth.gtnhnihilo.recipe.SkyRecipeMaps;
@@ -48,63 +40,48 @@ import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
+import gregtech.api.objects.XSTR;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.recipe.check.SimpleCheckRecipeResult;
-import gregtech.api.structure.error.StructureError;
-import gregtech.api.structure.error.StructureErrorRegistry;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.MultiblockTooltipBuilder;
-import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase;
 
 /**
- * Steam Sluice: a bank of Bronze Sluices on one steam line. Gravel, sand, Dust, dirt (water) or netherrack
- * (lava) go in the steam input bus with a mesh (not used up; the best one in the bus counts, up to Bronze at either
- * pressure); it washes several blocks
- * at once with exactly the hand sluice's pools ({@link SieveRegistry}), {@value SieveRegistry#FLUID_PER_BLOCK} L of
- * fluid per block, like the sluice.
+ * Steam Sluice: a bank of Bronze Sluices on one steam line. Gravel, sand, Dust, dirt (water) or netherrack (lava) go in
+ * the steam input bus with a mesh (not used up; the best one in the bus counts). It washes several blocks at once with
+ * exactly the hand sluice's pools ({@link SieveRegistry}), {@value SieveRegistry#FLUID_PER_BLOCK} L of fluid per block.
  * <p>
  * A sluice run, 5 wide, 4 high, 8 long: three troughs step down from the hopper wall at the back to the controller at
  * the front, each walled in glass so you can see the water, with a row of gear boxes under the bottom two that shake
- * the meshes. The troughs fill themselves from the input hatch, 1000 L a block, like GT's Steam Washer: water, or lava
- * for netherrack and soul sand. Pump the other one in once the first runs out and the troughs boil dry in a puff of
- * steam and refill; it only washes with troughs full of the fluid it uses. Bronze Plated Bricks + Bronze
- * Gear Box Casings (low pressure: 8 blocks per 160 s), or Solid Steel Machine Casings + Steel Gear Box Casings (high
- * pressure: 8 blocks per 80 s). The mesh,
- * not the machine, sets what it finds, so it never beats an LV sifting line
- * on content, only on hands.
+ * the meshes. The troughs fill themselves from the input hatch, {@value #TROUGH_FILL} L a block, like GT's Steam
+ * Washer: water, or lava for netherrack and soul sand. Pump the other one in once the first runs out and the troughs
+ * boil dry in a puff of steam and refill; it only washes with troughs full of the fluid it uses. The mesh, not the
+ * machine, sets what it finds, so it never beats an LV sifting line on content, only on hands.
  */
-public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> implements ISurvivalConstructable {
+public class MTESteamSluice extends MTESteamSkyMulti<MTESteamSluice> {
 
-    public static final int MIN_CASINGS = 45;
-    /** Like GT's steam multis: 8 parallel at either pressure, high pressure twice as fast. */
-    public static final int PARALLEL_LP = 8, PARALLEL_HP = 8;
+    /** Ticks a batch takes with a String Mesh at low and high pressure. */
     public static final int TICKS_LP = 3200, TICKS_HP = 1600;
     /** Recipe EU/t per block, paid in steam times the pressure factor. */
-    public static final int EU_PER_BLOCK = 2;
-
-    private static final String MAIN = "main";
-    private static final int H_OFF = 2, V_OFF = 2, D_OFF = 0;
+    private static final int EU_PER_BLOCK = 2;
 
     /** Fluid it takes to fill one trough block, as GT's Steam Washer. */
     public static final int TROUGH_FILL = 1000;
     /** Trough blocks in the shape (the E's: three troughs, 6 blocks each). */
     public static final int TROUGHS = 18;
 
-    private int casings;
     /** World positions of the trough blocks, found by the structure check. */
     private final List<int[]> troughs = new ArrayList<>();
-    private int tierCasing = -1;
-    private int tierGearbox = -1;
-    private int tier;
+    private int tierGearbox;
 
     public MTESteamSluice(int id, String name, String nameRegional) {
-        super(id, name, nameRegional);
+        super(id, name, nameRegional, 2, 2);
     }
 
     public MTESteamSluice(String name) {
-        super(name);
+        super(name, 2, 2);
     }
 
     @Override
@@ -131,39 +108,12 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
                 { "AA~AA", "DEEED", "DEEED", "AAAAA", "AAAAA", "A   A", "A   A", "A   A" },
                 { "AAAAA", "AGGGA", "AGGGA", "AGGGA", "AGGGA", "A   A", "A   A", "A   A" } }))
             // spotless:on
-            .addElement(
-                'A',
-                ofChain(
-                    buildSteamInput(MTESteamSluice.class).casingIndex(Casings.BronzePlatedBricks.textureId)
-                        .hint(1)
-                        .build(),
-                    buildHatchAdder(MTESteamSluice.class)
-                        .atLeast(SteamHatchElement.InputBus_Steam, SteamHatchElement.OutputBus_Steam, InputHatch)
-                        .casingIndex(Casings.BronzePlatedBricks.textureId)
-                        .hint(1)
-                        .build(),
-                    onElementPass(
-                        t -> t.casings++,
-                        ofBlocksTiered(
-                            SkySteam::casingTier,
-                            ImmutableList.of(
-                                Pair.of(
-                                    Casings.BronzePlatedBricks.getBlock(),
-                                    Casings.BronzePlatedBricks.getBlockMeta()),
-                                Pair.of(
-                                    Casings.SolidSteelMachineCasing.getBlock(),
-                                    Casings.SolidSteelMachineCasing.getBlockMeta())),
-                            -1,
-                            (t, m) -> t.tierCasing = m,
-                            t -> t.tierCasing))))
+            .addElement('A', casing(MTESteamSluice.class))
             .addElement(
                 'G',
-                ofBlocksTiered(
-                    (b, m) -> SkySteam.tierOf(b, m, Casings.BronzeGearBoxCasing, Casings.SteelGearBoxCasing),
-                    ImmutableList.of(
-                        Pair.of(Casings.BronzeGearBoxCasing.getBlock(), Casings.BronzeGearBoxCasing.getBlockMeta()),
-                        Pair.of(Casings.SteelGearBoxCasing.getBlock(), Casings.SteelGearBoxCasing.getBlockMeta())),
-                    -1,
+                tiered(
+                    Casings.BronzeGearBoxCasing,
+                    Casings.SteelGearBoxCasing,
                     (t, m) -> t.tierGearbox = m,
                     t -> t.tierGearbox))
             .addElement('D', chainAllGlasses())
@@ -197,56 +147,22 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
 
             @Override
             public PlaceResult survivalPlaceBlock(MTESteamSluice t, World w, int x, int y, int z, ItemStack trigger,
-                com.gtnewhorizon.structurelib.structure.AutoPlaceEnvironment env) {
+                AutoPlaceEnvironment env) {
                 return PlaceResult.SKIP;
             }
         };
     }
 
     @Override
-    public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(MAIN, stackSize, hintsOnly, H_OFF, V_OFF, D_OFF);
-    }
-
-    @Override
-    public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
-        if (mMachine) return -1;
-        return survivalBuildPiece(MAIN, stackSize, H_OFF, V_OFF, D_OFF, elementBudget, env, false, true);
-    }
-
-    @Override
-    public void checkMachine(IGregTechTileEntity base, ItemStack stack, List<StructureError> errors) {
-        casings = 0;
+    void resetParts() {
+        super.resetParts();
         troughs.clear();
-        tierCasing = tierGearbox = -1;
-        tier = 0;
-        if (!checkPiece(MAIN, H_OFF, V_OFF, D_OFF, errors)) return;
-        checkCasingMin(errors, casings, MIN_CASINGS);
-        if (tierCasing < 1 || tierCasing != tierGearbox) {
-            errors.add(StructureErrorRegistry.UNKNOWN_TIER);
-            return;
-        }
-        tier = tierCasing;
-        updateHatchTexture();
-        checkHasSteamInput(errors);
-        checkHasSteamInputBus(errors);
-        checkHasSteamOutputBus(errors);
-        checkHasInputHatch(errors);
+        tierGearbox = -1;
     }
 
     @Override
-    protected boolean isHighPressure() {
-        return tierCasing == 2;
-    }
-
-    @Override
-    public void onValueUpdate(byte value) {
-        tierCasing = value;
-    }
-
-    @Override
-    public byte getUpdateData() {
-        return (byte) tierCasing;
+    boolean partsMatch() {
+        return tierGearbox == tierCasing;
     }
 
     // ---- work ----
@@ -257,77 +173,45 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
         return SkyRecipeMaps.SLUICE;
     }
 
-    @Override
-    public int getTierRecipes() {
-        return 1;
-    }
-
-    @Override
-    public int getMaxParallelRecipes() {
-        return tier >= 2 ? PARALLEL_HP : PARALLEL_LP;
-    }
-
-    public int getTier() {
-        return tier;
-    }
-
-    /** Finest mesh each pressure takes, Bronze at either pressure. */
-    public static final int MAX_MESH_LP = ItemMesh.BRONZE, MAX_MESH_HP = ItemMesh.BRONZE;
-
-    public int maxMesh() {
-        return tier >= 2 ? MAX_MESH_HP : MAX_MESH_LP;
-    }
-
-    /**
-     * Best mesh tier in the input buses that this pressure takes; -1 if there is no mesh, -2 if every mesh there is
-     * too fine. Pools that need a finer mesh than it takes are not washed (mesh too weak).
-     */
-    private int meshTier(List<ItemStack> inputs) {
+    /** Best mesh tier in the input buses, -1 if there is no mesh. */
+    private static int meshTier(List<ItemStack> inputs) {
         int best = -1;
-        boolean tooFine = false;
-        for (ItemStack s : inputs) {
-            if (s == null || s.getItem() != SkyContent.mesh || s.stackSize <= 0) continue;
-            int t = ItemMesh.tier(s);
-            if (t > maxMesh()) tooFine = true;
-            else best = Math.max(best, t);
-        }
-        return best < 0 && tooFine ? -2 : best;
+        for (ItemStack s : inputs)
+            if (s != null && s.getItem() == SkyContent.mesh && s.stackSize > 0) best = Math.max(best, ItemMesh.tier(s));
+        return best;
     }
 
     @Override
     public @NotNull CheckRecipeResult checkProcessing() {
         ArrayList<ItemStack> inputs = getStoredInputs();
         int mesh = meshTier(inputs);
-        if (mesh == -2) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.steam_mesh_high");
         if (mesh < 0) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.steam_no_mesh");
         if (getTotalSteamStored() <= 0) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.steam_no_steam");
 
-        boolean noFluid = true;
+        Fluid fluid = troughFluid();
+        // still filling, or boiling dry for the other fluid
+        if (fluid != null && !troughsFullOf(fluid))
+            return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.steam_troughs_filling");
+        MTEHatchInput hatch = fluid == null ? null : hatchWith(fluid, SieveRegistry.FLUID_PER_BLOCK);
+        if (hatch == null) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.steam_no_wash");
+
+        boolean meshLow = false;
         for (ItemStack s : inputs) {
             if (s == null || s.stackSize <= 0 || s.getItem() == SkyContent.mesh) continue;
-            for (MTEHatchInput hatch : validMTEList(mInputHatches)) {
-                FluidStack f = hatch.getFluid();
-                if (f == null || f.amount < SieveRegistry.FLUID_PER_BLOCK) continue;
-                if (!troughsFullOf(f.getFluid())) continue; // still filling (or boiling dry for another fluid)
-                DropTable t = SieveRegistry.find(s, f.getFluid(), getBaseMetaTileEntity().getWorld());
-                if (t == null) continue;
-                noFluid = false;
-                if (mesh < t.minTier()) continue;
+            DropTable t = SieveRegistry.find(s, fluid);
+            if (t == null) continue;
+            if (mesh >= t.minTier()) {
                 int n = Math.min(getTrueParallel(), s.stackSize);
-                n = Math.min(n, f.amount / SieveRegistry.FLUID_PER_BLOCK);
-                return wash(t, mesh, s, hatch, f.getFluid(), n);
+                return wash(t, mesh, s, hatch, Math.min(n, hatch.getFluid().amount / SieveRegistry.FLUID_PER_BLOCK));
             }
+            meshLow = true;
         }
-        if (noFluid && troughFluid() != null && !troughsFullOf(troughFluid()))
-            return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.steam_troughs_filling");
-        return noFluid ? SimpleCheckRecipeResult.ofFailure("gtnhnihilo.steam_no_wash")
-            : SimpleCheckRecipeResult.ofFailure("gtnhnihilo.steam_mesh_low");
+        return SimpleCheckRecipeResult.ofFailure(meshLow ? "gtnhnihilo.steam_mesh_low" : "gtnhnihilo.steam_no_wash");
     }
 
-    private CheckRecipeResult wash(DropTable t, int mesh, ItemStack input, MTEHatchInput hatch, Fluid fluid, int n) {
+    private CheckRecipeResult wash(DropTable t, int mesh, ItemStack input, MTEHatchInput hatch, int n) {
         List<ItemStack> outs = new ArrayList<>();
-        for (int i = 0; i < n; i++)
-            for (ItemStack o : t.roll(gregtech.api.objects.XSTR.XSTR_INSTANCE, 1f, mesh)) merge(outs, o);
+        for (int i = 0; i < n; i++) for (ItemStack o : t.roll(XSTR.XSTR_INSTANCE, 1f, mesh)) merge(outs, o);
         ItemStack[] out = outs.toArray(new ItemStack[0]);
         if (out.length > 0 && !canOutputAll(out)) return CheckRecipeResultRegistry.ITEM_OUTPUT_FULL;
 
@@ -337,10 +221,10 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
 
         mOutputItems = out;
         mOutputFluids = null;
-        mMaxProgresstime = ItemMesh.ticks(tier >= 2 ? TICKS_HP : TICKS_LP, mesh);
+        mMaxProgresstime = ItemMesh.ticks(getTier() >= 2 ? TICKS_HP : TICKS_LP, mesh);
         mEfficiency = 10000;
         mEfficiencyIncrease = 10000;
-        lEUt = -(long) Math.ceil(n * EU_PER_BLOCK * SkySteam.steamFactor(tier));
+        lEUt = -(long) Math.ceil(n * EU_PER_BLOCK * steamFactor(getTier()));
         return CheckRecipeResultRegistry.SUCCESSFUL;
     }
 
@@ -356,13 +240,12 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
     // ---- the troughs: filled from the hatch, boiled dry to switch fluids ----
 
     /** Fluids the troughs can hold: what the sluice washes with. */
-    static boolean troughFluid(Fluid f) {
+    private static boolean washFluid(Fluid f) {
         return f == FluidRegistry.WATER || f == FluidRegistry.LAVA;
     }
 
     private static boolean isSource(World w, int[] p, Fluid f) {
-        Block b = f.getBlock();
-        return b != null && w.getBlock(p[0], p[1], p[2]) == b && w.getBlockMetadata(p[0], p[1], p[2]) == 0;
+        return w.getBlock(p[0], p[1], p[2]) == f.getBlock() && w.getBlockMetadata(p[0], p[1], p[2]) == 0;
     }
 
     /** The fluid standing in the troughs (water or lava), or null if they are empty. */
@@ -382,7 +265,7 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
     }
 
     public boolean troughsFullOf(Fluid f) {
-        if (troughs.isEmpty() || f == null) return false;
+        if (troughs.isEmpty()) return false;
         World w = getBaseMetaTileEntity().getWorld();
         for (int[] p : troughs) if (!isSource(w, p, f)) return false;
         return true;
@@ -397,15 +280,13 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
         return n;
     }
 
-    private boolean drainHatch(Fluid f, int amount) {
+    /** The first input hatch with at least this much of the fluid, or null. */
+    private MTEHatchInput hatchWith(Fluid f, int amount) {
         for (MTEHatchInput h : validMTEList(mInputHatches)) {
             FluidStack s = h.getFluid();
-            if (s != null && s.getFluid() == f && s.amount >= amount) {
-                h.drain(amount, true);
-                return true;
-            }
+            if (s != null && s.getFluid() == f && s.amount >= amount) return h;
         }
-        return false;
+        return null;
     }
 
     /**
@@ -420,7 +301,7 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
         if (now == null || hatchAmount(now) < SieveRegistry.FLUID_PER_BLOCK) {
             for (MTEHatchInput h : validMTEList(mInputHatches)) {
                 FluidStack s = h.getFluid();
-                if (s != null && s.getFluid() != now && troughFluid(s.getFluid()) && s.amount >= TROUGH_FILL) {
+                if (s != null && s.getFluid() != now && washFluid(s.getFluid()) && s.amount >= TROUGH_FILL) {
                     want = s.getFluid();
                     break;
                 }
@@ -437,7 +318,9 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
         }
         for (int[] p : troughs) {
             if (isSource(w, p, want)) continue;
-            if (!drainHatch(want, TROUGH_FILL)) break;
+            MTEHatchInput h = hatchWith(want, TROUGH_FILL);
+            if (h == null) break;
+            h.drain(TROUGH_FILL, true);
             w.setBlock(p[0], p[1], p[2], want.getBlock(), 0, 2);
         }
     }
@@ -459,12 +342,12 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
         String g = EnumChatFormatting.GRAY.toString();
         tt.addMachineType(getMachineType())
-            .addSteamBulkMachineInfo(PARALLEL_LP, 1.0f, (float) SkySteam.steamFactor(1))
+            .addSteamBulkMachineInfo(PARALLEL, 1.0f, (float) steamFactor(1))
             .addInfo(StatCollector.translateToLocal("GT5U.MBTT.Steam.HighPressure"))
             .addInfo(
                 StatCollector.translateToLocalFormatted(
                     "gtnhnihilo.mbtt.steam_sluice.rate",
-                    EnumChatFormatting.GOLD + String.valueOf(PARALLEL_LP) + g,
+                    EnumChatFormatting.GOLD + String.valueOf(PARALLEL) + g,
                     EnumChatFormatting.GREEN + String.valueOf(TICKS_LP / 20) + " s" + g,
                     EnumChatFormatting.GREEN + String.valueOf(TICKS_HP / 20) + " s" + g))
             .addInfo(
@@ -474,8 +357,7 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
             .addInfo(
                 StatCollector.translateToLocalFormatted(
                     "gtnhnihilo.mbtt.steam_sluice.mesh_max",
-                    meshName(MAX_MESH_LP) + g,
-                    meshName(MAX_MESH_HP) + g))
+                    meshName(ItemMesh.MAX_TIER) + g))
             .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.steam_sluice.info2"))
             .addInfo(
                 StatCollector.translateToLocalFormatted(
@@ -508,31 +390,8 @@ public class MTESteamSluice extends MTESteamMultiBlockBase<MTESteamSluice> imple
 
     /** A mesh's name in its sluice stage's colour. */
     private static String meshName(int mesh) {
-        return com.skyth.gtnhnihilo.content.SluiceTier.get(com.skyth.gtnhnihilo.content.SluiceTier.forMesh(mesh))
+        return SluiceTier.get(SluiceTier.forMesh(mesh))
             .stageColor() + new ItemStack(SkyContent.mesh, 1, mesh).getDisplayName();
-    }
-
-    @Override
-    public String[] getInfoData() {
-        ArrayList<String> info = new ArrayList<>(Arrays.asList(super.getInfoData()));
-        info.add(StatCollector.translateToLocalFormatted("gtpp.infodata.multi.steam.tier", tier));
-        info.add(
-            StatCollector.translateToLocalFormatted("gtpp.infodata.multi.steam.parallel", getMaxParallelRecipes()));
-        return info.toArray(new String[0]);
-    }
-
-    @Override
-    public void saveNBTData(NBTTagCompound nbt) {
-        super.saveNBTData(nbt);
-        nbt.setInteger("tierMachine", tier);
-        nbt.setInteger("tierCasing", tierCasing);
-    }
-
-    @Override
-    public void loadNBTData(NBTTagCompound nbt) {
-        super.loadNBTData(nbt);
-        tier = nbt.getInteger("tierMachine");
-        tierCasing = nbt.getInteger("tierCasing");
     }
 
     // ---- looks: GT's casings and the Steam Purifier (washer) front ----

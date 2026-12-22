@@ -19,13 +19,11 @@ bindings:
   <BlockAnnotation pos="0 1 0" color="#FFB347">A torch under the Fired Crucible heats it</BlockAnnotation>
 </GameScene>
 
-A crucible melts items into a fluid. It holds 4,000 L of fluid and up to 4,000 L more still waiting to melt. Put items in by right-click or hopper. Take the fluid out with a bucket or a pipe on any side.
-
-A [sluice](../sifting/sluices.md) beside or under a crucible draws from it on its own.
+Melts items into a fluid. Holds 4,000 L, plus 4,000 L still melting. Hoppers put items in and pipes take the fluid out.
 
 ## Wooden Crucible: water
 
-Melts into water, no heat needed, a bucket every 25 seconds.
+No heat needed. A bucket takes 25 seconds.
 
 | Item | Water |
 | --- | --- |
@@ -36,7 +34,7 @@ Melts into water, no heat needed, a bucket every 25 seconds.
 
 ## Fired Crucible: lava
 
-Melts stone into lava, but only with heat right under it.
+Needs heat right under it.
 
 | Item | Lava |
 | --- | --- |
@@ -49,7 +47,7 @@ Melts stone into lava, but only with heat right under it.
 | Torch | 1 bucket in 6 minutes | 4 buckets, then the torch burns out |
 | Fire (lit netherrack) | 1 bucket a minute | 1 bucket, then it goes out |
 
-Lava doesn't count as heat, so a crucible can't feed itself.
+Lava doesn't count as heat.
 
 &[Everything a Wooden Crucible melts](nei:handler?handlerId=gtnhnihilo.recipe.crucible)
 

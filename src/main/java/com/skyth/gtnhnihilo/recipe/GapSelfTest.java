@@ -1,12 +1,18 @@
 package com.skyth.gtnhnihilo.recipe;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.item.crafting.FurnaceRecipes;
@@ -14,21 +20,28 @@ import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ChestGenHooks;
+import net.minecraftforge.common.DimensionManager;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.oredict.ShapedOreRecipe;
 
+import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.GTNHNihilo;
 import com.skyth.gtnhnihilo.content.BlockCobbleGen;
 import com.skyth.gtnhnihilo.content.BlockRubble;
 import com.skyth.gtnhnihilo.content.ItemMesh;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.TileSluice;
+import com.skyth.gtnhnihilo.voidmine.VoidTables;
 
+import cpw.mods.fml.common.Loader;
 import gregtech.api.enums.GTValues;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
+import gregtech.common.WorldgenGTOreLayer;
 
 /**
  * Gap fillers: what a normal world gives from structures and surfaces before IV that a void world lacks.
@@ -36,7 +49,6 @@ import gregtech.api.util.GTUtility;
  * Moon's meteoric iron and Mars' slimeling eggs, the Ender Lily. Logs every chest table as GTNH fills it ("[gaps]"
  * lines) and where the checked items come from.
  */
-
 public final class GapSelfTest {
 
     private static final String[] TABLES = { ChestGenHooks.DUNGEON_CHEST, ChestGenHooks.MINESHAFT_CORRIDOR,
@@ -45,7 +57,7 @@ public final class GapSelfTest {
 
     private GapSelfTest() {}
 
-    public static void run(WorldServer w, int x, int y, int z, PoolSelfTest.Check c) {
+    public static void run(WorldServer w, int x, int y, int z, Check c) {
         logTables();
         logSources("nether wart", new ItemStack(Items.nether_wart));
         logSources("mossy cobblestone", new ItemStack(Blocks.mossy_cobblestone));
@@ -53,12 +65,11 @@ public final class GapSelfTest {
         logSources("cracked stone bricks", new ItemStack(Blocks.stonebrick, 1, 2));
         ItemStack page = SieveRegistry.witcheryIngredient("vbookpage");
         if (page != null) logSources("vampire book page", page);
-        ItemStack meteoric = Stacks.exists("ore:rawOreMeteoricIron") ? Stacks.resolve("ore:rawOreMeteoricIron", 1)
-            : null;
+        ItemStack meteoric = Stacks.first("ore:rawOreMeteoricIron");
         if (meteoric != null) logSources("raw meteoric iron", meteoric);
 
         if (SkyContent.rubble != null) rubble(w, x, y, z, c);
-        if (cpw.mods.fml.common.Loader.isModLoaded("TwilightForest")) twilight(w, c);
+        if (Loader.isModLoaded("TwilightForest")) twilight(w, c);
         soulSand(c);
         if (SkyContent.cobbleGen != null) cobbleGen(w, x, y, z, c);
         surfaces(c);
@@ -71,10 +82,10 @@ public final class GapSelfTest {
 
     // ---------------------------------------------------------------- rubble
 
-    private static void rubble(WorldServer w, int x, int y, int z, PoolSelfTest.Check c) {
+    private static void rubble(WorldServer w, int x, int y, int z, Check c) {
         DropTable mossy = table(SieveRegistry.RUBBLE_TABLE), brick = table(SieveRegistry.RUBBLE_BRICK_TABLE);
         c.check(
-            "rubble: Mossy pool rolls dungeon + mineshaft (String), village and temples (Bronze) chests in water",
+            "rubble: Mossy pool rolls dungeon + mineshaft (Flint), village and temples (Bronze) chests in water",
             mossy != null && mossy.fluid == FluidRegistry.WATER
                 && loot(mossy, ChestGenHooks.DUNGEON_CHEST, ItemMesh.FLINT)
                 && loot(mossy, ChestGenHooks.MINESHAFT_CORRIDOR, ItemMesh.FLINT)
@@ -134,13 +145,13 @@ public final class GapSelfTest {
         // rolls: real chest items, never the NEI stand-in, a blacklisted item or an ore block; every table gives
         Random rand = new Random(42);
         StringBuilder bad = new StringBuilder();
-        java.util.Map<String, Integer> per = new java.util.LinkedHashMap<>();
+        Map<String, Integer> per = new LinkedHashMap<>();
         for (String t : TABLES) per.put(t, 0);
         for (int i = 0; i < 400; i++) for (String t : TABLES) {
             List<ItemStack> got = ChestLoot.roll(t, rand);
             per.put(t, per.get(t) + got.size());
             for (ItemStack s : got) if (ChestLoot.category(s) != null || ChestLoot.blacklisted(s)
-                || SieveRegistry.isOreBlock(s) && VoidTables_rawDiffers(s))
+                || SieveRegistry.isOreBlock(s) && rawDiffers(s))
                 bad.append(s.getDisplayName())
                     .append(' ');
         }
@@ -152,7 +163,7 @@ public final class GapSelfTest {
             per + " " + bad);
         int fromPool = 0;
         boolean standIn = false;
-        for (int i = 0; i < 50; i++) for (ItemStack s : mossy.roll(rand, 100f, ItemMesh.TUNGSTENSTEEL)) {
+        for (int i = 0; i < 50; i++) for (ItemStack s : mossy.roll(rand, 200f, ItemMesh.BRONZE)) {
             fromPool++;
             standIn |= ChestLoot.category(s) != null;
         }
@@ -161,7 +172,7 @@ public final class GapSelfTest {
             fromPool >= 250 && !standIn,
             fromPool + " items from 50 guaranteed rolls");
 
-        // a Wooden Sluice with a String mesh takes Mossy Rubble and washes it with water
+        // a Wooden Sluice with a Flint mesh takes Mossy Rubble and washes it with water
         w.getChunkProvider()
             .loadChunk(x >> 4, z >> 4);
         ItemStack ss = SkyContent.sluiceStack(0);
@@ -170,17 +181,17 @@ public final class GapSelfTest {
         TileSluice s = (TileSluice) w.getTileEntity(x, y, z);
         s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT);
         s.fill(null, new FluidStack(FluidRegistry.WATER, 4000), true);
-        int took = s.load(new ItemStack(SkyContent.rubble, 4, 0), true);
+        int took = s.load(new ItemStack(SkyContent.rubble, 4, 0));
         for (int t = 0; t < 4 * (TileSluice.WOOD_TICKS + 10); t++) s.updateEntity();
         c.check(
-            "rubble: a Wooden Sluice with a String mesh washes it",
+            "rubble: a Wooden Sluice with a Flint mesh washes it",
             took == 4 && s.tank.getFluidAmount() <= 3600,
             took + " taken, " + s.tank.getFluidAmount() + " L left");
         w.setBlock(x, y, z, Blocks.air, 0, 2);
     }
 
-    private static boolean VoidTables_rawDiffers(ItemStack s) {
-        ItemStack raw = com.skyth.gtnhnihilo.voidmine.VoidTables.rawOre(s);
+    private static boolean rawDiffers(ItemStack s) {
+        ItemStack raw = VoidTables.rawOre(s);
         return raw != null && !Stacks.matches(s, raw);
     }
 
@@ -193,14 +204,14 @@ public final class GapSelfTest {
 
     // ---------------------------------------------------------------- Cobble Generator Frame
 
-    private static void cobbleGen(WorldServer w, int x, int y, int z, PoolSelfTest.Check c) {
+    private static void cobbleGen(WorldServer w, int x, int y, int z, Check c) {
         // the recipe: lava corners, Obzinite plates, any 1000 L water bucket in the middle
-        net.minecraftforge.oredict.ShapedOreRecipe recipe = null;
+        ShapedOreRecipe recipe = null;
         for (Object o : CraftingManager.getInstance()
             .getRecipeList())
-            if (o instanceof net.minecraftforge.oredict.ShapedOreRecipe r && r.getRecipeOutput() != null
+            if (o instanceof ShapedOreRecipe r && r.getRecipeOutput() != null
                 && r.getRecipeOutput()
-                    .getItem() == net.minecraft.item.Item.getItemFromBlock(SkyContent.cobbleGen))
+                    .getItem() == Item.getItemFromBlock(SkyContent.cobbleGen))
                 recipe = r;
         List<?> water = recipe != null && recipe.getInput()[4] instanceof List<?>l ? l : null;
         List<?> lava = recipe != null && recipe.getInput()[0] instanceof List<?>l ? l : null;
@@ -250,10 +261,9 @@ public final class GapSelfTest {
             grown == 8 && ring == 8,
             grown + " grown, " + ring + " there");
 
-        net.minecraft.entity.player.EntityPlayer p = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(w);
+        EntityPlayer p = FakePlayerFactory.getMinecraft(w);
         p.setPosition(bx + 3.5, by, bz + 0.5);
-        net.minecraft.item.Item hammer = (net.minecraft.item.Item) net.minecraft.item.Item.itemRegistry
-            .getObject("TConstruct:hammer");
+        Item hammer = (Item) Item.itemRegistry.getObject("TConstruct:hammer");
         boolean haveHammer = hammer != null;
         if (haveHammer) {
             p.inventory.setInventorySlotContents(p.inventory.currentItem, new ItemStack(hammer));
@@ -269,9 +279,9 @@ public final class GapSelfTest {
             }
             int flying = 0, cobble = 0;
             for (int i = before; i < w.loadedEntityList.size(); i++)
-                if (w.loadedEntityList.get(i) instanceof net.minecraft.entity.item.EntityItem e) {
+                if (w.loadedEntityList.get(i) instanceof EntityItem e) {
                     if (e.getEntityItem()
-                        .getItem() == net.minecraft.item.Item.getItemFromBlock(Blocks.cobblestone)) {
+                        .getItem() == Item.getItemFromBlock(Blocks.cobblestone)) {
                         cobble += e.getEntityItem().stackSize;
                         if (e.motionX > 0 && e.delayBeforeCanPickup == 0) flying++;
                     }
@@ -307,8 +317,8 @@ public final class GapSelfTest {
 
     // ---------------------------------------------------------------- Twilight Forest
 
-    private static void twilight(WorldServer overworld, PoolSelfTest.Check c) {
-        // nothing else reads GT's Twilight veins any more; read them here so the checks below aren't empty
+    private static void twilight(WorldServer overworld, Check c) {
+        // nothing but these checks reads GT's Twilight veins
         if (TwilightPool.ores()
             .isEmpty()) TwilightPool.read();
         DropTable tf = table(TwilightPool.TABLE), gravel = table("gravel");
@@ -320,39 +330,28 @@ public final class GapSelfTest {
         GTNHNihilo.LOG.info("[gaps] Twilight gravel pool: {}", list);
 
         // Twilight Gravel washes the TF table anywhere; plain gravel the Overworld one, in the TF too
-        net.minecraft.world.WorldServer tfWorld = net.minecraftforge.common.DimensionManager.getWorld(dim);
+        WorldServer tfWorld = DimensionManager.getWorld(dim);
         if (tfWorld == null) {
-            net.minecraftforge.common.DimensionManager.initDimension(dim);
-            tfWorld = net.minecraftforge.common.DimensionManager.getWorld(dim);
+            DimensionManager.initDimension(dim);
+            tfWorld = DimensionManager.getWorld(dim);
         }
         ItemStack g = new ItemStack(Blocks.gravel);
         ItemStack tg = SkyContent.twilightGravel == null ? null : new ItemStack(SkyContent.twilightGravel);
         c.check(
-            "Twilight Gravel: its veins in the Sifter, no sluice pool; plain gravel washes the Overworld pool in the TF too",
+            "Twilight Gravel: its veins in the Sifter, no sluice pool",
             tf == null && tg != null
                 && SieveRegistry.find(tg, FluidRegistry.WATER) == null
                 && SifterSelfTest.veins("Twilight Gravel") >= 10
-                && (tfWorld == null || SieveRegistry.find(g, FluidRegistry.WATER, tfWorld) == gravel)
-                && SieveRegistry.find(g, FluidRegistry.WATER, overworld) == gravel,
+                && SieveRegistry.find(new ItemStack(Blocks.gravel), FluidRegistry.WATER) == gravel,
             "dim " + dim + ", " + SifterSelfTest.veins("Twilight Gravel") + " Twilight veins");
 
         // gravel dropped in the TF turns into Twilight Gravel, and back anywhere else
         if (tg != null && tfWorld != null) {
             tfWorld.getChunkFromBlockCoords(0, 0);
             overworld.getChunkFromBlockCoords(0, 0);
-            net.minecraft.entity.item.EntityItem a = new net.minecraft.entity.item.EntityItem(
-                tfWorld,
-                0.5,
-                80,
-                0.5,
-                new ItemStack(Blocks.gravel, 5));
+            EntityItem a = new EntityItem(tfWorld, 0.5, 80, 0.5, new ItemStack(Blocks.gravel, 5));
             tfWorld.spawnEntityInWorld(a);
-            net.minecraft.entity.item.EntityItem b = new net.minecraft.entity.item.EntityItem(
-                overworld,
-                0.5,
-                250,
-                0.5,
-                new ItemStack(SkyContent.twilightGravel, 3));
+            EntityItem b = new EntityItem(overworld, 0.5, 250, 0.5, new ItemStack(SkyContent.twilightGravel, 3));
             overworld.spawnEntityInWorld(b);
             ItemStack as = a.getEntityItem(), bs = b.getEntityItem();
             c.check(
@@ -365,10 +364,10 @@ public final class GapSelfTest {
 
         // the sluice keeps only the agreed early ores; every Overworld vein is a Sifter recipe
         StringBuilder extra = new StringBuilder();
-        java.util.Set<String> keep = SieveRegistry.GRAVEL_ORES;
+        Set<String> keep = SieveRegistry.GRAVEL_ORES;
         if (gravel != null) for (DropTable.Drop d : gravel.getDrops()) {
             if (d.loot != null) continue;
-            boolean ok = d.stack.getItem() == net.minecraft.init.Items.flint;
+            boolean ok = d.stack.getItem() == Items.flint;
             for (String m : keep)
                 ok |= Stacks.exists("ore:rawOre" + m) && Stacks.matches(d.stack, Stacks.resolve("ore:rawOre" + m, 1))
                     || Stacks.exists("ore:crushedPurified" + m)
@@ -377,7 +376,7 @@ public final class GapSelfTest {
                 .append(", ");
         }
         int owVeins = 0;
-        for (gregtech.common.WorldgenGTOreLayer v : gregtech.common.WorldgenGTOreLayer.sList)
+        for (WorldgenGTOreLayer v : WorldgenGTOreLayer.sList)
             if (WorldgenPools.inDim(v, "Overworld") && !WorldgenPools.sandVein(v)
                 && WorldgenPools.rawOre(v.mPrimary) != null) owVeins++;
         c.check(
@@ -434,10 +433,10 @@ public final class GapSelfTest {
 
     // ---------------------------------------------------------------- soul sand, surfaces, ender lily
 
-    private static void soulSand(PoolSelfTest.Check c) {
+    private static void soulSand(Check c) {
         DropTable soul = table(SieveRegistry.SOUL_SAND_TABLE);
         c.check(
-            "soul sand pool (lava): nether wart + glow flower seeds + Natura Nether saplings (String)",
+            "soul sand pool (lava): nether wart + glow flower seeds + Natura Nether saplings (Flint)",
             soul != null && soul.fluid == FluidRegistry.LAVA
                 && SieveRegistry.find(new ItemStack(Blocks.soul_sand), FluidRegistry.LAVA) == soul
                 && has(soul, new ItemStack(Items.nether_wart), ItemMesh.FLINT)
@@ -454,28 +453,25 @@ public final class GapSelfTest {
         GTNHNihilo.LOG.info("[gaps] soul sand pool: {}", names);
     }
 
-    private static void surfaces(PoolSelfTest.Check c) {
+    private static void surfaces(Check c) {
         ItemStack moon = new ItemStack(SkyContent.crushed, 1, 2), mars = new ItemStack(SkyContent.crushed, 1, 3);
         boolean met = SifterSelfTest.sifts(moon, "ore:rawOreMeteoricIron") != null
             || SifterSelfTest.sifts(moon, "GalacticraftCore:item.meteoricIronRaw") != null;
         c.check("Sifter: crushed moon stone gives raw meteoric iron (GC meteors fall into the void)", met, "");
-        boolean gcMars = cpw.mods.fml.common.Loader.isModLoaded("GalacticraftMars");
+        boolean gcMars = Loader.isModLoaded("GalacticraftMars");
         int eggs = 0;
-        for (SifterVeins.Row r : SifterVeins.ROWS)
-            if (gregtech.api.util.GTUtility.areStacksEqual(r.recipe.mInputs[0], mars))
-                for (ItemStack o : r.recipe.mOutputs) if (o.getUnlocalizedName()
-                    .toLowerCase()
-                    .contains("slimeling")) eggs++;
+        for (SifterVeins.Row r : SifterVeins.ROWS) if (GTUtility.areStacksEqual(r.recipe.mInputs[0], mars))
+            for (ItemStack o : r.recipe.mOutputs) if (o.getUnlocalizedName()
+                .toLowerCase()
+                .contains("slimeling")) eggs++;
         c.check(
             "Sifter: crushed mars stone gives slimeling eggs, red/blue/yellow (Mars caves)",
             !gcMars || eggs == 3,
             eggs + " eggs" + (gcMars ? "" : ", no Galacticraft Mars"));
     }
 
-    private static void enderLily(PoolSelfTest.Check c) {
-        ItemStack lily = Stacks.exists("ExtraUtilities:plant/ender_lilly")
-            ? Stacks.resolve("ExtraUtilities:plant/ender_lilly", 1)
-            : null;
+    private static void enderLily(Check c) {
+        ItemStack lily = Stacks.first("ExtraUtilities:plant/ender_lilly");
         if (lily == null) {
             c.check(
                 "ender lily: turned off in this pack (ExtraUtilities EnderLilyEnabled=false), nothing to source",
@@ -501,7 +497,7 @@ public final class GapSelfTest {
             StringBuilder sb = new StringBuilder();
             for (WeightedRandomChestContent e : es) {
                 if (e.theItemId == null || e.theItemId.getItem() == null) continue;
-                String id = net.minecraft.item.Item.itemRegistry.getNameForObject(e.theItemId.getItem());
+                String id = Item.itemRegistry.getNameForObject(e.theItemId.getItem());
                 sb.append(id)
                     .append('@')
                     .append(e.theItemId.getItemDamage())
@@ -536,12 +532,7 @@ public final class GapSelfTest {
             ItemStack out = ((IRecipe) o).getRecipeOutput();
             if (out == null || !Stacks.matches(target, out)) continue;
             StringBuilder in = new StringBuilder();
-            Object[] ins = o instanceof net.minecraft.item.crafting.ShapedRecipes s ? s.recipeItems
-                : o instanceof net.minecraftforge.oredict.ShapedOreRecipe s ? s.getInput()
-                    : o instanceof net.minecraft.item.crafting.ShapelessRecipes s ? s.recipeItems.toArray()
-                        : o instanceof net.minecraftforge.oredict.ShapelessOreRecipe s ? s.getInput()
-                            .toArray() : new Object[0];
-            for (Object x : ins) if (x instanceof ItemStack st) in.append(safeName(st))
+            for (Object x : Tools.ingredients(o)) if (x instanceof ItemStack st) in.append(safeName(st))
                 .append(',');
             else if (x instanceof List<?>l && !l.isEmpty() && l.get(0) instanceof ItemStack st) in.append(safeName(st))
                 .append("(ore),");
@@ -552,7 +543,7 @@ public final class GapSelfTest {
         for (Object o : FurnaceRecipes.smelting()
             .getSmeltingList()
             .entrySet()) {
-            java.util.Map.Entry<?, ?> e = (java.util.Map.Entry<?, ?>) o;
+            Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
             if (Stacks.matches(target, (ItemStack) e.getValue()))
                 found.add("smelting " + safeName((ItemStack) e.getKey()));
         }

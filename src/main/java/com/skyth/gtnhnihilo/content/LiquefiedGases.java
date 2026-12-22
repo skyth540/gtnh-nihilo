@@ -1,9 +1,11 @@
 package com.skyth.gtnhnihilo.content;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import net.minecraft.util.IIcon;
+import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
@@ -40,8 +42,6 @@ public final class LiquefiedGases {
 
     /** preInit, before the fluid blocks and buckets: a liquid for every gaseous signature fluid. */
     public static void preInit() {
-        LIQUID.clear();
-        OURS.clear();
         for (StoneGenTable.Row r : StoneGenTable.allRows()) for (String n : r.catalysts) {
             if (LIQUID.containsKey(n)) continue;
             Fluid gas = FluidRegistry.getFluid(n);
@@ -63,7 +63,7 @@ public final class LiquefiedGases {
 
                     @Override
                     public String getLocalizedName(FluidStack stack) {
-                        return net.minecraft.util.StatCollector.translateToLocalFormatted(
+                        return StatCollector.translateToLocalFormatted(
                             "gtnhnihilo.fluid.liquefied",
                             gas.getLocalizedName(new FluidStack(gas, 1000)));
                     }
@@ -90,29 +90,7 @@ public final class LiquefiedGases {
     }
 
     public static Map<String, String> all() {
-        return java.util.Collections.unmodifiableMap(LIQUID);
-    }
-
-    /**
-     * Gases used to get a world block of ours ("gtnhnihilo:fluid_methane"); worlds saved then still list them. Each
-     * becomes its liquid's block (and item), or is dropped if the liquid has none, so old worlds load without a prompt.
-     */
-    public static void remap(cpw.mods.fml.common.event.FMLMissingMappingsEvent e) {
-        for (cpw.mods.fml.common.event.FMLMissingMappingsEvent.MissingMapping m : e.get()) {
-            for (Map.Entry<String, String> x : LIQUID.entrySet()) {
-                if (!m.name.equals(
-                    "gtnhnihilo:fluid_" + x.getKey()
-                        .replaceAll("[^a-zA-Z0-9_]", "_")))
-                    continue;
-                Fluid l = FluidRegistry.getFluid(x.getValue());
-                net.minecraft.block.Block b = l == null ? null : l.getBlock();
-                net.minecraft.item.Item i = b == null ? null : net.minecraft.item.Item.getItemFromBlock(b);
-                if (m.type == cpw.mods.fml.common.registry.GameRegistry.Type.BLOCK && b != null) m.remap(b);
-                else if (m.type == cpw.mods.fml.common.registry.GameRegistry.Type.ITEM && i != null) m.remap(i);
-                else m.ignore();
-                break;
-            }
-        }
+        return Collections.unmodifiableMap(LIQUID);
     }
 
     /** postInit: Vacuum Freezer recipes, gas -> liquid, unless GT has one already. */

@@ -17,7 +17,7 @@ categories:
 
 <ItemImage id="gtnhnihilo:node_seed" scale="3" align="right" />
 
-A Node Seed plants a small aura node with exactly the aspects you choose. Research: <ResearchLink id="NIHILO_NODE_SEED">Node Seed</ResearchLink>, after Infusion and Thaumium.
+Plants a small aura node with the aspects you choose. Research: <ResearchLink id="NIHILO_NODE_SEED">Node Seed</ResearchLink>
 
 ## Choosing the aspects
 
@@ -25,6 +25,4 @@ Put 1 to 8 phials of essentia, one aspect each, on the pedestals with the rest o
 
 ## Planting it
 
-Right-click any block. The node appears in the air beside the face you clicked. It is a normal **pale** node and recharges slowly.
-
-It won't plant into a block that isn't air, and it never replaces a node.
+Right-click a block. The node appears in the air beside it. It is a **pale** node and recharges slowly.

@@ -1,0 +1,197 @@
+package com.skyth.gtnhnihilo;
+
+import static com.skyth.gtnhnihilo.SelfTest.*;
+
+import java.util.List;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.FluidStack;
+
+import com.skyth.gtnhnihilo.voidmine.MTEVoidExcavator;
+import com.skyth.gtnhnihilo.voidmine.MTEVoidExtractor;
+import com.skyth.gtnhnihilo.voidmine.MTEVoidPump;
+import com.skyth.gtnhnihilo.voidmine.SkyVoid;
+import com.skyth.gtnhnihilo.voidmine.VoidTables;
+
+import gregtech.api.GregTechAPI;
+import gregtech.api.enums.ItemList;
+import gregtech.api.enums.OrePrefixes;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.implementations.MTEHatchOutput;
+import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
+import gregtech.api.objects.GTUOFluid;
+import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.util.GTOreDictUnificator;
+import gregtech.api.util.GTRecipe;
+import gregtech.api.util.GTUtility;
+
+/** Void Extractor, Pump and Excavator: registered, recipes, GT tables read, short powered runs in the Overworld. */
+final class VoidMachineSelfTest {
+
+    private VoidMachineSelfTest() {}
+
+    static void testVoidMachines(WorldServer w, EntityPlayer p, int x, int y, int z) {
+        IMetaTileEntity[] mtes = GregTechAPI.METATILEENTITIES;
+        int id0 = SkyVoid.ID_EXTRACTOR_LV;
+        check(
+            "void machine IDs registered to GTNHNihilo",
+            mtes[id0] instanceof MTEVoidExtractor && mtes[id0 + 3] instanceof MTEVoidExtractor
+                && mtes[SkyVoid.ID_PUMP] instanceof MTEVoidPump
+                && mtes[SkyVoid.ID_EXCAVATOR] instanceof MTEVoidExcavator,
+            "");
+        boolean extractorRecipes = true;
+        for (int t = 1; t <= 4; t++) extractorRecipes &= hasCraftingRecipe(SkyVoid.extractors[t]);
+        check("crafting recipes for LV-EV Void Extractors", extractorRecipes, "");
+        Item machines = SkyVoid.pump.getItem();
+        int pumpRecipes = 0, excavatorRecipes = 0;
+        for (GTRecipe r : RecipeMaps.assemblerRecipes.getAllRecipes())
+            for (ItemStack o : r.mOutputs) if (o != null && o.getItem() == machines) {
+                if (o.getItemDamage() == SkyVoid.ID_PUMP) pumpRecipes++;
+                if (o.getItemDamage() == SkyVoid.ID_EXCAVATOR) excavatorRecipes++;
+            }
+        check(
+            "Assembler recipes for Void Pump + Void Excavator controllers",
+            pumpRecipes == 1 && excavatorRecipes == 1,
+            "pump=" + pumpRecipes + " excavator=" + excavatorRecipes);
+
+        VoidTables.OreTable ores = VoidTables.oreTable(w);
+        int raw = 0;
+        if (ores != null) for (ItemStack s : ores.stacks) if (GTOreDictUnificator.getAssociation(s) != null
+            && GTOreDictUnificator.getAssociation(s).mPrefix == OrePrefixes.rawOre) raw++;
+        check(
+            "Overworld ore table = GT Void Miner table, as Raw Ore",
+            ores != null && ores.rocketTier == 0 && raw > 10 && raw * 2 > ores.stacks.size(),
+            ores == null ? "no table for " + VoidTables.dimName(w)
+                : raw + " raw of " + ores.stacks.size() + " entries");
+        List<GTUOFluid> fluids = VoidTables.pumpFluids(VoidTables.uoDimension(w));
+        check("Overworld has GT underground fluids for the Void Pump", fluids.size() >= 3, fluids.size() + " fluids");
+        check(
+            "NEI void pages filled",
+            SkyVoid.VOID_ORES.getAllRecipes()
+                .size() >= 5
+                && SkyVoid.VOID_FLUIDS.getAllRecipes()
+                    .size() >= 10,
+            "ores=" + SkyVoid.VOID_ORES.getAllRecipes()
+                .size()
+                + " fluids="
+                + SkyVoid.VOID_FLUIDS.getAllRecipes()
+                    .size());
+
+        for (int dx = -2; dx <= 12; dx++)
+            for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 3; dz++) w.setBlockToAir(x + dx, y + dy, z + dz);
+
+        // LV Void Extractor, powered by hand: one Raw Ore every 10 s
+        IGregTechTileEntity ex = placeMachine(w, p, SkyVoid.extractors[1], x, y, z);
+        int got = 0;
+        for (int t = 0; t < 1300 && got == 0; t++) {
+            ex.increaseStoredEnergyUnits(32, true);
+            tickAll(1, ex);
+            for (int i = 0; i < ex.getSizeInventory(); i++) {
+                ItemStack s = ex.getStackInSlot(i);
+                if (s != null && ores != null)
+                    for (ItemStack o : ores.stacks) if (GTUtility.areStacksEqual(s, o)) got += s.stackSize;
+            }
+        }
+        check("LV Void Extractor makes Raw Ore in the Overworld", got > 0, got + " ores");
+
+        // Void Pump: solid steel cube, MV energy above, output hatch below, maintenance beside; circuit 1
+        IGregTechTileEntity pc = placeMachine(w, p, SkyVoid.pump, x + 5, y, z);
+        MTEVoidPump pump = (MTEVoidPump) pc.getMetaTileEntity();
+        pump.construct(SkyVoid.pump, false);
+        IGregTechTileEntity pe = placeMachine(w, p, ItemList.Hatch_Energy_MV.get(1L), x + 5, y + 1, z);
+        IGregTechTileEntity po = placeMachine(w, p, ItemList.Hatch_Output_MV.get(1L), x + 5, y - 1, z);
+        IGregTechTileEntity pm = placeMachine(w, p, ItemList.Hatch_Maintenance.get(1L), x + 6, y, z);
+        pc.setInventorySlotContents(pump.getControllerSlotIndex(), GTUtility.getIntegratedCircuit(1));
+        int pumped = 0;
+        for (int t = 0; t < 400 && pumped == 0; t++) {
+            pe.increaseStoredEnergyUnits(512, true);
+            fixMaintenance(pump);
+            tickAll(1, pc, pe, po, pm);
+            FluidStack f = ((MTEHatchOutput) po.getMetaTileEntity()).getFluid();
+            if (f != null) pumped = f.amount;
+        }
+        check(
+            "Void Pump forms and pumps fluid #1 in the Overworld",
+            pump.mMachine && pumped > 0,
+            "formed=" + pump.mMachine
+                + " "
+                + mbState(pump)
+                + " pumped="
+                + pumped
+                + "L ("
+                + (fluids.isEmpty() ? "?" : fluids.get(0).Registry)
+                + ")");
+
+        // Void Excavator: robust tungstensteel cube, IV energy above, output bus below, maintenance beside
+        IGregTechTileEntity xc = placeMachine(w, p, SkyVoid.excavator, x + 10, y, z);
+        MTEVoidExcavator exc = (MTEVoidExcavator) xc.getMetaTileEntity();
+        exc.construct(SkyVoid.excavator, false);
+        IGregTechTileEntity xe = placeMachine(w, p, ItemList.Hatch_Energy_IV.get(1L), x + 10, y + 1, z);
+        IGregTechTileEntity xo = placeMachine(w, p, ItemList.Hatch_Output_Bus_IV.get(1L), x + 10, y - 1, z);
+        IGregTechTileEntity xm = placeMachine(w, p, ItemList.Hatch_Maintenance.get(1L), x + 11, y, z);
+        int dug = 0;
+        for (int t = 0; t < 900 && dug == 0; t++) {
+            xe.increaseStoredEnergyUnits(16384, true);
+            fixMaintenance(exc);
+            tickAll(1, xc, xe, xo, xm);
+            for (int i = 0; i < xo.getSizeInventory(); i++) {
+                ItemStack s = xo.getStackInSlot(i);
+                if (s != null) dug += s.stackSize;
+            }
+        }
+        check(
+            "Void Excavator forms and digs " + MTEVoidExcavator.ORES_PER_CYCLE + " ores",
+            exc.mMachine && dug == MTEVoidExcavator.ORES_PER_CYCLE,
+            "formed=" + exc.mMachine + " dug=" + dug + " " + mbState(exc));
+    }
+
+    private static IGregTechTileEntity placeMachine(WorldServer w, EntityPlayer p, ItemStack stack, int x, int y,
+        int z) {
+        ((ItemBlock) stack.getItem()).placeBlockAt(stack.copy(), p, w, x, y, z, 1, 0.5f, 0.5f, 0.5f, 0);
+        IGregTechTileEntity te = (IGregTechTileEntity) w.getTileEntity(x, y, z);
+        te.setFrontFacing(ForgeDirection.NORTH);
+        return te;
+    }
+
+    private static void tickAll(int ticks, IGregTechTileEntity... tes) {
+        for (int t = 0; t < ticks; t++) for (IGregTechTileEntity te : tes) ((TileEntity) te).updateEntity();
+    }
+
+    /** What a player does with their tools on a new multiblock: fix all six maintenance problems, switch it on. */
+    private static void fixMaintenance(MTEMultiBlockBase m) {
+        m.mWrench = m.mScrewdriver = m.mSoftMallet = m.mHardHammer = m.mSolderingTool = m.mCrowbar = true;
+        m.getBaseMetaTileEntity()
+            .enableWorking();
+    }
+
+    private static String mbState(MTEMultiBlockBase m) {
+        return "[check=" + (m.getCheckRecipeResult() == null ? "null"
+            : m.getCheckRecipeResult()
+                .getID())
+            + " repair="
+            + m.getRepairStatus()
+            + "/"
+            + m.getIdealStatus()
+            + " progress="
+            + m.mProgresstime
+            + "/"
+            + m.mMaxProgresstime
+            + " eu="
+            + m.getBaseMetaTileEntity()
+                .getStoredEU()
+            + " active="
+            + m.getBaseMetaTileEntity()
+                .isActive()
+            + " allowed="
+            + m.getBaseMetaTileEntity()
+                .isAllowedToWork()
+            + "]";
+    }
+}

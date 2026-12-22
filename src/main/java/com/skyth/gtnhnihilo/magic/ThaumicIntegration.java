@@ -1,13 +1,13 @@
 package com.skyth.gtnhnihilo.magic;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 
@@ -24,6 +24,7 @@ import gregtech.api.util.GTOreDictUnificator;
 import thaumcraft.api.ThaumcraftApi;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
+import thaumcraft.api.aspects.IEssentiaContainerItem;
 import thaumcraft.api.crafting.CrucibleRecipe;
 import thaumcraft.api.crafting.InfusionRecipe;
 import thaumcraft.api.research.ResearchCategories;
@@ -36,8 +37,7 @@ import thaumcraft.api.research.ResearchPage;
  * <li><b>NIHILO_VOID</b> (free): Thaumaturgy in the Void, a guide to where every early magic resource comes from in a
  * void world, and what the other magic mods add here.</li>
  * <li><b>NIHILO_SOILS</b> (after the Crucible): mycelium, podzol and quicksand. Witchery's Book of Biomes needs all
- * three
- * (GTNH recipe) and the void generates none of them.</li>
+ * three (GTNH recipe) and the void generates none of them.</li>
  * <li><b>NIHILO_TAINT</b> (after Thaumium): tainted goo and tendrils. Forbidden Magic and Tainted Magic use them, and
  * the only source was killing taint mobs in a tainted biome, which nobody should have to grow on their only island.
  * Brewed from Praecantatio + Perditio (what Vitium is made of), so it needs no Vitium source.</li>
@@ -70,9 +70,10 @@ public final class ThaumicIntegration {
     static void init() {
         CRUCIBLE.clear();
         INFUSION.clear();
+        taggedItems = 0;
         ResearchCategories.registerCategory(
             CATEGORY,
-            new ResourceLocation("gtnhnihilo", "textures/items/mesh_steel.png"),
+            new ResourceLocation("gtnhnihilo", "textures/items/mesh_bronze.png"),
             new ResourceLocation("thaumcraft", "textures/gui/gui_researchback.png"));
 
         ItemStack icon = SkyContent.dust != null ? new ItemStack(SkyContent.dust) : new ItemStack(Blocks.gravel);
@@ -271,8 +272,8 @@ public final class ThaumicIntegration {
     private static void graft(List<ResearchPage> pages, String name, int meta, ItemStack center, ItemStack[] parts,
         AspectList aspects) {
         ItemStack out = tfSapling(meta);
-        for (ItemStack p : parts) if (p == null) out = null;
-        if (out == null) {
+        if (out == null || Arrays.asList(parts)
+            .contains(null)) {
             GTNHNihilo.LOG.warn("Thaumcraft: {} skipped (item missing)", name);
             return;
         }
@@ -285,8 +286,7 @@ public final class ThaumicIntegration {
 
     public static ItemStack phial(Aspect a) {
         ItemStack p = Stacks.resolve("Thaumcraft:ItemEssence@1", 1);
-        if (p == null || a == null || !(p.getItem() instanceof thaumcraft.api.aspects.IEssentiaContainerItem c))
-            return null;
+        if (p == null || a == null || !(p.getItem() instanceof IEssentiaContainerItem c)) return null;
         c.setAspects(p, new AspectList().add(a, 8));
         return p;
     }
@@ -345,8 +345,8 @@ public final class ThaumicIntegration {
             fire = GTOreDictUnificator.get(OrePrefixes.dust, Materials.InfusedFire, 1);
         ItemStack out = new ItemStack(SkyLiving.shrine);
         ItemStack[] parts = { rbm, earth, greatwood, water, rbm, air, silverwood, fire };
-        for (ItemStack p : parts) if (p == null) pedestal = null;
-        if (pedestal == null) {
+        if (pedestal == null || Arrays.asList(parts)
+            .contains(null)) {
             GTNHNihilo.LOG.warn("Thaumcraft: Biome Shrine skipped (item missing)");
             return;
         }
@@ -376,7 +376,6 @@ public final class ThaumicIntegration {
     // ---- Aspects on GTNH Nihilo items: scannable, and Dust feeds the Alchemical Furnace ----
 
     private static void aspects() {
-        taggedItems = 0;
         if (SkyContent.dust != null) tag(new ItemStack(SkyContent.dust), Aspect.EARTH, 1, Aspect.ENTROPY, 1);
         if (SkyContent.reclamationBoneMeal != null) tag(
             new ItemStack(SkyContent.reclamationBoneMeal),
@@ -391,8 +390,7 @@ public final class ThaumicIntegration {
         if (SkyContent.mesh != null) {
             tag(new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING), Aspect.CLOTH, 1, Aspect.TRAP, 1);
             tag(new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT), Aspect.EARTH, 1, Aspect.TRAP, 1);
-            for (int t = ItemMesh.BRONZE; t <= ItemMesh.MAX_TIER; t++) if (!ItemMesh.retired(t))
-                tag(new ItemStack(SkyContent.mesh, 1, t), Aspect.METAL, 2, Aspect.TRAP, 2, Aspect.ORDER, 1);
+            tag(new ItemStack(SkyContent.mesh, 1, ItemMesh.BRONZE), Aspect.METAL, 2, Aspect.TRAP, 2, Aspect.ORDER, 1);
         }
         if (SkyContent.sluice != null) {
             tag(new ItemStack(SkyContent.sluice, 1, 0), Aspect.TREE, 4, Aspect.WATER, 2, Aspect.MOTION, 2);
@@ -406,18 +404,6 @@ public final class ThaumicIntegration {
                 2,
                 Aspect.MECHANISM,
                 1);
-            for (int t = com.skyth.gtnhnihilo.content.SluiceTier.STEEL; t
-                < com.skyth.gtnhnihilo.content.SluiceTier.COUNT; t++)
-                if (!com.skyth.gtnhnihilo.content.SluiceTier.retired(t)) tag(
-                    SkyContent.sluiceStack(t),
-                    Aspect.METAL,
-                    6,
-                    Aspect.WATER,
-                    2,
-                    Aspect.MOTION,
-                    2,
-                    Aspect.MECHANISM,
-                    2);
         }
         if (SkyContent.barrel != null) {
             tag(new ItemStack(SkyContent.barrel, 1, 0), Aspect.TREE, 4, Aspect.VOID, 2);
@@ -428,13 +414,12 @@ public final class ThaumicIntegration {
             tag(new ItemStack(SkyContent.crucible, 1, 1), Aspect.EARTH, 3, Aspect.FIRE, 2, Aspect.VOID, 1);
             tag(new ItemStack(SkyContent.crucible, 1, 2), Aspect.EARTH, 3, Aspect.WATER, 1);
         }
-        if (SkyLiving.biomeCatalyst != null) for (int i = 0; i < ItemBiomeCatalyst.NAMES.length; i++)
-            tag(new ItemStack(SkyLiving.biomeCatalyst, 1, i), Aspect.EXCHANGE, 2, Aspect.PLANT, 2, Aspect.EARTH, 1);
+        if (SkyLiving.biomeCatalyst != null)
+            for (int i = 0; i < ItemBiomeCatalyst.NAMES.length; i++) if (ItemBiomeCatalyst.exists(i))
+                tag(new ItemStack(SkyLiving.biomeCatalyst, 1, i), Aspect.EXCHANGE, 2, Aspect.PLANT, 2, Aspect.EARTH, 1);
     }
 
     private static void tag(ItemStack stack, Object... aspectAmount) {
-        Item item = stack.getItem();
-        if (item == null) return;
         ThaumcraftApi.registerObjectTag(stack, al(aspectAmount));
         taggedItems++;
     }

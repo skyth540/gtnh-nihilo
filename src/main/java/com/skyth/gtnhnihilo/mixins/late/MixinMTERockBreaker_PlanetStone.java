@@ -1,5 +1,7 @@
 package com.skyth.gtnhnihilo.mixins.late;
 
+import java.lang.reflect.Field;
+
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 
@@ -16,7 +18,7 @@ import gregtech.common.tileentities.machines.basic.MTERockBreaker;
 @Mixin(value = MTERockBreaker.class, remap = false)
 public abstract class MixinMTERockBreaker_PlanetStone {
 
-    private static java.lang.reflect.Field gtnhnihilo$output;
+    private static Field gtnhnihilo$output;
 
     @Redirect(
         method = "checkRecipe",

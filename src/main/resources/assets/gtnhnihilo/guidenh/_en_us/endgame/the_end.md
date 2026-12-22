@@ -16,17 +16,13 @@ bindings:
 
 ## Getting there
 
-There are no strongholds, so you build the portal yourself from End Portal Frames.
+There are no strongholds. Build the portal from End Portal Frames.
 
-End stone comes from an HV Chemical Reactor before you have been to the End.
-
-Once you are there, make it from lava and [Chorus Juice](../stone_generation/stone_generation.md).
+Your first end stone comes from an HV Chemical Reactor. In the End, make it from lava and [Chorus Juice](../stone_generation/stone_generation.md).
 
 ## What is there
 
-The End is void, but its bosses still spawn:
-
-- **The Ender Dragon** spawns over 0, 0 as usual. Killing it builds the exit portal and the egg.
-- **Draconic Evolution's chaos islands** still generate, with their crystals and the Chaos Guardian. GregTech's Chaos Locator finds them.
+- **The Ender Dragon** spawns over 0, 0. Killing it builds the exit portal and the egg.
+- **Draconic Evolution's chaos islands** generate, with the Chaos Guardian. GregTech's Chaos Locator finds them.
 
 End Powder, Endium, Instability Orbs and the End's ores come out of [Crushed End Stone](../sifting/crushed_blocks.md) in an HV Sifter ([Sifter Veins](../sifting/sifter_veins.md)). Hardcore Ender Expansion mobs come from the [Genesis Chamber](../living/genesis_chamber.md).

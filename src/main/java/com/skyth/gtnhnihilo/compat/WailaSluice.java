@@ -9,6 +9,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.skyth.gtnhnihilo.content.BlockSluice;
@@ -19,7 +20,7 @@ import mcp.mobius.waila.api.IWailaDataAccessor;
 import mcp.mobius.waila.api.IWailaDataProvider;
 import mcp.mobius.waila.api.IWailaRegistrar;
 
-/** Waila: what is inside a sluice (mesh, the batch being washed, the queue, the filter and held results). */
+/** Waila: what is inside a sluice (mesh, the batch being washed, the queue and held results). */
 public final class WailaSluice implements IWailaDataProvider {
 
     /** Called by Waila (IMC "register"). */
@@ -55,7 +56,7 @@ public final class WailaSluice implements IWailaDataProvider {
             t = new NBTTagCompound();
             s.writeToNBT(t);
         }
-        ItemStack mesh = read(t, "mesh"), contents = read(t, "contents"), filter = read(t, "filter");
+        ItemStack mesh = read(t, "mesh"), contents = read(t, "contents");
         tip.add(
             mesh == null ? EnumChatFormatting.RED + tr("gtnhnihilo.waila.no_mesh")
                 : tr("gtnhnihilo.waila.mesh", mesh.getDisplayName()));
@@ -70,7 +71,6 @@ public final class WailaSluice implements IWailaDataProvider {
         for (int i = 1; i < 32; i++) add(queued, read(t, "in" + i));
         for (Map.Entry<String, Integer> e : queued.entrySet())
             tip.add(tr("gtnhnihilo.waila.queued", e.getValue(), e.getKey()));
-        if (filter != null) tip.add(tr("gtnhnihilo.waila.filter", filter.getDisplayName()));
         Map<String, Integer> held = new LinkedHashMap<>();
         for (int i = 0; i < 32; i++) add(held, read(t, "out" + i));
         for (Map.Entry<String, Integer> e : held.entrySet())
@@ -78,7 +78,7 @@ public final class WailaSluice implements IWailaDataProvider {
         return tip;
     }
 
-    private static ItemStack read(NBTTagCompound t, String key) {
+    static ItemStack read(NBTTagCompound t, String key) {
         return t.hasKey(key) ? ItemStack.loadItemStackFromNBT(t.getCompoundTag(key)) : null;
     }
 
@@ -87,7 +87,7 @@ public final class WailaSluice implements IWailaDataProvider {
     }
 
     static String tr(String key, Object... args) {
-        return net.minecraft.util.StatCollector.translateToLocalFormatted(key, args);
+        return StatCollector.translateToLocalFormatted(key, args);
     }
 
     @Override

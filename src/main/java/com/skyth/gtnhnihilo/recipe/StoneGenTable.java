@@ -2,11 +2,11 @@ package com.skyth.gtnhnihilo.recipe;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
@@ -14,6 +14,7 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 
 import com.skyth.gtnhnihilo.Config;
+import com.skyth.gtnhnihilo.content.LiquefiedGases;
 import com.skyth.gtnhnihilo.world.PlanetStones;
 
 /**
@@ -78,8 +79,8 @@ public final class StoneGenTable {
 
         /** {@link #source} for NEI, plus the Vacuum Freezer step for a gas. */
         public String sourceText() {
-            for (String n : catalysts) if (com.skyth.gtnhnihilo.content.LiquefiedGases.liquefied(n))
-                return source + ", liquefied in a Vacuum Freezer";
+            for (String n : catalysts)
+                if (LiquefiedGases.liquefied(n)) return source + ", liquefied in a Vacuum Freezer";
             return source;
         }
 
@@ -87,24 +88,14 @@ public final class StoneGenTable {
             return perBucket <= 0;
         }
 
-        /**
-         * The signature fluid is a gas: no bucket holds it and nothing places it, so it only works in the Stone Barrel
-         * (filled from cells or pipes), whatever {@link Config#planetStoneBarrel} says.
-         */
-        public boolean gas() {
-            List<Fluid> l = catalystFluids();
-            for (Fluid f : l) if (!f.isGaseous()) return false;
-            return !l.isEmpty();
-        }
-
-        /** Formed in the world by this mod: rows that say so, gases excepted. */
+        /** Formed in the world by this mod. */
         public boolean formsInWorld() {
-            return inWorld && !gas();
+            return inWorld;
         }
 
         /** The Stone Barrel makes this row's stone. */
         public boolean inBarrel() {
-            return barrel && (body() == null || Config.planetStoneBarrel || gas());
+            return barrel && (body() == null || Config.planetStoneBarrel);
         }
 
         public Fluid hotFluid() {
@@ -115,7 +106,7 @@ public final class StoneGenTable {
         public List<Fluid> catalystFluids() {
             List<Fluid> l = new ArrayList<>();
             for (String n : catalysts) {
-                Fluid f = FluidRegistry.getFluid(com.skyth.gtnhnihilo.content.LiquefiedGases.signature(n));
+                Fluid f = FluidRegistry.getFluid(LiquefiedGases.signature(n));
                 if (f != null) l.add(f);
             }
             return l;
@@ -123,7 +114,7 @@ public final class StoneGenTable {
 
         public boolean isCatalyst(Fluid f) {
             if (f == null) return false;
-            for (String n : catalysts) if (com.skyth.gtnhnihilo.content.LiquefiedGases.signature(n)
+            for (String n : catalysts) if (LiquefiedGases.signature(n)
                 .equals(f.getName())) return true;
             return false;
         }
@@ -240,7 +231,8 @@ public final class StoneGenTable {
     };
     // spotless:on
 
-    private static final Map<Integer, List<Row>> IN_WORLD = new HashMap<>();
+    /** Rows per dimension id; asked from liquid updates on the client and the server thread. */
+    private static final Map<Integer, List<Row>> IN_WORLD = new ConcurrentHashMap<>();
 
     private StoneGenTable() {}
 
@@ -271,8 +263,8 @@ public final class StoneGenTable {
     public static Row barrelRow(World w, Fluid hot, Fluid catalyst) {
         if (hot == null || catalyst == null) return null;
         for (Row r : ROWS) {
-            if (!r.inBarrel() || !r.enabled() || !r.isCatalyst(catalyst) || r.hotFluid() != hot) continue;
-            if (r.worksIn(w)) return r;
+            // a pipe asks on every fill: the fluids rule out nearly every row, so they go first
+            if (r.isCatalyst(catalyst) && r.hotFluid() == hot && r.enabled() && r.inBarrel() && r.worksIn(w)) return r;
         }
         return null;
     }
@@ -289,13 +281,12 @@ public final class StoneGenTable {
         for (Row r : ROWS) {
             if (!r.inWorld) continue;
             if (!LAVA.equals(r.hot)) s.add(r.hot);
-            for (String c : r.catalysts)
-                if (!"water".equals(c)) s.add(com.skyth.gtnhnihilo.content.LiquefiedGases.signature(c));
+            for (String c : r.catalysts) if (!"water".equals(c)) s.add(LiquefiedGases.signature(c));
         }
         return s;
     }
 
-    /** Only for the self-test / NEI: every row whatever the config. */
+    /** Every row, whatever the config. */
     public static Row[] allRows() {
         return ROWS.clone();
     }

@@ -28,11 +28,7 @@ bindings:
   <ItemImage id="gtnhnihilo:dungeon_beacon:6" scale="2" />
 </Row>
 
-Rocket schematics from Tier 2 to Tier 8 come from boss dungeons, which don't generate in the void. A Dungeon Beacon builds one boss room, with that dungeon's own spawner and treasure chest. Kill the boss for its key and open the chest for the schematic.
-
-## Making one
-
-Each beacon needs **16 of its body's stone dust**. Macerate stone from the [landing platform](../void_world/landing_platforms.md) twice: once to its crushed block, once to dust. The platform gives 9. [Make more stone](../stone_generation/stone_generation.md) for the rest.
+A Dungeon Beacon builds a boss room with its spawner and treasure chest, for the Tier 2 to Tier 8 rocket schematics.
 
 | Beacon | Use on | Boss | Key |
 | --- | --- | --- | --- |
@@ -46,10 +42,10 @@ Each beacon needs **16 of its body's stone dust**. Macerate stone from the [land
 
 ## Using it
 
-Right-click a block on that body. The room is built on the side you clicked (or the way you face, if you click the top or bottom), and you can click the landing platform. Walk in to wake the boss.
+Right-click a block on that body, such as the landing platform. The room is built on the side you clicked, or the way you face if you click the top or bottom.
 
 - The room needs **17 x 12 x 17 blocks of empty space**.
-- No other treasure chest of that kind may be within **117 blocks**: the boss fills the nearest chest within 100 blocks when it dies.
+- No other treasure chest of that kind may be within **117 blocks**: when it dies, the boss may fill any such chest within 100 blocks instead of its own.
 - To fight a beaten boss again, use another beacon on its room's spawner.
 
 The Ceres, Io and Enceladus bosses are hit with their own fireballs.

@@ -20,8 +20,8 @@ import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.FakePlayerFactory;
 
 import com.mojang.authlib.GameProfile;
+import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.Config;
-import com.skyth.gtnhnihilo.living.LivingSelfTest.Check;
 import com.skyth.gtnhnihilo.world.PlanetStones;
 
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -96,9 +96,7 @@ public final class DungeonSelfTest {
             try {
                 TileEntity sp = s.newSpawner();
                 TileEntity ch = s.newChest();
-                int tier = ch.getClass()
-                    .getField("tier")
-                    .getInt(ch);
+                int tier = DungeonBeacons.tier(ch);
                 boolean locked = ch.getClass()
                     .getField("locked")
                     .getBoolean(ch);

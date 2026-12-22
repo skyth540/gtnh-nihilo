@@ -1,6 +1,6 @@
 package com.skyth.gtnhnihilo.recipe;
 
-import java.util.List;
+import java.util.Random;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.item.EntityItem;
@@ -11,6 +11,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+
+import com.skyth.gtnhnihilo.Config;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
@@ -54,14 +56,13 @@ public class PebblingHandler {
             block.stepSound.getBreakSound(),
             0.5f,
             0.8f + world.rand.nextFloat() * 0.4f);
-        player.addExhaustion(com.skyth.gtnhnihilo.Config.pebblingExhaustion); // hard work by hand
+        player.addExhaustion(Config.pebblingExhaustion);
         // jumping while pebbling loosens the ground: twice the odds
         float bonus = !player.onGround || player.motionY > 0.01 ? 2f : 1f;
         // the landing after a jump-pebble thuds, so the player knows the jump bonus worked
         if (bonus > 1f) player.getEntityData()
             .setLong(JUMP_MARK, world.getTotalWorldTime());
-        List<ItemStack> drops = table.roll(world.rand, bonus);
-        for (ItemStack s : drops) {
+        for (ItemStack s : table.roll(world.rand, bonus, 0)) {
             double x = event.x + 0.5, y = event.y + 1.1, z = event.z + 0.5;
             EntityItem e = new EntityItem(world, x, y, z, s);
             toss(e, x, y, z, player);
@@ -73,15 +74,13 @@ public class PebblingHandler {
     /** A quiet far-fall thud where the player lands, only after pebbling in the air. */
     @SubscribeEvent
     public void onFall(LivingFallEvent event) {
-        if (!(event.entityLiving instanceof EntityPlayer)) return;
-        EntityPlayer player = (EntityPlayer) event.entityLiving;
-        if (player.worldObj.isRemote) return;
+        if (!(event.entityLiving instanceof EntityPlayer player) || player.worldObj.isRemote) return;
         NBTTagCompound data = player.getEntityData();
         if (!data.hasKey(JUMP_MARK)) return;
         long since = player.worldObj.getTotalWorldTime() - data.getLong(JUMP_MARK);
         data.removeTag(JUMP_MARK);
         if (since < 0 || since > 40) return; // a jump lasts about 12 ticks
-        java.util.Random r = player.worldObj.rand;
+        Random r = player.worldObj.rand;
         player.worldObj.playSoundEffect(
             player.posX,
             player.boundingBox.minY,
@@ -106,7 +105,7 @@ public class PebblingHandler {
         double reach = 0, fall = 0, v = 0;
         for (int k = 0; k < t; k++) {
             reach += Math.pow(0.98, k);
-            v = (v - 0.04);
+            v -= 0.04;
             fall -= v;
             v *= 0.98;
         }

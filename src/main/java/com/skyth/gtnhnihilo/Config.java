@@ -13,7 +13,7 @@ public class Config {
     public static boolean gridToolRules = true;
     /** Void Extractor, Void Pump, Void Excavator (need sieving: they are built from meshes). */
     public static boolean voidMachines = true;
-    /** Biome Changer and Genesis Chamber (need sieving: Reclamation Bone Meal). */
+    /** Biome Shrine and Genesis Chamber (need sieving: Reclamation Bone Meal). */
     public static boolean livingMachines = true;
     /** Steam Stone Generator and Steam Sluice (the Steam Sluice needs sieving: it washes the sluice pools). */
     public static boolean steamMachines = true;
@@ -124,7 +124,7 @@ public class Config {
             voidMachines,
             "Void Extractor, Void Pump and Void Excavator. Needs sieving.");
         livingMachines = c
-            .getBoolean("livingMachines", M, livingMachines, "Biome Changer and Genesis Chamber. Needs sieving.");
+            .getBoolean("livingMachines", M, livingMachines, "Biome Shrine and Genesis Chamber. Needs sieving.");
         steamMachines = c.getBoolean(
             "steamMachines",
             M,

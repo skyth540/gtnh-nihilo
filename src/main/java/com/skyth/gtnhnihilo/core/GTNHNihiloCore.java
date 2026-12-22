@@ -7,6 +7,7 @@ import java.util.Set;
 
 import com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader;
 
+import cpw.mods.fml.relauncher.FMLLaunchHandler;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 
 /**
@@ -33,7 +34,7 @@ public class GTNHNihiloCore implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("MixinBlockLiquid_StoneGen"); // stone generation by dimension
         mixins.add("MixinBlockFluidBase_StoneGen");
         mixins.add("MixinBlockDynamicLiquid_ShrineWater"); // ring water flows only toward the shrine
-        if (cpw.mods.fml.relauncher.FMLLaunchHandler.side()
+        if (FMLLaunchHandler.side()
             .isClient()) {
             mixins.add("MixinGuiGameOver_DoubleClick"); // void deaths: double click on "Title screen"
             mixins.add("MixinWorld_RitualSky"); // Biome Shrine rituals dim the daylight

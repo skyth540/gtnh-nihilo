@@ -1,104 +1,64 @@
 package com.skyth.gtnhnihilo.living;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityFallingBlock;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.InventoryBasic;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.oredict.OreDictionary;
 
+import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
+import com.gtnewhorizon.structurelib.structure.IItemSource;
+import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
+import com.skyth.gtnhnihilo.Check;
+import com.skyth.gtnhnihilo.content.SkyContent;
+
+import cpw.mods.fml.common.Loader;
+import gregtech.api.enums.GTValues;
 import gregtech.api.enums.Materials;
+import gregtech.api.enums.OrePrefixes;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEBasicMachine;
 import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
+import tconstruct.library.crafting.DryingRackRecipes;
 
 /** Headless checks for the living-world machines, called from SelfTest. */
 public final class LivingSelfTest {
-
-    @FunctionalInterface
-    public interface Check {
-
-        void check(String name, boolean ok, String detail);
-    }
 
     private LivingSelfTest() {}
 
     static void run(WorldServer w, EntityPlayer p, int x, int y, int z, Check c) {
         c.check(
-            "living: MTEs registered",
-            SkyLiving.biomeChanger != null && SkyLiving.genesisChamber != null
-                && SkyLiving.biomeChanger.getItemDamage() == SkyLiving.ID_BIOME_CHANGER
-                && SkyLiving.genesisChamber.getItemDamage() == SkyLiving.ID_GENESIS,
+            "living: Genesis Chamber registered, the Assembler builds it",
+            SkyLiving.genesisChamber.getItemDamage() == SkyLiving.ID_GENESIS && assembles(SkyLiving.genesisChamber),
             "");
-        c.check("living: Assembler builds the Genesis Chamber", assembles(SkyLiving.genesisChamber), "");
-        boolean noMachine = true;
-        for (int t = 1; t <= 5; t++)
-            noMachine &= SkyLiving.BIOME_CHANGERS[t] != null && !assembles(SkyLiving.BIOME_CHANGERS[t]);
-        c.check(
-            "living: the Biome Shrine replaces the Biome Changer (shrine registered, no machine recipes)",
-            SkyLiving.shrine != null && noMachine,
-            "shrine=" + SkyLiving.shrine);
-        if (SkyLiving.shrine != null) shrineWater(w, x + 400, y + 20, z + 400, c);
-        if (cpw.mods.fml.common.Loader.isModLoaded("TConstruct")) deadBushDrying(c);
-        if (SkyLiving.shrine != null && p instanceof net.minecraft.entity.player.EntityPlayerMP mp)
-            shrineHand(w, mp, x + 420, y + 20, z + 400, c);
-        if (SkyLiving.shrine != null && p instanceof net.minecraft.entity.player.EntityPlayerMP mp2)
-            shrineProjector(w, mp2, x + 440, y + 20, z + 400, c);
-        int made = 0;
-        for (int i = 0; i < ItemBiomeCatalyst.NAMES.length; i++) if (!ItemBiomeCatalyst.retired(i)) made++;
-        java.util.Set<Integer> types = new java.util.HashSet<>();
-        int desertRecipes = 0;
-        for (GTRecipe r : RecipeMaps.mixerRecipes.getAllRecipes()) if (r.mOutputs != null && r.mOutputs.length > 0
-            && r.mOutputs[0] != null
-            && r.mOutputs[0].getItem() == SkyLiving.biomeCatalyst) {
-                int t = r.mOutputs[0].getItemDamage();
-                types.add(t);
-                if (t == ItemBiomeCatalyst.DESERT) desertRecipes++;
-            }
-        // the Mixer takes 500 L of each oil for the desert catalyst
-        int desertOils = 0;
-        for (gregtech.api.enums.Materials oil : SkyLiving.DESERT_OILS) {
-            GTRecipe r = RecipeMaps.mixerRecipes.findRecipeQuery()
-                .items(
-                    new ItemStack(net.minecraft.init.Blocks.sand, 64),
-                    new ItemStack(net.minecraft.init.Blocks.sandstone, 64),
-                    new ItemStack(net.minecraft.init.Blocks.cactus, 64),
-                    new ItemStack(net.minecraft.init.Blocks.deadbush, 64),
-                    new ItemStack(com.skyth.gtnhnihilo.content.SkyContent.reclamationBoneMeal, 64),
-                    gregtech.api.util.GTOreDictUnificator
-                        .get(gregtech.api.enums.OrePrefixes.dust, gregtech.api.enums.Materials.InfusedFire, 64),
-                    gregtech.api.util.GTOreDictUnificator
-                        .get(gregtech.api.enums.OrePrefixes.dust, gregtech.api.enums.Materials.InfusedEarth, 64))
-                .fluids(oil.getFluid(1000))
-                .voltage(gregtech.api.enums.GTValues.V[2])
-                .find();
-            if (r != null && r.mOutputs[0].getItem() == SkyLiving.biomeCatalyst
-                && r.mOutputs[0].getItemDamage() == ItemBiomeCatalyst.DESERT) desertOils++;
-        }
-        c.check("living: every biome catalyst has a Mixer recipe", types.size() == made, "types=" + types.size());
-        c.check(
-            "living: the desert catalyst is one Mixer recipe that takes 500 L of any of 5 oils",
-            desertOils == 5 && desertRecipes == 1,
-            "oils=" + desertOils + " recipes=" + desertRecipes);
-        int rituals = 0;
-        for (int i = 0; i < 32; i++) if (BiomeShrine.ring(i) != null) rituals++;
-        c.check(
-            "living: a Biome Shrine ritual (3D NEI page) per catalyst, no flat pages",
-            rituals == made && SkyLiving.BIOME_CHANGER.getAllRecipes()
-                .isEmpty(),
-            "n=" + SkyLiving.BIOME_CHANGER.getAllRecipes()
-                .size());
-
-        BiomeShrine.Kind beachWater = BiomeShrine.ring(ItemBiomeCatalyst.BEACH)[1];
-        c.check(
-            "living: ring water counts while it spreads (flowing source), not as a flowing stream",
-            beachWater.matches(net.minecraft.init.Blocks.water, 0)
-                && beachWater.matches(net.minecraft.init.Blocks.flowing_water, 0)
-                && !beachWater.matches(net.minecraft.init.Blocks.flowing_water, 1),
-            "");
+        if (Loader.isModLoaded("TConstruct")) deadBushDrying(c);
+        if (SkyLiving.shrine != null) shrine(w, (EntityPlayerMP) p, x, y, z, c);
 
         StringBuilder eggs = new StringBuilder();
         boolean eggsOk = SkyLiving.EGGS.size() == 10;
@@ -113,12 +73,66 @@ public final class LivingSelfTest {
                 .getItem() == null) eggsOk = false;
         }
         c.check("living: Genesis Chamber egg recipes", eggsOk, eggs.toString());
-
-        if (SkyLiving.travelToken != null) tokenWalk(p, c);
-        biomeChangerRun(w, p, x, y, z, c);
         genesisRun(w, p, x + 3, y, z, c);
         eggSpawns(w, p, x + 6, y, z, "ender_eye", "chylex.hee.entity.boss.EntityMiniBossEnderEye", c);
         eggSpawns(w, p, x + 9, y, z, "fire_fiend", "chylex.hee.entity.boss.EntityMiniBossFireFiend", c);
+    }
+
+    /** The Biome Shrine, its catalysts and the Token of Travel. */
+    private static void shrine(WorldServer w, EntityPlayerMP p, int x, int y, int z, Check c) {
+        shrineWater(w, x + 400, y + 20, z + 400, c);
+        shrineHand(w, p, x + 420, y + 20, z + 400, c);
+        shrineProjector(w, p, x + 440, y + 20, z + 400, c);
+        int made = 0;
+        for (int i = 0; i < ItemBiomeCatalyst.NAMES.length; i++) if (ItemBiomeCatalyst.exists(i)) made++;
+        Set<Integer> types = new HashSet<>();
+        int desertRecipes = 0;
+        for (GTRecipe r : RecipeMaps.mixerRecipes.getAllRecipes()) if (r.mOutputs != null && r.mOutputs.length > 0
+            && r.mOutputs[0] != null
+            && r.mOutputs[0].getItem() == SkyLiving.biomeCatalyst) {
+                int t = r.mOutputs[0].getItemDamage();
+                types.add(t);
+                if (t == ItemBiomeCatalyst.DESERT) desertRecipes++;
+            }
+        // the Mixer takes 500 L of each oil for the desert catalyst
+        int desertOils = 0;
+        for (Materials oil : SkyLiving.DESERT_OILS) {
+            GTRecipe r = RecipeMaps.mixerRecipes.findRecipeQuery()
+                .items(
+                    new ItemStack(Blocks.sand, 64),
+                    new ItemStack(Blocks.sandstone, 64),
+                    new ItemStack(Blocks.cactus, 64),
+                    new ItemStack(Blocks.deadbush, 64),
+                    new ItemStack(SkyContent.reclamationBoneMeal, 64),
+                    GTOreDictUnificator.get(OrePrefixes.dust, Materials.InfusedFire, 64),
+                    GTOreDictUnificator.get(OrePrefixes.dust, Materials.InfusedEarth, 64))
+                .fluids(oil.getFluid(1000))
+                .voltage(GTValues.V[2])
+                .find();
+            if (r != null && r.mOutputs[0].getItem() == SkyLiving.biomeCatalyst
+                && r.mOutputs[0].getItemDamage() == ItemBiomeCatalyst.DESERT) desertOils++;
+        }
+        c.check("living: every biome catalyst has a Mixer recipe", types.size() == made, "types=" + types.size());
+        c.check(
+            "living: the desert catalyst is one Mixer recipe that takes 500 L of any of 5 oils",
+            desertOils == 5 && desertRecipes == 1,
+            "oils=" + desertOils + " recipes=" + desertRecipes);
+        int rituals = 0;
+        for (int i = 0; i < 32; i++) if (BiomeShrine.ring(i) != null) rituals++;
+        c.check(
+            "living: a Biome Shrine ritual (3D NEI page) per catalyst",
+            rituals == made,
+            "rituals=" + rituals + " catalysts=" + made);
+
+        BiomeShrine.Kind beachWater = BiomeShrine.ring(ItemBiomeCatalyst.BEACH)[1];
+        c.check(
+            "living: ring water counts while it spreads (flowing source), not as a flowing stream",
+            beachWater.matches(Blocks.water, 0) && beachWater.matches(Blocks.flowing_water, 0)
+                && !beachWater.matches(Blocks.flowing_water, 1),
+            "");
+
+        tokenWalk(p, c);
+        ritualRun(w, x, y, z, c);
     }
 
     /** The Genesis Chamber's egg really hatches the mob it names (HEE eggs are HEE's own spawn egg item). */
@@ -135,14 +149,13 @@ public final class LivingSelfTest {
             c.check("living: " + key + " egg hatches", false, "no egg recipe");
             return;
         }
-        w.setBlock(x, y, z, net.minecraft.init.Blocks.stone);
+        w.setBlock(x, y, z, Blocks.stone);
         egg.getItem()
             .onItemUse(egg.copy(), p, w, x, y, z, 1, 0.5f, 1f, 0.5f);
-        net.minecraft.util.AxisAlignedBB box = net.minecraft.util.AxisAlignedBB
-            .getBoundingBox(x - 4, y - 2, z - 4, x + 5, y + 8, z + 5);
-        java.util.List<?> found = w.getEntitiesWithinAABB(type, box);
+        AxisAlignedBB box = AxisAlignedBB.getBoundingBox(x - 4, y - 2, z - 4, x + 5, y + 8, z + 5);
+        List<?> found = w.getEntitiesWithinAABB(type, box);
         c.check("living: " + key + " egg hatches its mini-boss", !found.isEmpty(), found.size() + " spawned");
-        for (Object e : found) ((net.minecraft.entity.Entity) e).setDead();
+        for (Object e : found) ((Entity) e).setDead();
         w.setBlockToAir(x, y, z);
     }
 
@@ -163,7 +176,7 @@ public final class LivingSelfTest {
     private static void tick(IGregTechTileEntity te, int ticks, long eu) {
         for (int t = 0; t < ticks; t++) {
             te.increaseStoredEnergyUnits(eu, true);
-            ((net.minecraft.tileentity.TileEntity) te).updateEntity();
+            ((TileEntity) te).updateEntity();
         }
     }
 
@@ -171,7 +184,7 @@ public final class LivingSelfTest {
     private static void tokenWalk(EntityPlayer p, Check c) {
         ItemStack[] inv = p.inventory.mainInventory;
         ItemStack[] saved = inv.clone();
-        java.util.Arrays.fill(inv, null);
+        Arrays.fill(inv, null);
         ItemStack first = new ItemStack(SkyLiving.travelToken), second = new ItemStack(SkyLiving.travelToken);
         inv[3] = first;
         inv[5] = second;
@@ -221,7 +234,7 @@ public final class LivingSelfTest {
                 + bar);
     }
 
-    private static void biomeChangerRun(WorldServer w, EntityPlayer p, int x, int y, int z, Check c) {
+    private static void ritualRun(WorldServer w, int x, int y, int z, Check c) {
         // the shrine sits in the middle of a chunk so its rings stay inside it
         int sx = (x & ~15) + 8, sz = (z & ~15) + 8;
         int cx = sx >> 4, cz = sz >> 4;
@@ -242,11 +255,10 @@ public final class LivingSelfTest {
         boolean started = t.start(null);
         runRitual(t);
         // let the blocks the lightning threw fly: they vanish in the air and never land
-        net.minecraft.util.AxisAlignedBB sky = net.minecraft.util.AxisAlignedBB
-            .getBoundingBox(sx - 8, y - 4, sz - 8, sx + 9, y + 80, sz + 9);
-        int thrown = w.getEntitiesWithinAABB(net.minecraft.entity.item.EntityFallingBlock.class, sky)
+        AxisAlignedBB sky = AxisAlignedBB.getBoundingBox(sx - 8, y - 4, sz - 8, sx + 9, y + 80, sz + 9);
+        int thrown = w.getEntitiesWithinAABB(EntityFallingBlock.class, sky)
             .size();
-        java.util.List<ThrownBlock> flying = new java.util.ArrayList<>();
+        List<ThrownBlock> flying = new ArrayList<>();
         for (Object o : w.getEntitiesWithinAABB(ThrownBlock.class, sky)) flying.add((ThrownBlock) o);
         double highest = 0;
         for (int k = 0; k < 220; k++) {
@@ -259,7 +271,7 @@ public final class LivingSelfTest {
         int left = 0;
         for (ThrownBlock e : flying) if (!e.isDead) left++;
         left += highest > 250 ? 0 : 100; // they have to get out of sight
-        boolean painted = MTEBiomeChanger.chunkIs(w, cx, cz, target);
+        boolean painted = ChunkBiomes.chunkIs(w, cx, cz, target);
         boolean ringGone = true;
         StringBuilder stayed = new StringBuilder();
         for (int[] q : BiomeShrine.ringPositions(sx, y, sz, 1)) if (!w.isAirBlock(q[0], q[1], q[2])) {
@@ -294,15 +306,15 @@ public final class LivingSelfTest {
 
         // ring rule: half of each block in any order; player-placed leaves (no-decay bit) count
         {
-            java.util.List<int[]> qs = BiomeShrine.ringPositions(sx, y, sz, 1);
+            List<int[]> qs = BiomeShrine.ringPositions(sx, y, sz, 1);
             BiomeShrine.Kind[] k = BiomeShrine.ring(type);
-            java.util.Random rnd = new java.util.Random(3);
-            java.util.List<Boolean> mix = new java.util.ArrayList<>();
+            Random rnd = new Random(3);
+            List<Boolean> mix = new ArrayList<>();
             for (int i = 0; i < qs.size(); i++) mix.add(i < qs.size() / 2);
-            java.util.Collections.shuffle(mix, rnd);
+            Collections.shuffle(mix, rnd);
             for (int i = 0; i < qs.size(); i++) {
                 int[] q = qs.get(i);
-                w.setBlock(q[0], q[1] - 1, q[2], net.minecraft.init.Blocks.stone);
+                w.setBlock(q[0], q[1] - 1, q[2], Blocks.stone);
                 BiomeShrine.Kind kind = k[mix.get(i) ? 0 : 1];
                 w.setBlock(q[0], q[1], q[2], kind.block, Math.max(0, kind.meta) | 4, 2);
             }
@@ -323,7 +335,7 @@ public final class LivingSelfTest {
 
         // one chunk only: a 7x7 ring too and a stack of 64 offered, the shrine takes 8 and changes its own chunk
         for (int i = -1; i <= 1; i++)
-            for (int j = -1; j <= 1; j++) MTEBiomeChanger.setChunkBiome(w, cx + i, cz + j, before);
+            for (int j = -1; j <= 1; j++) ChunkBiomes.setChunkBiome(w, cx + i, cz + j, before);
         ItemStack offered = new ItemStack(SkyLiving.biomeCatalyst, 64, type);
         int took = t.insert(offered);
         for (int r = 1; r <= 2; r++) buildRing(w, sx, y, sz, r, type);
@@ -333,19 +345,18 @@ public final class LivingSelfTest {
         runRitual(t);
         int turned = 0;
         for (int i = -1; i <= 1; i++)
-            for (int j = -1; j <= 1; j++) if (MTEBiomeChanger.chunkIs(w, cx + i, cz + j, target)) turned++;
-        boolean own = MTEBiomeChanger.chunkIs(w, cx, cz, target);
+            for (int j = -1; j <= 1; j++) if (ChunkBiomes.chunkIs(w, cx + i, cz + j, target)) turned++;
+        boolean own = ChunkBiomes.chunkIs(w, cx, cz, target);
         int outerLeft = 0;
         for (int[] q : BiomeShrine.ringPositions(sx, y, sz, 2)) if (!w.isAirBlock(q[0], q[1], q[2])) outerLeft++;
         for (int[] q : BiomeShrine.ringPositions(sx, y, sz, 2)) w.setBlockToAir(q[0], q[1], q[2]);
         // the change wears off: recorded with the biome from before, and back to it once the time is up
         ShrineDecay.Change rec = ShrineDecay.get(w, cx, cz);
-        boolean waits = ShrineDecay.revertExpired(w) == 0 && MTEBiomeChanger.chunkIs(w, cx, cz, target);
+        boolean waits = ShrineDecay.revertExpired(w) == 0 && ChunkBiomes.chunkIs(w, cx, cz, target);
         ShrineDecay.data(w).changes
             .put(ShrineDecay.key(cx, cz), new ShrineDecay.Change(cx, cz, target.biomeID, before.biomeID, 0));
         int back = ShrineDecay.revertExpired(w);
-        boolean reverted = back == 1 && MTEBiomeChanger.chunkIs(w, cx, cz, before)
-            && ShrineDecay.get(w, cx, cz) == null;
+        boolean reverted = back == 1 && ChunkBiomes.chunkIs(w, cx, cz, before) && ShrineDecay.get(w, cx, cz) == null;
         c.check(
             "living: a Biome Shrine change is recorded for 7 days and the chunk goes back to its old biome when it wears off",
             rec != null && rec.original == before.biomeID
@@ -362,7 +373,18 @@ public final class LivingSelfTest {
                 + back
                 + " reverted="
                 + reverted);
-        MTEBiomeChanger.setChunkBiome(w, cx, cz, target); // the checks below expect the ritual's biome
+        // a lasting change (Witchery) made over a shrine's: the next ritual wears off to it, not to the older biome
+        ShrineDecay.record(w, cx, cz, target);
+        ChunkBiomes.setChunkBiome(w, cx, cz, target);
+        ChunkBiomes.setChunkBiome(w, cx, cz, BiomeGenBase.desert);
+        ShrineDecay.record(w, cx, cz, target);
+        ShrineDecay.Change over = ShrineDecay.get(w, cx, cz);
+        c.check(
+            "living: a ritual over a lasting biome change wears off to that biome",
+            over != null && over.original == BiomeGenBase.desert.biomeID,
+            "original=" + (over == null ? -1 : over.original));
+        ShrineDecay.data(w).changes.remove(ShrineDecay.key(cx, cz));
+        ChunkBiomes.setChunkBiome(w, cx, cz, target); // the checks below expect the ritual's biome
         c.check(
             "living: Biome Shrine takes 8 catalysts and changes its own chunk only, an extra 7x7 ring is left alone",
             took == 8 && size == 0 && turned == 1 && own && t.count() == 0 && outerLeft == 24,
@@ -379,7 +401,7 @@ public final class LivingSelfTest {
                 + outerLeft);
         t.takeAll();
         for (int i = -1; i <= 1; i++)
-            for (int j = -1; j <= 1; j++) MTEBiomeChanger.setChunkBiome(w, cx + i, cz + j, before);
+            for (int j = -1; j <= 1; j++) ChunkBiomes.setChunkBiome(w, cx + i, cz + j, before);
 
         // a ring block mined during the charge stops the ritual: no biome change, catalysts all back, ring kept
         t.insert(new ItemStack(SkyLiving.biomeCatalyst, 8, type));
@@ -392,7 +414,7 @@ public final class LivingSelfTest {
         runRitual(t);
         int kept = 0;
         for (int[] q : BiomeShrine.ringPositions(sx, y, sz, 1)) if (!w.isAirBlock(q[0], q[1], q[2])) kept++;
-        boolean unchanged = !MTEBiomeChanger.chunkIs(w, cx, cz, target);
+        boolean unchanged = !ChunkBiomes.chunkIs(w, cx, cz, target);
         c.check(
             "living: a ring block mined mid-ritual stops it, biome unchanged, token and catalysts kept",
             began && !t.busy() && unchanged && t.count() == 8 && kept == 15 && ItemTravelToken.full(t.token),
@@ -411,13 +433,27 @@ public final class LivingSelfTest {
         t.token = ItemTravelToken.charged(); // each ritual eats one
         t.start(null);
         for (int i = 0; i < TileBiomeShrine.CHARGE_TICKS + TileBiomeShrine.TICKS_PER_BLOCK * 4; i++) t.updateEntity();
+        int midway = t.count();
+        NBTTagCompound saved = new NBTTagCompound();
+        t.writeToNBT(saved);
+        TileBiomeShrine loaded = new TileBiomeShrine();
+        loaded.readFromNBT(saved);
+        c.check(
+            "living: a shrine saved during the strikes loads idle, with its token and all 8 catalysts",
+            midway < 8 && !loaded.busy() && loaded.count() == 8 && ItemTravelToken.full(loaded.token),
+            "midway=" + midway + " loaded=" + loaded.count());
+        NBTTagCompound removed = new NBTTagCompound();
+        removed.setTag("catalysts", new ItemStack(SkyLiving.biomeCatalyst, 8, 7).writeToNBT(new NBTTagCompound()));
+        TileBiomeShrine old = new TileBiomeShrine();
+        old.readFromNBT(removed);
+        c.check("living: a shrine drops catalysts of a type that no longer exists", old.count() == 0, "");
         int[] last = BiomeShrine.ringPositions(sx, y, sz, 1)
             .get(15);
         w.setBlockToAir(last[0], last[1], last[2]);
         runRitual(t);
         c.check(
             "living: a ring block mined during the strikes stops it and gives the spent catalysts back",
-            !t.busy() && !MTEBiomeChanger.chunkIs(w, cx, cz, target) && t.count() == 8,
+            !t.busy() && !ChunkBiomes.chunkIs(w, cx, cz, target) && t.count() == 8,
             "busy=" + t.busy() + " left=" + t.count());
         t.takeAll();
         for (int[] q : BiomeShrine.ringPositions(sx, y, sz, 1)) w.setBlockToAir(q[0], q[1], q[2]);
@@ -425,20 +461,20 @@ public final class LivingSelfTest {
         // every catalyst's biome sticks, Ocean (biome id 0) included, and every type has a ring
         StringBuilder bad = new StringBuilder();
         for (int k = 0; k < ItemBiomeCatalyst.NAMES.length; k++) {
-            if (ItemBiomeCatalyst.retired(k)) continue;
+            if (!ItemBiomeCatalyst.exists(k)) continue;
             BiomeGenBase want = ItemBiomeCatalyst.biome(new ItemStack(SkyLiving.biomeCatalyst, 1, k));
-            MTEBiomeChanger.setChunkBiome(w, cx, cz, want);
+            ChunkBiomes.setChunkBiome(w, cx, cz, want);
             BiomeGenBase got = w.getBiomeGenForCoords(sx, sz);
             if (got != want || BiomeShrine.ring(k) == null) bad.append(ItemBiomeCatalyst.NAMES[k])
                 .append(' ');
         }
         c.check("living: every catalyst's biome sticks and has a ring", bad.length() == 0, bad.toString());
-        MTEBiomeChanger.setChunkBiome(w, cx, cz, before);
+        ChunkBiomes.setChunkBiome(w, cx, cz, before);
         w.setBlockToAir(sx, y, sz);
     }
 
     private static TileBiomeShrine shrineAt(WorldServer w, int x, int y, int z) {
-        w.setBlock(x, y - 1, z, net.minecraft.init.Blocks.stone);
+        w.setBlock(x, y - 1, z, Blocks.stone);
         w.setBlock(x, y, z, SkyLiving.shrine);
         return (TileBiomeShrine) w.getTileEntity(x, y, z);
     }
@@ -448,17 +484,16 @@ public final class LivingSelfTest {
         BiomeShrine.Kind[] k = BiomeShrine.ring(type);
         int i = 0;
         for (int[] q : BiomeShrine.ringPositions(x, y, z, n)) {
-            w.setBlock(q[0], q[1] - 1, q[2], net.minecraft.init.Blocks.stone);
+            w.setBlock(q[0], q[1] - 1, q[2], Blocks.stone);
             BiomeShrine.Kind kind = k[i++ % 2];
             w.setBlock(q[0], q[1], q[2], kind.block, Math.max(0, kind.meta), 2);
         }
     }
 
     /** A projector builds the ring from an inventory, half of each block, adds the catalysts and a full token. */
-    private static void shrineProjector(WorldServer w, net.minecraft.entity.player.EntityPlayerMP p, int x, int y,
-        int z, Check c) {
+    private static void shrineProjector(WorldServer w, EntityPlayerMP p, int x, int y, int z, Check c) {
         for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
-            w.setBlock(x + dx, y - 1, z + dz, net.minecraft.init.Blocks.stone);
+            w.setBlock(x + dx, y - 1, z + dz, Blocks.stone);
             w.setBlockToAir(x + dx, y, z + dz);
         }
         w.setBlock(x, y, z, SkyLiving.shrine);
@@ -466,7 +501,7 @@ public final class LivingSelfTest {
         int type = ItemBiomeCatalyst.MESA;
         t.insert(new ItemStack(SkyLiving.biomeCatalyst, 2, type)); // the projector adds the other 6
         BiomeShrine.Kind[] k = BiomeShrine.ring(type);
-        net.minecraft.inventory.InventoryBasic inv = new net.minecraft.inventory.InventoryBasic("test", false, 5);
+        InventoryBasic inv = new InventoryBasic("test", false, 5);
         inv.setInventorySlotContents(2, new ItemStack(SkyLiving.biomeCatalyst, 60, type));
         inv.setInventorySlotContents(3, new ItemStack(SkyLiving.travelToken)); // empty: not taken
         inv.setInventorySlotContents(4, ItemTravelToken.charged());
@@ -475,13 +510,11 @@ public final class LivingSelfTest {
             s.stackSize = 64;
             inv.setInventorySlotContents(i, s);
         }
-        ItemStack projector = new ItemStack(net.minecraft.init.Items.stick);
-        com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
-            .setChannelData(projector, ShrineBuilder.CHANNEL, 1);
-        com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment env = com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment
-            .create(com.gtnewhorizon.structurelib.structure.IItemSource.fromInventory(inv), p);
+        ItemStack projector = new ItemStack(Items.stick);
+        ChannelDataAccessor.setChannelData(projector, ShrineBuilder.CHANNEL, 1);
+        ISurvivalBuildEnvironment env = ISurvivalBuildEnvironment.create(IItemSource.fromInventory(inv), p);
         // the message for a wrong 5x5 ring counts what is off: 13 of one, 2 of the other, 1 empty
-        java.util.List<int[]> r1 = BiomeShrine.ringPositions(x, y, z, 1);
+        List<int[]> r1 = BiomeShrine.ringPositions(x, y, z, 1);
         for (int i = 0; i < r1.size(); i++) {
             int[] q = r1.get(i);
             if (i == 15) continue;
@@ -534,15 +567,13 @@ public final class LivingSelfTest {
                 + tokenOn);
 
         // creative build of a Cold Taiga ring: spruce leaves that don't decay
-        w.setBlock(x, y - 1, z, net.minecraft.init.Blocks.stone);
+        w.setBlock(x, y - 1, z, Blocks.stone);
         w.setBlock(x, y, z, SkyLiving.shrine);
         TileBiomeShrine t2 = (TileBiomeShrine) w.getTileEntity(x, y, z);
         // empty shrine: the projector's channels say Cold Taiga (and an old 3 rings setting, which builds one)
-        ItemStack cold = new ItemStack(net.minecraft.init.Items.stick);
-        com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
-            .setChannelData(cold, ShrineBuilder.CHANNEL, 3);
-        com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
-            .setChannelData(cold, ShrineBuilder.BIOME, ItemBiomeCatalyst.COLD_TAIGA + 1);
+        ItemStack cold = new ItemStack(Items.stick);
+        ChannelDataAccessor.setChannelData(cold, ShrineBuilder.CHANNEL, 3);
+        ChannelDataAccessor.setChannelData(cold, ShrineBuilder.BIOME, ItemBiomeCatalyst.COLD_TAIGA + 1);
         t2.construct(cold, false);
         int coldCatalysts = t2.count();
         boolean coldToken = ItemTravelToken.full(t2.token);
@@ -550,18 +581,17 @@ public final class LivingSelfTest {
         for (int[] q : BiomeShrine.ringPositions(x, y, z, 2)) if (!w.isAirBlock(q[0], q[1], q[2])) outer++;
         int coldSize = BiomeShrine.size(w, x, y, z, ItemBiomeCatalyst.COLD_TAIGA, coldCatalysts);
         int leaves = 0, decaying = 0;
-        for (int[] q : BiomeShrine.ringPositions(x, y, z, 1))
-            if (w.getBlock(q[0], q[1], q[2]) == net.minecraft.init.Blocks.leaves) {
-                int m = w.getBlockMetadata(q[0], q[1], q[2]);
-                if ((m & 3) == 1) leaves++;
-                if ((m & 4) == 0) decaying++;
-            }
+        for (int[] q : BiomeShrine.ringPositions(x, y, z, 1)) if (w.getBlock(q[0], q[1], q[2]) == Blocks.leaves) {
+            int m = w.getBlockMetadata(q[0], q[1], q[2]);
+            if ((m & 3) == 1) leaves++;
+            if ((m & 4) == 0) decaying++;
+        }
         boolean complete = BiomeShrine.ringComplete(w, x, y, z, 1, ItemBiomeCatalyst.COLD_TAIGA);
         // symmetrical: every position holds the same block as its mirror images
         boolean symmetric = true;
         for (int[] q : BiomeShrine.ringPositions(x, y, z, 1)) {
             int dx = q[0] - x, dz = q[2] - z;
-            net.minecraft.block.Block here = w.getBlock(q[0], q[1], q[2]);
+            Block here = w.getBlock(q[0], q[1], q[2]);
             symmetric &= here == w.getBlock(x - dx, y, z + dz) && here == w.getBlock(x + dx, y, z - dz)
                 && here == w.getBlock(x + dz, y, z + dx);
         }
@@ -589,14 +619,12 @@ public final class LivingSelfTest {
     }
 
     /** Catalysts clicked onto the shrine leave the hand, up to 8; breaking the shrine gives back only those. */
-    private static void shrineHand(WorldServer w, net.minecraft.entity.player.EntityPlayerMP p, int x, int y, int z,
-        Check c) {
-        w.setBlock(x, y - 1, z, net.minecraft.init.Blocks.stone);
+    private static void shrineHand(WorldServer w, EntityPlayerMP p, int x, int y, int z, Check c) {
+        w.setBlock(x, y - 1, z, Blocks.stone);
         w.setBlock(x, y, z, SkyLiving.shrine);
         int slot = p.inventory.currentItem;
         p.inventory.setInventorySlotContents(slot, new ItemStack(SkyLiving.biomeCatalyst, 49, ItemBiomeCatalyst.MESA));
-        for (int k = 0; k < 1; k++)
-            p.theItemInWorldManager.activateBlockOrUseItem(p, w, p.getHeldItem(), x, y, z, 1, 0.5F, 1F, 0.5F);
+        p.theItemInWorldManager.activateBlockOrUseItem(p, w, p.getHeldItem(), x, y, z, 1, 0.5F, 1F, 0.5F);
         ItemStack held = p.inventory.getStackInSlot(slot);
         int inHand = held == null ? 0 : held.stackSize;
         TileBiomeShrine t = (TileBiomeShrine) w.getTileEntity(x, y, z);
@@ -604,11 +632,11 @@ public final class LivingSelfTest {
         w.func_147480_a(x, y, z, true); // break it, with drops
         int dropped = 0;
         for (Object o : w.getEntitiesWithinAABB(
-            net.minecraft.entity.item.EntityItem.class,
-            net.minecraft.util.AxisAlignedBB.getBoundingBox(x - 2, y - 2, z - 2, x + 3, y + 3, z + 3))) {
-            ItemStack s = ((net.minecraft.entity.item.EntityItem) o).getEntityItem();
+            EntityItem.class,
+            AxisAlignedBB.getBoundingBox(x - 2, y - 2, z - 2, x + 3, y + 3, z + 3))) {
+            ItemStack s = ((EntityItem) o).getEntityItem();
             if (s.getItem() == SkyLiving.biomeCatalyst) dropped += s.stackSize;
-            ((net.minecraft.entity.item.EntityItem) o).setDead();
+            ((EntityItem) o).setDead();
         }
         p.inventory.setInventorySlotContents(slot, null);
         w.setBlockToAir(x, y - 1, z);
@@ -620,29 +648,26 @@ public final class LivingSelfTest {
 
     /** Any sapling, vanilla or modded, dries into a Dead Bush; other things don't. */
     private static void deadBushDrying(Check c) {
-        java.util.List<ItemStack> tries = new java.util.ArrayList<>();
-        tries.add(new ItemStack(net.minecraft.init.Blocks.sapling, 1, 0));
-        tries.add(new ItemStack(net.minecraft.init.Blocks.sapling, 1, 4));
+        List<ItemStack> tries = new ArrayList<>();
+        tries.add(new ItemStack(Blocks.sapling, 1, 0));
+        tries.add(new ItemStack(Blocks.sapling, 1, 4));
         ItemStack modded = null;
-        for (ItemStack s : net.minecraftforge.oredict.OreDictionary.getOres("treeSapling"))
-            if (s.getItem() != net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.sapling)) {
+        for (ItemStack s : OreDictionary.getOres("treeSapling"))
+            if (s.getItem() != Item.getItemFromBlock(Blocks.sapling)) {
                 modded = s.copy();
-                if (modded.getItemDamage() == net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE)
-                    modded.setItemDamage(0);
+                if (modded.getItemDamage() == OreDictionary.WILDCARD_VALUE) modded.setItemDamage(0);
                 break;
             }
         if (modded != null) tries.add(modded);
         StringBuilder bad = new StringBuilder();
         for (ItemStack s : tries) {
-            ItemStack r = tconstruct.library.crafting.DryingRackRecipes.getDryingResult(s);
-            int time = tconstruct.library.crafting.DryingRackRecipes.getDryingTime(s);
-            if (r == null || r.getItem() != net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.deadbush)
-                || time != DeadBushDrying.TICKS)
+            ItemStack r = DryingRackRecipes.getDryingResult(s);
+            int time = DryingRackRecipes.getDryingTime(s);
+            if (r == null || r.getItem() != Item.getItemFromBlock(Blocks.deadbush) || time != DeadBushDrying.TICKS)
                 bad.append(' ')
                     .append(s.getDisplayName());
         }
-        ItemStack dirt = tconstruct.library.crafting.DryingRackRecipes
-            .getDryingResult(new ItemStack(net.minecraft.init.Blocks.dirt));
+        ItemStack dirt = DryingRackRecipes.getDryingResult(new ItemStack(Blocks.dirt));
         c.check(
             "living: any sapling dries into a Dead Bush on the drying rack (vanilla and modded), dirt doesn't",
             bad.length() == 0 && modded != null && dirt == null,
@@ -654,20 +679,19 @@ public final class LivingSelfTest {
         for (int dx = -6; dx <= 6; dx++)
             for (int dy = -2; dy <= 1; dy++) for (int dz = -6; dz <= 6; dz++) w.setBlockToAir(x + dx, y + dy, z + dz);
         w.setBlock(x, y, z, SkyLiving.shrine);
-        w.setBlock(x + 2, y, z, net.minecraft.init.Blocks.flowing_water, 0, 2);
-        java.util.Random r = new java.util.Random(1);
-        for (int round = 0; round < 40; round++)
-            for (int dx = -6; dx <= 6; dx++) for (int dy = -2; dy <= 1; dy++) for (int dz = -6; dz <= 6; dz++)
-                if (w.getBlock(x + dx, y + dy, z + dz) == net.minecraft.init.Blocks.flowing_water)
-                    net.minecraft.init.Blocks.flowing_water.updateTick(w, x + dx, y + dy, z + dz, r);
+        w.setBlock(x + 2, y, z, Blocks.flowing_water, 0, 2);
+        Random r = new Random(1);
+        for (int round = 0; round < 40; round++) for (int dx = -6; dx <= 6; dx++) for (int dy = -2; dy <= 1; dy++)
+            for (int dz = -6; dz <= 6; dz++) if (w.getBlock(x + dx, y + dy, z + dz) == Blocks.flowing_water)
+                Blocks.flowing_water.updateTick(w, x + dx, y + dy, z + dz, r);
         boolean in = w.getBlock(x + 1, y, z)
-            .getMaterial() == net.minecraft.block.material.Material.water;
+            .getMaterial() == Material.water;
         boolean out = w.getBlock(x + 3, y, z)
-            .getMaterial() == net.minecraft.block.material.Material.water
+            .getMaterial() == Material.water
             || w.getBlock(x + 2, y - 1, z)
-                .getMaterial() == net.minecraft.block.material.Material.water
+                .getMaterial() == Material.water
             || w.getBlock(x + 2, y, z + 1)
-                .getMaterial() == net.minecraft.block.material.Material.water;
+                .getMaterial() == Material.water;
         c.check(
             "living: ring water flows only toward the shrine (no walls or floor needed)",
             in && !out,
@@ -690,9 +714,9 @@ public final class LivingSelfTest {
         MTEBasicMachine m = (MTEBasicMachine) te.getMetaTileEntity();
         int in = m.getInputSlot();
         m.setInventorySlotContents(in, new ItemStack(Items.egg));
-        m.setInventorySlotContents(in + 1, new ItemStack(net.minecraft.init.Blocks.obsidian, 8));
+        m.setInventorySlotContents(in + 1, new ItemStack(Blocks.obsidian, 8));
         m.setInventorySlotContents(in + 2, new ItemStack(Items.ender_pearl, 4));
-        m.setInventorySlotContents(in + 3, new ItemStack(net.minecraft.init.Blocks.end_stone, 4));
+        m.setInventorySlotContents(in + 3, new ItemStack(Blocks.end_stone, 4));
         m.setFillableStack(Materials.Biomass.getFluid(1000));
         tick(te, 800, 512);
         ItemStack out = m.getStackInSlot(m.getOutputSlot());

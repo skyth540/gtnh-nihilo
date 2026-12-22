@@ -11,9 +11,9 @@ bindings:
 
 # AE2 Inscriber Presses
 
-The presses normally come from meteorites. The void has none.
+There are no meteorites.
 
-Put [Dust](../stone_age/hammers_and_dust.md) in an LV Sifter with programmed circuit 1 for **Sky Stone Dust** (8% a block). See [Sifter Veins](../sifting/sifter_veins.md). NEI shows how it becomes each press.
+Put [Dust](../stone_age/hammers_and_dust.md) in an LV Sifter with programmed circuit 1 for **Sky Stone Dust** (8% a block). NEI shows how it becomes each press.
 
 <Row gap="2">
   <ItemImage id="appliedenergistics2:item.ItemMultiMaterial:13" scale="2" />
@@ -22,4 +22,4 @@ Put [Dust](../stone_age/hammers_and_dust.md) in an LV Sifter with programmed cir
   <ItemImage id="appliedenergistics2:item.ItemMultiMaterial:19" scale="2" />
 </Row>
 
-Once you have one press, an AE2 Inscriber copies it.
+An AE2 Inscriber copies a press.

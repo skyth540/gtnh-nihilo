@@ -1,9 +1,11 @@
 package com.skyth.gtnhnihilo.recipe;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.block.Block;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
@@ -23,22 +25,29 @@ import gregtech.api.util.GTOreDictUnificator;
  */
 public final class Stacks {
 
-    private static final List<String> missing = new ArrayList<>();
+    /** Specs already warned about; machines resolve specs on the client and the server thread. */
+    private static final Set<String> MISSING = ConcurrentHashMap.newKeySet();
 
     private Stacks() {}
 
     public static ItemStack resolve(String spec, int amount) {
         ItemStack stack = resolveRaw(spec, amount);
-        if (stack == null && !missing.contains(spec)) {
-            missing.add(spec);
-            GTNHNihilo.LOG.warn("Unknown item spec '{}', skipped", spec);
-        }
+        if (stack == null && MISSING.add(spec)) GTNHNihilo.LOG.warn("Unknown item spec '{}', skipped", spec);
         return stack;
     }
 
     /** True if the spec resolves (no warning when it doesn't: for fallback chains). */
     public static boolean exists(String spec) {
         return resolveRaw(spec, 1) != null;
+    }
+
+    /** One of the first spec that resolves, or null (no warning). */
+    public static ItemStack first(String... specs) {
+        for (String spec : specs) {
+            ItemStack s = resolveRaw(spec, 1);
+            if (s != null) return s;
+        }
+        return null;
     }
 
     private static ItemStack resolveRaw(String spec, int amount) {
@@ -59,12 +68,16 @@ public final class Stacks {
         int at = spec.indexOf('@');
         if (at >= 0) {
             name = spec.substring(0, at);
-            meta = Integer.parseInt(spec.substring(at + 1));
+            try {
+                meta = Integer.parseInt(spec.substring(at + 1));
+            } catch (NumberFormatException e) {
+                return null; // a typo in the config's loot blacklist
+            }
         }
         Object item = Item.itemRegistry.getObject(name);
         if (item instanceof Item i) return new ItemStack(i, amount, meta);
         Object block = Block.blockRegistry.getObject(name);
-        if (block instanceof Block b && b != net.minecraft.init.Blocks.air) {
+        if (block instanceof Block b && b != Blocks.air) {
             Item ib = Item.getItemFromBlock(b);
             if (ib != null) return new ItemStack(ib, amount, meta);
         }

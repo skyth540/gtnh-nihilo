@@ -3,6 +3,9 @@ package com.skyth.gtnhnihilo.recipe;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
@@ -11,6 +14,8 @@ import net.minecraft.world.World;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.oredict.OreDictionary;
+
+import com.skyth.gtnhnihilo.content.SkyContent;
 
 /** Wooden Crucible (leaves to water) and Fired Crucible (stone to lava). */
 public final class CrucibleRegistry {
@@ -61,9 +66,8 @@ public final class CrucibleRegistry {
 
     /**
      * Heat under a fired crucible, as ticks per bucket of lava (0: none): a torch (slow) or fire (fast). Each only
-     * lasts for so much
-     * lava ({@link #budget}), so a cobblestone generator can't turn a crucible into free lava for power. Lava itself
-     * is no heat source. The wooden crucible needs no heat.
+     * lasts for so much lava ({@link #budget}), so a cobblestone generator can't turn a crucible into free lava for
+     * power. Lava itself is no heat source. The wooden crucible needs no heat.
      */
     public static int heat(World world, int x, int y, int z) {
         Block b = world.getBlock(x, y, z);
@@ -83,19 +87,24 @@ public final class CrucibleRegistry {
         Block b = world.getBlock(x, y, z);
         if (b == Blocks.fire) world.setBlockToAir(x, y, z);
         else if (isTorch(b)) {
-            Block burnt = com.skyth.gtnhnihilo.content.SkyContent.burntTorch;
-            if (burnt != null) world.setBlock(x, y, z, burnt, world.getBlockMetadata(x, y, z), 3);
+            if (SkyContent.burntTorch != null)
+                world.setBlock(x, y, z, SkyContent.burntTorch, world.getBlockMetadata(x, y, z), 3);
             else world.setBlockToAir(x, y, z);
         }
     }
 
+    /** {@link #torchByName} of every block seen under a crucible: crucibles ask every tick. */
+    private static final Map<Block, Boolean> TORCHES = new ConcurrentHashMap<>();
+
     /** Any mod's torch, but not a redstone torch or a burnt-out one. */
     private static boolean isTorch(Block b) {
-        if (b == Blocks.torch) return true;
-        if (b == Blocks.redstone_torch || b == Blocks.unlit_redstone_torch
-            || b == com.skyth.gtnhnihilo.content.SkyContent.burntTorch) return false;
+        return b == Blocks.torch || TORCHES.computeIfAbsent(b, CrucibleRegistry::torchByName);
+    }
+
+    private static boolean torchByName(Block b) {
+        if (b == Blocks.redstone_torch || b == Blocks.unlit_redstone_torch || b == SkyContent.burntTorch) return false;
         String name = String.valueOf(Block.blockRegistry.getNameForObject(b))
-            .toLowerCase(java.util.Locale.ROOT);
+            .toLowerCase(Locale.ROOT);
         return name.contains("torch") && !name.contains("redstone");
     }
 

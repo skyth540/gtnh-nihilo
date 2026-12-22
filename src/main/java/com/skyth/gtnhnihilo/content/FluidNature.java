@@ -2,6 +2,8 @@ package com.skyth.gtnhnihilo.content;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.EntityLivingBase;
@@ -15,6 +17,7 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 
 import com.skyth.gtnhnihilo.recipe.StoneGenTable;
+import com.skyth.gtnhnihilo.recipe.TwilightPool;
 import com.skyth.gtnhnihilo.world.StoneGenWorld;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -24,10 +27,9 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
  * <ul>
  * <li>{@link Kind#HOT}: molten metals and obsidian. They stay liquid wherever they're poured and burn like lava.</li>
  * <li>Room-temperature liquids (acids, oil, salt and alien water): they stay liquid in the Overworld, the Twilight
- * Forest
- * and the Nether (salt water boils there, like water) and on the planets whose stone they make; elsewhere they boil
- * away. Off their planet, flowing lava or molten metal touching one makes plain cobblestone (StoneGenWorld).</li>
- * <li>{@link Kind#CRYO}: liquefied gases. Liquid only on their own cold bodies, as before.</li>
+ * Forest and the Nether (salt water boils there, like water) and on the planets whose stone they make; elsewhere they
+ * boil away. Off their planet, flowing lava or molten metal touching one makes plain cobblestone (StoneGenWorld).</li>
+ * <li>{@link Kind#CRYO}: liquefied gases. Liquid only on their own cold bodies.</li>
  * </ul>
  * Swimming in one does something, checked twice a second for every living thing in it.
  */
@@ -54,12 +56,19 @@ public final class FluidNature {
         KINDS.put("unknowwater", Kind.ALIEN);
         KINDS.put("saltwater", Kind.SALT);
     }
+    /** {@link #kind} by fluid name, for the fluids asked about so far (from the client and the server thread). */
+    private static final Map<String, Optional<Kind>> LOOKED_UP = new ConcurrentHashMap<>();
 
     private FluidNature() {}
 
     /** The kind of a stone-generation fluid; CRYO for the liquefied gases, null for anything else. */
     public static Kind kind(Fluid f) {
-        if (f == null) return null;
+        return f == null ? null
+            : LOOKED_UP.computeIfAbsent(f.getName(), n -> Optional.ofNullable(lookUp(f)))
+                .orElse(null);
+    }
+
+    private static Kind lookUp(Fluid f) {
         Kind k = KINDS.get(f.getName());
         if (k != null) return k;
         for (StoneGenTable.Row r : StoneGenTable.allRows()) if (r.body() != null && r.isCatalyst(f)) return Kind.CRYO;
@@ -77,18 +86,13 @@ public final class FluidNature {
         return f == FluidRegistry.LAVA || kind(f) == Kind.HOT;
     }
 
-    /**
-     * Whether a fluid we know stays liquid in this world: null if this class has no say (the stone-generation table
-     * decides, as before).
-     */
-    public static Boolean staysLiquid(Fluid f, World w) {
+    /** Whether the fluid stays liquid in this world by its nature; if not, it may still by the stone table. */
+    public static boolean staysLiquid(Fluid f, World w) {
         Kind k = kind(f);
-        if (k == null || k == Kind.CRYO) return null;
+        if (k == null || k == Kind.CRYO) return false;
         if (k == Kind.HOT) return true;
         int dim = w.provider.dimensionId;
-        if (dim == 0 || dim == com.skyth.gtnhnihilo.recipe.TwilightPool.twilightDimension()) return true;
-        if (dim == -1) return k != Kind.SALT; // salt water boils in the Nether, like water
-        return null; // a planet: only its own (the table)
+        return dim == 0 || dim == TwilightPool.twilightDimension() || dim == -1 && k != Kind.SALT;
     }
 
     /** LivingUpdateEvent: every 10 ticks, whatever the entity stands or swims in. */
@@ -107,8 +111,8 @@ public final class FluidNature {
 
     private static Fluid fluidAt(World w, double x, double y, double z) {
         Block b = w.getBlock(MathHelper.floor_double(x), MathHelper.floor_double(y), MathHelper.floor_double(z));
-        return b == null || !b.getMaterial()
-            .isLiquid() ? null : StoneGenWorld.fluidOf(b);
+        return b.getMaterial()
+            .isLiquid() ? StoneGenWorld.fluidOf(b) : null;
     }
 
     /** One dose, every half second while in the fluid. */

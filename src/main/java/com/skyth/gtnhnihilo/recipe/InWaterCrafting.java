@@ -25,16 +25,16 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 
 /**
  * Reclamation Bone Meal is made in the world, not in a grid: drop one bone meal, one apatite dust, one dirt, one
- * sapling
- * and one redstone dust into water, close together, and they bind into one Reclamation Bone Meal. Each ingredient
- * must be a single item: a stack of two or more of any of them nearby and nothing happens, so it can't be made in
+ * sapling and one redstone dust into water, close together, and they bind into one Reclamation Bone Meal. Each
+ * ingredient must be a single item: a stack of two or more of any of them nearby and nothing happens, so it can't be
+ * made in
  * bulk. There is no machine recipe either: it stands in for the grind of exploring (droppers or AE2 annihilation /
  * formation planes can feed the water for anyone who wants more). Redstone (gravel washed with a Flint Mesh) is the
  * gate.
  */
 public class InWaterCrafting {
 
-    /** One ingredient: a name for NEI and the test. */
+    /** One ingredient: the stack NEI shows and the test. */
     public static final class Ingredient {
 
         public final ItemStack display;
@@ -63,10 +63,9 @@ public class InWaterCrafting {
                 new ItemStack(Blocks.dirt),
                 s -> s.getItem() == Item.getItemFromBlock(Blocks.dirt) && s.getItemDamage() == 0));
         RECLAMATION.add(ore("treeSapling"));
+        int redstone = OreDictionary.getOreID("dustRedstone");
         RECLAMATION.add(
-            new Ingredient(
-                new ItemStack(Items.redstone),
-                s -> s.getItem() == Items.redstone || hasOre(s, "dustRedstone")));
+            new Ingredient(new ItemStack(Items.redstone), s -> s.getItem() == Items.redstone || hasOre(s, redstone)));
     }
 
     private static Ingredient ore(String name) {
@@ -76,11 +75,11 @@ public class InWaterCrafting {
                 .copy();
         if (display.getItemDamage() == OreDictionary.WILDCARD_VALUE) display.setItemDamage(0);
         display.stackSize = 1;
-        return new Ingredient(display, s -> hasOre(s, name));
+        int id = OreDictionary.getOreID(name);
+        return new Ingredient(display, s -> hasOre(s, id));
     }
 
-    private static boolean hasOre(ItemStack s, String name) {
-        int id = OreDictionary.getOreID(name);
+    private static boolean hasOre(ItemStack s, int id) {
         for (int i : OreDictionary.getOreIDs(s)) if (i == id) return true;
         return false;
     }
@@ -95,10 +94,12 @@ public class InWaterCrafting {
     public static int craftAll(World w) {
         if (RECLAMATION.isEmpty()) return 0;
         List<EntityItem> triggers = new ArrayList<>();
-        // the water check first: it is cheaper than the ore dictionary one
-        for (Object o : w.loadedEntityList) if (o instanceof EntityItem ei && !ei.isDead
-            && inWater(w, ei)
-            && RECLAMATION.get(0).test.test(ei.getEntityItem())) triggers.add(ei);
+        // the bone meal is the trigger: comparing its item is the cheapest check, and few dropped items pass it
+        Predicate<ItemStack> boneMeal = RECLAMATION.get(0).test;
+        for (Object o : w.loadedEntityList) if (o instanceof EntityItem ei && !ei.isDead) {
+            ItemStack s = ei.getEntityItem();
+            if (boneMeal.test(s) && s.stackSize == 1 && inWater(w, ei)) triggers.add(ei);
+        }
         int made = 0;
         for (EntityItem t : triggers) if (!t.isDead && tryCraft(w, t)) made++;
         return made;
@@ -127,7 +128,6 @@ public class InWaterCrafting {
             EntityItem ei = (EntityItem) o;
             if (ei.isDead) continue;
             ItemStack s = ei.getEntityItem();
-            if (s == null) continue;
             for (int i = 0; i < found.length; i++) {
                 if (!RECLAMATION.get(i).test.test(s)) continue;
                 // one of each, single items only: a stack, or a second one of the same ingredient, stops it

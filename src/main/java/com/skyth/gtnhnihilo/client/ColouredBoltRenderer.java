@@ -17,12 +17,14 @@ public class ColouredBoltRenderer extends Render {
 
     private static final int SEGMENTS = 10;
     private static final double HEIGHT = 96;
+    /** Outer glow to core, wide and coloured to thin and nearly white: half width, alpha, how far towards white. */
+    private static final float[][] LAYERS = { { 0.55F, 0.18F, 0F }, { 0.32F, 0.35F, 0.15F }, { 0.16F, 0.6F, 0.4F },
+        { 0.06F, 0.9F, 0.8F } }, FORK_LAYERS = { { 0.21F, 0.25F, 0.1F }, { 0.056F, 0.7F, 0.6F } };
+    private static final int[][] CORNERS = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
 
     @Override
     public void doRender(Entity e, double x, double y, double z, float yaw, float partial) {
         if (!(e instanceof ColouredBolt b)) return;
-        float r = (b.colour >> 16 & 255) / 255F, g = (b.colour >> 8 & 255) / 255F, bl = (b.colour & 255) / 255F;
-        float fade = b.alpha();
         Random rand = new Random(b.boltVertex);
         // the main path, top to bottom
         double[] px = new double[SEGMENTS + 1], pz = new double[SEGMENTS + 1];
@@ -40,13 +42,7 @@ public class ColouredBoltRenderer extends Render {
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
         GL11.glDepthMask(false);
-        // outer glow to core: wide and coloured, then thin and nearly white
-        float[][] layers = { { 0.55F, 0.18F, 0F }, { 0.32F, 0.35F, 0.15F }, { 0.16F, 0.6F, 0.4F },
-            { 0.06F, 0.9F, 0.8F } };
-        for (float[] l : layers) {
-            float cr = r + (1 - r) * l[2], cg = g + (1 - g) * l[2], cb = bl + (1 - bl) * l[2];
-            path(x, y, z, px, pz, l[0], cr, cg, cb, l[1] * fade);
-        }
+        strips(LAYERS, b, x, y + HEIGHT, z, px, pz);
         // forks off the upper part of the bolt
         for (int f = 0; f < 3; f++) {
             int from = 1 + rand.nextInt(SEGMENTS / 2);
@@ -59,11 +55,7 @@ public class ColouredBoltRenderer extends Render {
                 fx[i] = fx[i - 1] + dx + (rand.nextDouble() - 0.5) * 2;
                 fz[i] = fz[i - 1] + dz + (rand.nextDouble() - 0.5) * 2;
             }
-            double top = y + HEIGHT * (1 - from / (double) SEGMENTS);
-            for (float[] l : new float[][] { { 0.3F, 0.25F, 0.1F }, { 0.08F, 0.7F, 0.6F } }) {
-                float cr = r + (1 - r) * l[2], cg = g + (1 - g) * l[2], cb = bl + (1 - bl) * l[2];
-                strip(x, top, z, fx, fz, HEIGHT / SEGMENTS, l[0] * 0.7, cr, cg, cb, l[1] * fade);
-            }
+            strips(FORK_LAYERS, b, x, y + HEIGHT * (1 - from / (double) SEGMENTS), z, fx, fz);
         }
         GL11.glDepthMask(true);
         GL11.glDisable(GL11.GL_BLEND);
@@ -72,26 +64,25 @@ public class ColouredBoltRenderer extends Render {
         GL11.glEnable(GL11.GL_TEXTURE_2D);
     }
 
-    private static void path(double x, double y, double z, double[] px, double[] pz, double w, float r, float g,
-        float b, float a) {
-        strip(x, y + HEIGHT, z, px, pz, HEIGHT / SEGMENTS, w, r, g, b, a);
-    }
-
-    /** A square tube through the points, going down by step per point from top. */
-    private static void strip(double x, double top, double z, double[] px, double[] pz, double step, double w, float r,
-        float g, float b, float a) {
+    /** One path in every layer: a square tube through the points, going down a segment per point from top. */
+    private static void strips(float[][] layers, ColouredBolt b, double x, double top, double z, double[] px,
+        double[] pz) {
+        float r = (b.colour >> 16 & 255) / 255F, g = (b.colour >> 8 & 255) / 255F, bl = (b.colour & 255) / 255F;
+        double step = HEIGHT / SEGMENTS;
         Tessellator t = Tessellator.instance;
         t.startDrawingQuads();
-        t.setColorRGBA_F(r, g, b, a);
-        double[][] corners = { { -w, -w }, { w, -w }, { w, w }, { -w, w } };
-        for (int i = 0; i + 1 < px.length; i++) {
-            double y0 = top - i * step, y1 = top - (i + 1) * step;
-            for (int c = 0; c < 4; c++) {
-                double[] c0 = corners[c], c1 = corners[(c + 1) % 4];
-                t.addVertex(x + px[i] + c0[0], y0, z + pz[i] + c0[1]);
-                t.addVertex(x + px[i] + c1[0], y0, z + pz[i] + c1[1]);
-                t.addVertex(x + px[i + 1] + c1[0], y1, z + pz[i + 1] + c1[1]);
-                t.addVertex(x + px[i + 1] + c0[0], y1, z + pz[i + 1] + c0[1]);
+        for (float[] l : layers) {
+            float w = l[0], white = l[2];
+            t.setColorRGBA_F(r + (1 - r) * white, g + (1 - g) * white, bl + (1 - bl) * white, l[1] * b.alpha());
+            for (int i = 0; i + 1 < px.length; i++) {
+                double y0 = top - i * step, y1 = y0 - step;
+                for (int c = 0; c < 4; c++) {
+                    int[] c0 = CORNERS[c], c1 = CORNERS[(c + 1) % 4];
+                    t.addVertex(x + px[i] + c0[0] * w, y0, z + pz[i] + c0[1] * w);
+                    t.addVertex(x + px[i] + c1[0] * w, y0, z + pz[i] + c1[1] * w);
+                    t.addVertex(x + px[i + 1] + c1[0] * w, y1, z + pz[i + 1] + c1[1] * w);
+                    t.addVertex(x + px[i + 1] + c0[0] * w, y1, z + pz[i + 1] + c0[1] * w);
+                }
             }
         }
         t.draw();

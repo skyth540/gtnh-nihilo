@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -46,16 +47,21 @@ public final class QuestBook {
                 return;
             }
             boolean ours = ours(target, marker);
-            if (marker.isFile() && version.equals(read(marker)) && ours) return;
-            bq.mkdirs();
+            if (marker.isFile() && read(marker).startsWith(version) && ours) return;
+            // unpack to the side first: an install cut short must not leave a half-written DefaultQuests behind
+            File unpacked = new File(bq, "gtnhnihilo-unpacking");
+            FileUtils.deleteDirectory(unpacked);
+            extract(unpacked);
+            File book = new File(unpacked, "DefaultQuests");
+            Files.write(new File(book, STAMP).toPath(), version.getBytes(StandardCharsets.UTF_8));
             // keep the folder that is there now as the original, unless it is our own book
             if (target.isDirectory() && !ours) {
                 FileUtils.deleteDirectory(backup);
                 if (!target.renameTo(backup)) FileUtils.copyDirectory(target, backup);
             }
             FileUtils.deleteDirectory(target);
-            extract(bq);
-            Files.write(new File(target, STAMP).toPath(), version.getBytes(StandardCharsets.UTF_8));
+            if (!book.renameTo(target)) FileUtils.copyDirectory(book, target);
+            FileUtils.deleteDirectory(unpacked);
             Files.write(marker.toPath(), (version + "\nstamped").getBytes(StandardCharsets.UTF_8));
             GTNHNihilo.LOG.info(
                 "Installed the GTNH Nihilo quest book into {} (original kept in {}). New worlds use it; for an existing world run /bq_admin default load.",
@@ -84,13 +90,12 @@ public final class QuestBook {
     }
 
     /**
-     * Whether DefaultQuests is our installed book: it has our stamp, or it was installed by a version from before the
-     * stamp (its marker holds only the fingerprint).
+     * Whether DefaultQuests is our installed book: it has our stamp, or 1.0.6 or older installed it (no stamp, and a
+     * marker without the "stamped" line). Taking those for the original would delete the player's real one.
      */
     private static boolean ours(File target, File marker) throws IOException {
-        if (new File(target, STAMP).isFile()) return true;
-        return target.isDirectory() && marker.isFile()
-            && !new String(Files.readAllBytes(marker.toPath()), StandardCharsets.UTF_8).contains("stamped");
+        return new File(target, STAMP).isFile()
+            || target.isDirectory() && marker.isFile() && !read(marker).endsWith("stamped");
     }
 
     private static void extract(File into) throws IOException {
@@ -118,16 +123,14 @@ public final class QuestBook {
     private static String fingerprint() throws IOException {
         try (InputStream in = GTNHNihilo.class.getResourceAsStream(ZIP)) {
             if (in == null) return null;
-            java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+            CRC32 crc = new CRC32();
             byte[] buf = new byte[65536];
             for (int n; (n = in.read(buf)) > 0;) crc.update(buf, 0, n);
             return Long.toHexString(crc.getValue());
         }
     }
 
-    /** The marker's fingerprint (its first line). */
     private static String read(File f) throws IOException {
-        return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim()
-            .split("\n")[0].trim();
+        return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim();
     }
 }

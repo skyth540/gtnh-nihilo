@@ -1,6 +1,7 @@
 package com.skyth.gtnhnihilo.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.audio.SoundHandler;
 import net.minecraft.util.ResourceLocation;
 
 import cpw.mods.fml.relauncher.Side;
@@ -15,7 +16,7 @@ import gregtech.client.GTSoundLoop;
 @SideOnly(Side.CLIENT)
 public final class PeltierSound {
 
-    public static final ResourceLocation LOOP = new ResourceLocation("gtnhnihilo", "peltier_loop");
+    private static final ResourceLocation LOOP = new ResourceLocation("gtnhnihilo", "peltier_loop");
 
     /** A new loop for this machine (fades by itself when the machine goes inactive). */
     public static GTSoundLoop loop(IGregTechTileEntity base) {
@@ -24,16 +25,17 @@ public final class PeltierSound {
 
     /**
      * For a machine that plays the loop itself (the generators), on a client tick or when its active state arrives:
-     * starts the loop while the machine runs, and starts a fresh one if the last one ended (started before the sound
-     * system was ready, or stopped while the player was away). Once the machine stops the loop fades on its own.
-     * Returns the loop to keep.
+     * starts the loop while the machine runs, and a fresh one if the last one ended (started before the sound system
+     * was ready, or pushed out by other sounds). Returns the loop to keep.
      */
     public static Object update(IGregTechTileEntity base, Object current) {
         GTSoundLoop l = (GTSoundLoop) current;
-        net.minecraft.client.audio.SoundHandler h = Minecraft.getMinecraft()
+        SoundHandler h = Minecraft.getMinecraft()
             .getSoundHandler();
-        // a loop that ended, or never got going, is dropped so a new one can start (checked once a second)
-        if (l != null && (l.isDonePlaying() || base.getTimer() % 20 == 0 && !h.isSoundPlaying(l))) l = null;
+        if (l != null && (l.isDonePlaying() || base.getTimer() % 20 == 0 && !h.isSoundPlaying(l))) {
+            l.stop(); // it may only be slow to start: never leave two running
+            l = null;
+        }
         if (!base.isActive() || base.isMuffled()) {
             if (l != null) l.setFadeMe(true);
             return null;

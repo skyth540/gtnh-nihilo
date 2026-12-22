@@ -1,8 +1,10 @@
 package com.skyth.gtnhnihilo.endgame;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
@@ -14,6 +16,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.GTNHNihilo;
@@ -387,35 +390,13 @@ public final class DungeonBeacons {
     }
 
     static Result useQuiet(Spec s, EntityPlayer p, World w, int x, int y, int z, int side) {
-        if (s == null || !s.available() || vector3 == null) return Result.UNAVAILABLE;
+        if (s == null || !s.available()) return Result.UNAVAILABLE;
         PlanetStones.Body here = PlanetStones.body(w);
         if (here == null || !here.dimName.equals(s.body)) return Result.WRONG_WORLD;
         TileEntity te = w.getTileEntity(x, y, z);
         if (te != null && te.getClass() == s.spawnerClass) return wake(te);
-        int dx, dz;
-        switch (side) {
-            case 2 -> {
-                dx = 0;
-                dz = -1;
-            }
-            case 3 -> {
-                dx = 0;
-                dz = 1;
-            }
-            case 4 -> {
-                dx = -1;
-                dz = 0;
-            }
-            case 5 -> {
-                dx = 1;
-                dz = 0;
-            }
-            default -> {
-                int f = MathHelper.floor_double(p.rotationYaw * 4.0F / 360.0F + 0.5D) & 3; // 0 S, 1 W, 2 N, 3 E
-                dx = f == 1 ? -1 : f == 3 ? 1 : 0;
-                dz = f == 0 ? 1 : f == 2 ? -1 : 0;
-            }
-        }
+        ForgeDirection way = side >= 2 && side <= 5 ? ForgeDirection.getOrientation(side) : looking(p);
+        int dx = way.offsetX, dz = way.offsetZ;
         // the door goes at the first empty block beside the clicked one (past the landing platform's edge)
         int ox = x, oz = z;
         boolean found = false;
@@ -444,6 +425,15 @@ public final class DungeonBeacons {
         return Result.BUILT;
     }
 
+    private static ForgeDirection looking(EntityPlayer p) {
+        return switch (MathHelper.floor_double(p.rotationYaw * 4.0F / 360.0F + 0.5D) & 3) {
+            case 0 -> ForgeDirection.SOUTH;
+            case 1 -> ForgeDirection.WEST;
+            case 2 -> ForgeDirection.NORTH;
+            default -> ForgeDirection.EAST;
+        };
+    }
+
     /** Null if the room fits: all air, inside the build height, no treasure chest the boss would take instead. */
     static Result check(Spec s, World w, Room room) {
         if (room.oy < 1 || room.oy + OUTER_H > w.getHeight()) return Result.NO_SPACE;
@@ -451,8 +441,7 @@ public final class DungeonBeacons {
         for (int a = 0; a < OUTER; a++) for (int b = -half; b <= half; b++) for (int h = 0; h < OUTER_H; h++)
             if (!w.isAirBlock(room.x(a, b), room.oy + h, room.z(a, b))) return Result.NO_SPACE;
         double cx = room.spawnerX() + 0.5, cy = room.oy + OUTER_H / 2.0, cz = room.spawnerZ() + 0.5;
-        for (Object o : w.loadedTileEntityList) if (o instanceof TileEntity t && s.chestKind != null
-            && s.chestKind.isInstance(t)
+        for (Object o : w.loadedTileEntityList) if (o instanceof TileEntity t && s.chestKind.isInstance(t)
             && !t.isInvalid()
             && t.getDistanceFrom(cx, cy, cz) < (double) CHEST_CLEARANCE * CHEST_CLEARANCE) return Result.CHEST_NEAR;
         return null;
@@ -470,7 +459,7 @@ public final class DungeonBeacons {
             boolean shell = a == 0 || a == OUTER - 1 || b == -half || b == half || h == 0 || h == OUTER_H - 1;
             if (!shell) continue;
             if (a == 0 && b == 0 && (h == 1 || h == 2)) continue; // doorway
-            boolean light = h == OUTER_H - 1 && (a == 4 || a == OUTER - 5) && (b == -4 || b == 4);
+            boolean light = h == OUTER_H - 1 && (a == 4 || a == OUTER - 5) && Math.abs(b) == 4;
             if (light) w.setBlock(room.x(a, b), y + h, room.z(a, b), Blocks.glowstone, 0, 2);
             else w.setBlock(room.x(a, b), y + h, room.z(a, b), s.wall, s.wallMeta, 2);
         }
@@ -484,10 +473,9 @@ public final class DungeonBeacons {
         }
         int minX = Math.min(room.x(1, -(half - 1)), room.x(OUTER - 2, half - 1));
         int minZ = Math.min(room.z(1, -(half - 1)), room.z(OUTER - 2, half - 1));
-        Object coords = vector3.getConstructor(double.class, double.class, double.class)
-            .newInstance((double) minX, (double) y + 1, (double) minZ);
-        Object size = vector3.getConstructor(double.class, double.class, double.class)
-            .newInstance((double) INSIDE, (double) HEIGHT, (double) INSIDE);
+        Constructor<?> vector = vector3.getConstructor(double.class, double.class, double.class);
+        Object coords = vector.newInstance(minX, y + 1, minZ);
+        Object size = vector.newInstance(INSIDE, HEIGHT, INSIDE);
         spawnerBase.getMethod("setRoom", vector3, vector3)
             .invoke(spawner, coords, size);
         spawner.markDirty();
@@ -556,9 +544,9 @@ public final class DungeonBeacons {
     }
 
     private static void tell(EntityPlayer p, Spec s, Result r) {
-        if (p == null || s == null) return;
+        if (s == null) return;
         String key = "gtnhnihilo.dungeon_beacon.msg." + r.name()
-            .toLowerCase(java.util.Locale.ROOT);
+            .toLowerCase(Locale.ROOT);
         EnumChatFormatting c = r == Result.BUILT || r == Result.WOKEN ? EnumChatFormatting.AQUA
             : EnumChatFormatting.RED;
         ChatComponentTranslation m = r == Result.CHEST_NEAR ? new ChatComponentTranslation(key, CHEST_CLEARANCE)

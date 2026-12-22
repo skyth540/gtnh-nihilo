@@ -10,6 +10,7 @@ import static gregtech.api.objects.XSTR.XSTR_INSTANCE;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.item.ItemStack;
@@ -168,9 +169,9 @@ public class MTEVoidExcavator extends MTEEnhancedMultiBlockBase<MTEVoidExcavator
         if (!VoidTables.ours(t)) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.void_too_far");
         int req = Math.max(MIN_VOLTAGE, VoidTables.arrivalVoltage(t.rocketTier));
         if (getInputVoltageTier() < req) return CheckRecipeResultRegistry.insufficientMachineTier(req);
-        int[] oc = overclock((int) getInputVoltageTier());
         ItemStack[] outs = roll(t, ORES_PER_CYCLE);
         if (!canOutputAll(outs)) return CheckRecipeResultRegistry.ITEM_OUTPUT_FULL;
+        int[] oc = overclock((int) getInputVoltageTier());
         mOutputItems = outs;
         mOutputFluids = null;
         mMaxProgresstime = oc[0];
@@ -187,7 +188,7 @@ public class MTEVoidExcavator extends MTEEnhancedMultiBlockBase<MTEVoidExcavator
     public static int[] overclock(int tier) {
         int n = 0;
         while (MIN_VOLTAGE + n < tier && CYCLE_TICKS >> (n + 1) >= 1) n++;
-        int ticks = Math.max(1, (int) Math.round(CYCLE_TICKS / Math.pow(2, n)));
+        int ticks = (int) Math.round(CYCLE_TICKS / Math.pow(2, n));
         long eut = GTValues.VP[MIN_VOLTAGE] << (2 * n);
         return new int[] { ticks, (int) Math.min(Integer.MAX_VALUE, eut) };
     }
@@ -212,8 +213,7 @@ public class MTEVoidExcavator extends MTEEnhancedMultiBlockBase<MTEVoidExcavator
 
     @Override
     public String[] getInfoData() {
-        List<String> l = new ArrayList<>();
-        for (String s : super.getInfoData()) l.add(s);
+        List<String> l = new ArrayList<>(Arrays.asList(super.getInfoData()));
         World w = getBaseMetaTileEntity().getWorld();
         VoidTables.OreTable t = VoidTables.oreTable(w);
         String dim = VoidTables.dimName(w);

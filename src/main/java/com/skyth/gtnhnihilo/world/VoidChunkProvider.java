@@ -2,7 +2,9 @@ package com.skyth.gtnhnihilo.world;
 
 import java.util.List;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.EnumCreatureType;
+import net.minecraft.init.Blocks;
 import net.minecraft.util.IProgressUpdate;
 import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.World;
@@ -10,7 +12,9 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
+import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.GTNHNihilo;
+import com.skyth.gtnhnihilo.endgame.VoidBosses;
 
 /**
  * Empty terrain that keeps everything else about the dimension: its name, biome map, mob spawn lists and structure
@@ -47,11 +51,7 @@ public class VoidChunkProvider implements IChunkProvider {
                 Chunk generated = original.provideChunk(chunkX, chunkZ);
                 if (generated != null) {
                     clearBlocks(generated);
-                    if (sea != null) {
-                        fillOcean(generated, sea.block, sea.top);
-                        generated.generateSkylightMap();
-                    }
-                    return generated;
+                    return fill(generated);
                 }
             } catch (Throwable t) {
                 originalFailed = true;
@@ -64,20 +64,27 @@ public class VoidChunkProvider implements IChunkProvider {
             }
         }
         // Biomes left unset are filled in lazily from the world's chunk manager.
-        Chunk chunk = new Chunk(world, chunkX, chunkZ);
-        if (sea != null) fillOcean(chunk, sea.block, sea.top);
-        chunk.generateSkylightMap();
-        return chunk;
+        return fill(new Chunk(world, chunkX, chunkZ));
+    }
+
+    /** The sea, if there is one, then the light. */
+    private Chunk fill(Chunk empty) {
+        if (sea != null) fillOcean(empty, sea.block, sea.top);
+        empty.generateSkylightMap();
+        return empty;
     }
 
     /** Ocean world type: bedrock at y 0, the sea's fluid from y 1 up to {@code top}. */
-    public static void fillOcean(Chunk chunk, net.minecraft.block.Block fluid, int top) {
-        ExtendedBlockStorage[] s = chunk.getBlockStorageArray();
+    public static void fillOcean(Chunk chunk, Block fluid, int top) {
+        ExtendedBlockStorage[] sections = chunk.getBlockStorageArray();
         boolean sky = !chunk.worldObj.provider.hasNoSky;
-        for (int y = 0; y <= top && (y >> 4) < s.length; y++) {
-            if (s[y >> 4] == null) s[y >> 4] = new ExtendedBlockStorage(y & ~15, sky);
-            net.minecraft.block.Block b = y == 0 ? net.minecraft.init.Blocks.bedrock : fluid;
-            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) s[y >> 4].func_150818_a(x, y & 15, z, b);
+        for (int base = 0; base <= top && base >> 4 < sections.length; base += 16) {
+            ExtendedBlockStorage s = new ExtendedBlockStorage(base, sky);
+            sections[base >> 4] = s;
+            for (int y = 0; y < 16 && base + y <= top; y++) {
+                Block b = base + y == 0 ? Blocks.bedrock : fluid;
+                for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) s.func_150818_a(x, y, z, b);
+            }
         }
     }
 
@@ -88,7 +95,6 @@ public class VoidChunkProvider implements IChunkProvider {
         for (List list : chunk.entityLists) {
             list.clear();
         }
-        chunk.generateSkylightMap();
     }
 
     @Override
@@ -107,8 +113,7 @@ public class VoidChunkProvider implements IChunkProvider {
      */
     @Override
     public void populate(IChunkProvider provider, int chunkX, int chunkZ) {
-        if (com.skyth.gtnhnihilo.Config.voidBosses)
-            com.skyth.gtnhnihilo.endgame.VoidBosses.populate(world, chunkX, chunkZ);
+        if (Config.voidBosses) VoidBosses.populate(world, chunkX, chunkZ);
     }
 
     @Override

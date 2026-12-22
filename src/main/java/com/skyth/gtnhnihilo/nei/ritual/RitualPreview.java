@@ -3,6 +3,7 @@ package com.skyth.gtnhnihilo.nei.ritual;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.resources.I18n;
@@ -12,12 +13,16 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.gtnewhorizon.structurelib.StructureLibAPI;
+import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.alignment.constructable.IConstructable;
 import com.skyth.gtnhnihilo.GTNHNihilo;
 import com.skyth.gtnhnihilo.living.BiomeShrine;
+import com.skyth.gtnhnihilo.living.ItemTravelToken;
+import com.skyth.gtnhnihilo.living.ShrineBuilder;
 import com.skyth.gtnhnihilo.living.SkyLiving;
 import com.skyth.gtnhnihilo.living.TileBiomeShrine;
 
+import blockrenderer6343.client.utils.BRUtil;
 import blockrenderer6343.client.utils.ConstructableData;
 import blockrenderer6343.client.utils.GuiSlider;
 import blockrenderer6343.integration.nei.GuiMultiblockHandler;
@@ -63,11 +68,12 @@ public final class RitualPreview {
     /** NEI load, only with BlockRenderer6343 and the shrine. */
     public static void register() {
         if (SkyLiving.shrine == null || SkyLiving.biomeCatalyst == null) return;
+        ALL.clear(); // NEI can load its plugins again
         for (int t = 0; t < 32; t++) if (BiomeShrine.ring(t) != null) {
             Ritual r = new Ritual(t);
             ALL.add(r);
             ConstructableData d = new ConstructableData();
-            d.setMaxTier(BiomeShrine.RINGS.length, Collections.<String>emptyList());
+            d.setMaxTier(BiomeShrine.RINGS.length, Collections.emptyList());
             ConstructableData.addConstructableData(r, d);
         }
         Handler h = new Handler();
@@ -143,14 +149,14 @@ public final class RitualPreview {
     public static final class Gui extends GuiMultiblockHandler {
 
         /** What the shown build needs, set by {@link #placeMultiblock()}. */
-        private List<ItemStack> needs = java.util.Collections.emptyList();
+        private List<ItemStack> needs = Collections.emptyList();
 
         /**
          * BlockRenderer lists what the preview's blocks drop, so stone showed as cobblestone and gravel sometimes as
          * flint. List the shrine, its catalysts and the ring blocks themselves instead.
          */
         @Override
-        public void setOnIngredientChanged(java.util.function.Consumer<List<ItemStack>> c) {
+        public void setOnIngredientChanged(Consumer<List<ItemStack>> c) {
             super.setOnIngredientChanged(c == null ? null : list -> c.accept(needs.isEmpty() ? list : needs));
         }
 
@@ -162,10 +168,8 @@ public final class RitualPreview {
             int x = MB_PLACE_POS.x, y = MB_PLACE_POS.y, z = MB_PLACE_POS.z;
             int rings = Math.max(1, Math.min(BiomeShrine.RINGS.length, getBuildTriggerStack().stackSize));
             // C copies these to the player's projector, so one projector builds any number of rings, for this biome
-            com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
-                .setChannelData(getBuildTriggerStack(), com.skyth.gtnhnihilo.living.ShrineBuilder.CHANNEL, rings);
-            com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
-                .setChannelData(getBuildTriggerStack(), com.skyth.gtnhnihilo.living.ShrineBuilder.BIOME, r.type + 1);
+            ChannelDataAccessor.setChannelData(getBuildTriggerStack(), ShrineBuilder.CHANNEL, rings);
+            ChannelDataAccessor.setChannelData(getBuildTriggerStack(), ShrineBuilder.BIOME, r.type + 1);
             w.setBlock(x, y, z, SkyLiving.shrine, 0, 2);
             TileEntity te = w.getTileEntity(x, y, z);
             if (te instanceof TileBiomeShrine shrine) {
@@ -177,16 +181,16 @@ public final class RitualPreview {
             int blocks = 0;
             for (int n = 1; n <= rings; n++) blocks += BiomeShrine.ringPositions(x, y, z, n)
                 .size();
-            List<ItemStack> list = new java.util.ArrayList<>();
+            List<ItemStack> list = new ArrayList<>();
             list.add(new ItemStack(SkyLiving.shrine));
-            list.add(com.skyth.gtnhnihilo.living.ItemTravelToken.charged());
+            list.add(ItemTravelToken.charged());
             list.add(new ItemStack(SkyLiving.biomeCatalyst, BiomeShrine.CATALYSTS[rings - 1], r.type));
             for (BiomeShrine.Kind k : kinds) list.add(k.nei(blocks / 2));
             needs = list;
             for (int n = 1; n <= rings; n++) {
                 // half of each block, in a new random order every time the preview is built
-                List<int[]> ps = new java.util.ArrayList<>(BiomeShrine.ringPositions(x, y, z, n));
-                java.util.Collections.shuffle(ps);
+                List<int[]> ps = new ArrayList<>(BiomeShrine.ringPositions(x, y, z, n));
+                Collections.shuffle(ps);
                 for (int i = 0; i < ps.size(); i++) {
                     BiomeShrine.Kind k = kinds[i % 2];
                     int[] p = ps.get(i);
@@ -206,11 +210,10 @@ public final class RitualPreview {
         @Override
         protected void initGui() {
             super.initGui();
-            // one ring and one layer: no sliders
             allButtons.removeIf(b -> b instanceof GuiSlider);
             // C, like GT's previews: copies the biome to the held Hologram Projector as its channel
             addButtonInRow("C").setTooltip(I18n.format("blockrenderer6343.multiblock.copy_channels"))
-                .setClickAction(() -> blockrenderer6343.client.utils.BRUtil.copyToHologram(getBuildTriggerStack()));
+                .setClickAction(() -> BRUtil.copyToHologram(getBuildTriggerStack()));
         }
     }
 }

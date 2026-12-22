@@ -1,16 +1,21 @@
 package com.skyth.gtnhnihilo.client;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
+import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
@@ -20,7 +25,14 @@ import org.lwjgl.opengl.GL12;
 
 import com.skyth.gtnhnihilo.peltier.MTEPeltierArray;
 import com.skyth.gtnhnihilo.peltier.PeltierHeat;
+import com.skyth.gtnhnihilo.peltier.PeltierSpace;
+import com.skyth.gtnhnihilo.peltier.PeltierWaila;
 import com.skyth.gtnhnihilo.peltier.PeltierWorlds;
+
+import blockrenderer6343.client.utils.BRButton;
+import blockrenderer6343.client.utils.GuiSlider;
+import codechicken.nei.PositionedStack;
+import gregtech.api.enums.GTValues;
 
 /**
  * The row under the Dimensional Peltier Array's NEI structure page: pick where each end stands, and it shows what the
@@ -30,7 +42,7 @@ import com.skyth.gtnhnihilo.peltier.PeltierWorlds;
 public final class PeltierCalculator {
 
     private static final int SLOT = 18, ROW = 14, VISIBLE = 8, WIDTH = 163, HALF = 62;
-    private static final int TEXT = 0xFFFFFF, GREY = 0xA0A0A0;
+    private static final int TEXT = 0xFFFFFF;
 
     /** The two ends' places (indexes into {@link PeltierWorlds#all()}). */
     private static final int[] picked = { -1, -1 };
@@ -42,7 +54,7 @@ public final class PeltierCalculator {
     private static final List<String> tooltip = new ArrayList<>();
 
     private static final RenderItem ITEMS = new RenderItem();
-    private static final net.minecraft.client.renderer.RenderBlocks BLOCKS = new net.minecraft.client.renderer.RenderBlocks();
+    private static final RenderBlocks BLOCKS = new RenderBlocks();
 
     private PeltierCalculator() {}
 
@@ -60,7 +72,7 @@ public final class PeltierCalculator {
     }
 
     /** The core's slot in NEI's parts list, holding every core: shows the next one each second. */
-    public static codechicken.nei.PositionedStack coreSlot;
+    public static PositionedStack coreSlot;
 
     /** Draws the row under the lowest button, and the open list. */
     public static void draw(Object controller, List<? extends GuiButton> buttons, int mx, int my) {
@@ -87,46 +99,60 @@ public final class PeltierCalculator {
         GL11.glPushMatrix();
         GL11.glDisable(GL11.GL_DEPTH_TEST);
 
-        // the result
-        int hA = l.get(picked[0]).heat, hB = l.get(picked[1]).heat;
-        double space = com.skyth.gtnhnihilo.peltier.PeltierSpace
-            .bonus(PeltierWorlds.dimension(l.get(picked[0])), PeltierWorlds.dimension(l.get(picked[1])));
-        int diff = com.skyth.gtnhnihilo.peltier.PeltierHeat.difference(hA, hB, space), cap = a.cap(),
-            slices = a.slices(), eff = a.efficiency();
-        boolean known = cap > 0 && slices > 0 && eff > 0 && a.ceiling() > 0;
-        long raw = known ? PeltierHeat.arrayOutput(diff, cap, slices, eff) : 0;
-        long eut = Math.min(raw, known ? a.ceiling() : 0);
-        // the solenoid is what holds it back: say so, or a better core or coil looks like it does nothing
-        boolean capped = known && raw > eut;
-        int rx = 2 * HALF;
-        // the total in its voltage tier's colour, and under it the amps of that tier (1 to 4), as GT shows power
-        String num = known ? String.format("%,d", eut) : "?";
-        String amps = "";
-        String color = "";
-        if (known && eut > 0) {
-            int t = 0;
-            while (t + 1 < gregtech.api.enums.GTValues.V.length && gregtech.api.enums.GTValues.V[t + 1] <= eut) t++;
-            double a2 = (double) eut / gregtech.api.enums.GTValues.V[t];
-            color = gregtech.api.enums.GTValues.TIER_COLORS[t];
-            double tenths = Math.floor(a2 * 10) / 10; // round down: never more than it makes
-            amps = (tenths == Math.floor(tenths) ? String.valueOf((long) tenths) : String.format("%.1f", tenths)) + "A "
-                + gregtech.api.enums.GTValues.VN[t];
+        Result r = new Result(a, l.get(picked[0]), l.get(picked[1]));
+        int numX = total(f, r, l.get(picked[1]).name);
+        ends(f, l, numX);
+        if (inside(2 * HALF, top, WIDTH - 2 * HALF, SLOT)) resultTooltip(r);
+        if (open >= 0) list(f, l);
+        GL11.glPopMatrix();
+        GL11.glPopAttrib();
+    }
+
+    /** What the two picked places make with the parts on the page. */
+    private static final class Result {
+
+        final int diff, slices, efficiency;
+        final double space;
+        final long ceiling, uncapped, eut;
+        /** Every part that sets the output is on the page. */
+        final boolean known;
+
+        Result(MTEPeltierArray a, PeltierWorlds.Place one, PeltierWorlds.Place two) {
+            space = PeltierSpace.bonus(PeltierWorlds.dimension(one), PeltierWorlds.dimension(two));
+            diff = PeltierHeat.difference(one.heat, two.heat, space);
+            slices = a.slices();
+            efficiency = a.efficiency();
+            ceiling = a.ceiling();
+            known = slices > 0 && efficiency > 0 && ceiling > 0;
+            uncapped = known ? PeltierHeat.arrayOutput(diff, slices, efficiency) : 0;
+            eut = Math.min(uncapped, ceiling);
         }
-        // "24,000 EU/t" in the top right corner, the amps under it beside the heats
-        int right = WIDTH + 3;
-        String unit = " EU/t";
-        int numX = right - f.getStringWidth(num + unit);
+    }
+
+    /** "24,000 EU/t" in the top right corner in its tier's colour, the amps of that tier under it. Returns its x. */
+    private static int total(FontRenderer f, Result r, String secondName) {
+        String num = r.known ? String.format("%,d", r.eut) : "?", unit = " EU/t";
+        int right = WIDTH + 3, numX = right - f.getStringWidth(num + unit);
         // a big total would cut the second name short: shorten it (356k), the tooltip has it in full
-        int nameX = HALF + SLOT + 3, wants = Math.min(HALF - SLOT - 4, f.getStringWidth(l.get(picked[1]).name));
-        if (known && numX - nameX - 3 < wants) {
-            num = compact(eut);
+        int nameX = HALF + SLOT + 3, wants = Math.min(HALF - SLOT - 4, f.getStringWidth(secondName));
+        if (r.known && numX - nameX - 3 < wants) {
+            num = compact(r.eut);
             numX = right - f.getStringWidth(num + unit);
         }
-        f.drawString(color + num, numX, top + 1, known ? 0x8A5A00 : 0x7F0000);
+        String color = "";
+        if (r.eut > 0) {
+            int tier = PeltierWaila.outTier(r.eut);
+            color = GTValues.TIER_COLORS[tier];
+            String amps = color + PeltierWaila.amps(r.eut, tier) + GTValues.VN[tier];
+            f.drawString(amps, right - f.getStringWidth(amps), top + 10, 0x707070);
+        }
+        f.drawString(color + num, numX, top + 1, r.known ? 0x8A5A00 : 0x7F0000);
         f.drawString(unit, numX + f.getStringWidth(num), top + 1, 0x707070);
-        if (!amps.isEmpty()) f.drawString(color + amps, right - f.getStringWidth(amps), top + 10, 0x707070);
+        return numX;
+    }
 
-        // the two ends: name on top, heat under it; the second name stops short of the total
+    /** The two ends: name on top, heat under it; the second name stops short of the total. */
+    private static void ends(FontRenderer f, List<PeltierWorlds.Place> l, int numX) {
         for (int i = 0; i < 2; i++) {
             int x = i * HALF;
             PeltierWorlds.Place p = l.get(picked[i]);
@@ -138,52 +164,46 @@ public final class PeltierCalculator {
             f.drawString(heat(p.heat), x + SLOT + 3, top + 10, 0);
             if (inside(x, top, HALF - 4, SLOT)) {
                 tooltip.add(p.name + EnumChatFormatting.GRAY + " (" + heat(p.heat) + EnumChatFormatting.GRAY + ")");
-                tooltip
-                    .add(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("gtnhnihilo.peltier.calc.pick"));
+                tip(EnumChatFormatting.DARK_GRAY, "pick");
             }
         }
+    }
 
-        if (inside(rx, top, WIDTH - rx, SLOT)) {
-            tooltip.add(StatCollector.translateToLocal("gtnhnihilo.peltier.calc.title"));
-            tooltip.add(
-                EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtnhnihilo.peltier.calc.difference")
-                    + ": "
-                    + EnumChatFormatting.YELLOW
-                    + diff);
-            if (space > 1) tooltip.add(
-                EnumChatFormatting.GRAY + StatCollector
-                    .translateToLocalFormatted("gtnhnihilo.peltier.calc.space", String.format("%.2f", space)));
-            if (known) {
-                tooltip.add(
-                    EnumChatFormatting.GRAY
-                        + StatCollector.translateToLocalFormatted("gtnhnihilo.peltier.calc.slices", slices));
-                tooltip.add(
-                    EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
-                        "gtnhnihilo.peltier.calc.ceiling",
-                        String.format("%,d", a.ceiling())));
-                if (capped) tooltip.add(
-                    EnumChatFormatting.RED + StatCollector
-                        .translateToLocalFormatted("gtnhnihilo.peltier.calc.capped", String.format("%,d", raw)));
-                tooltip.add(
-                    EnumChatFormatting.GRAY
-                        + StatCollector.translateToLocalFormatted("gtnhnihilo.peltier.calc.core", eff));
-                tooltip.add(
-                    EnumChatFormatting.GOLD + StatCollector.translateToLocalFormatted(
-                        "gtnhnihilo.peltier.calc.total",
-                        String.format("%,d", eut),
-                        String.format("%,d", eut / 2)));
-            } else tooltip
-                .add(EnumChatFormatting.RED + StatCollector.translateToLocal("gtnhnihilo.peltier.calc.unset_tip"));
+    private static void resultTooltip(Result r) {
+        tip("", "title");
+        tooltip.add(
+            EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtnhnihilo.peltier.calc.difference")
+                + ": "
+                + EnumChatFormatting.YELLOW
+                + r.diff);
+        if (r.space > 1) tip(EnumChatFormatting.GRAY, "space", String.format("%.2f", r.space));
+        if (!r.known) {
+            tip(EnumChatFormatting.RED, "unset_tip");
+            return;
         }
+        tip(EnumChatFormatting.GRAY, "slices", r.slices);
+        tip(EnumChatFormatting.GRAY, "ceiling", String.format("%,d", r.ceiling));
+        // the solenoid is what holds it back: say so, or a better coil looks like it does nothing
+        if (r.uncapped > r.eut) tip(EnumChatFormatting.RED, "capped", String.format("%,d", r.uncapped));
+        tip(EnumChatFormatting.GRAY, "core", r.efficiency);
+        tip(EnumChatFormatting.GOLD, "total", String.format("%,d", r.eut), String.format("%,d", r.eut / 2));
+    }
 
-        if (open >= 0) list(f, l);
-        GL11.glPopMatrix();
-        GL11.glPopAttrib();
+    private static void tip(Object color, String key, Object... args) {
+        tooltip.add(color + StatCollector.translateToLocalFormatted("gtnhnihilo.peltier.calc." + key, args));
+    }
+
+    private static int rows() {
+        return Math.min(VISIBLE, places().size());
+    }
+
+    private static int listHeight() {
+        return rows() * ROW + 4;
     }
 
     /** The open list: above the row, over the preview, like a dropdown. */
     private static void list(FontRenderer f, List<PeltierWorlds.Place> l) {
-        int rows = Math.min(VISIBLE, l.size()), h = rows * ROW + 4, y0 = top - 4 - h;
+        int rows = rows(), h = listHeight(), y0 = top - 4 - h;
         scroll = Math.max(0, Math.min(scroll, l.size() - rows));
         GL11.glTranslatef(0, 0, 400);
         // GT tooltip look: dark purple, a lighter purple frame
@@ -207,8 +227,7 @@ public final class PeltierCalculator {
                 i == picked[open] ? 0xFFFF55 : TEXT);
             String h2 = heat(p.heat);
             f.drawStringWithShadow(h2, WIDTH - 8 - f.getStringWidth(h2), y + 3, TEXT);
-            if (p.dimName == null && hover)
-                tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtnhnihilo.peltier.calc.biome"));
+            if (p.dimName == null && hover) tip(EnumChatFormatting.GRAY, "biome");
         }
         if (l.size() > rows) { // scroll bar
             int track = h - 4, bar = Math.max(8, track * rows / l.size());
@@ -221,9 +240,8 @@ public final class PeltierCalculator {
     /** A click on the page: true if the row or the list took it. */
     public static boolean click(Object controller, int button) {
         if (!active(controller) || top < 0) return false;
-        List<PeltierWorlds.Place> l = places();
         if (open >= 0) {
-            int rows = Math.min(VISIBLE, l.size()), h = rows * ROW + 4, y0 = top - 4 - h;
+            int rows = rows(), h = listHeight(), y0 = top - 4 - h;
             if (inside(0, y0, WIDTH, h)) {
                 int r = (mouseY - y0 - 2) / ROW;
                 if (r >= 0 && r < rows && button == 0) picked[open] = scroll + r;
@@ -253,7 +271,7 @@ public final class PeltierCalculator {
     /** True while the mouse is over the open list (the preview shouldn't turn). */
     public static boolean covers(Object controller) {
         if (!active(controller) || open < 0) return false;
-        int rows = Math.min(VISIBLE, places().size()), h = rows * ROW + 4;
+        int h = listHeight();
         return inside(0, top - 4 - h, WIDTH, h + 4 + SLOT);
     }
 
@@ -263,7 +281,7 @@ public final class PeltierCalculator {
     }
 
     public static List<String> tooltip(Object controller) {
-        return active(controller) ? tooltip : java.util.Collections.emptyList();
+        return active(controller) ? tooltip : Collections.emptyList();
     }
 
     // ---- drawing bits ----
@@ -298,24 +316,20 @@ public final class PeltierCalculator {
     }
 
     /**
-     * The page's own Tier slider means nothing here (every part has its own slider): hide it and move the sliders
-     * under it up a row. Safe to run every frame.
+     * The Array has no tiers: takes the page's own Tier slider off and moves the wide sliders below it up a row.
+     * BlockRenderer places each button from its index every frame, so the indexes are what has to change.
      */
     private static void hideTier(List<? extends GuiButton> buttons) {
-        // The Array has no tiers: take the Tier slider off the page and move the wide sliders below it up a row.
-        // BlockRenderer places each button from its index every frame, so the indexes are what has to change.
         String label = I18n.format("blockrenderer6343.nei.tier");
         GuiButton tier = null;
-        for (GuiButton b : buttons)
-            if (b instanceof blockrenderer6343.client.utils.GuiSlider sl && label.equals(sl.name)) tier = b;
+        for (GuiButton b : buttons) if (b instanceof GuiSlider sl && label.equals(sl.name)) tier = b;
         if (tier == null) return;
         int tierY = tier.yPosition;
         buttons.remove(tier);
         List<GuiButton> wide = new ArrayList<>();
         for (GuiButton b : buttons) if (b.width >= 100 && b.yPosition >= tierY) wide.add(b);
         wide.sort(Comparator.comparingInt(b -> b.yPosition));
-        for (int i = 0; i < wide.size(); i++)
-            if (wide.get(i) instanceof blockrenderer6343.client.utils.BRButton br) br.setIndex(i);
+        for (int i = 0; i < wide.size(); i++) if (wide.get(i) instanceof BRButton br) br.setIndex(i);
     }
 
     /** A small arrow in the slot's corner, over the icon: the slot opens a list. */
@@ -339,8 +353,8 @@ public final class PeltierCalculator {
         GL11.glEnable(GL12.GL_RESCALE_NORMAL);
         RenderHelper.enableGUIStandardItemLighting();
         GL11.glColor4f(1, 1, 1, 1);
-        net.minecraft.block.Block block = net.minecraft.block.Block.getBlockFromItem(s.getItem());
-        if (block != null && block != net.minecraft.init.Blocks.air) {
+        Block block = Block.getBlockFromItem(s.getItem());
+        if (block != null && block != Blocks.air) {
             // drawn as a plain block, as vanilla draws block items: the ore plugin's world icons add a tier label
             GL11.glTranslatef(x - 2, y + 3, -3);
             GL11.glScalef(10, 10, 10);
@@ -349,7 +363,7 @@ public final class PeltierCalculator {
             GL11.glRotatef(210, 1, 0, 0);
             GL11.glRotatef(45, 0, 1, 0);
             mc.getTextureManager()
-                .bindTexture(net.minecraft.client.renderer.texture.TextureMap.locationBlocksTexture);
+                .bindTexture(TextureMap.locationBlocksTexture);
             BLOCKS.useInventoryTint = true;
             BLOCKS.renderBlockAsItem(block, s.getItemDamage(), 1);
         } else ITEMS.renderItemAndEffectIntoGUI(mc.fontRenderer, mc.getTextureManager(), s, x, y);

@@ -17,11 +17,8 @@ bindings:
   <BlockAnnotation pos="3 1 3" color="#FFD24C">The frame</BlockAnnotation>
 </GameScene>
 
-The frame acts as water for the lava around it. Lava touching it quenches into cobblestone in the 8 blocks around the frame, on its own layer, half a second after a spot is emptied.
-
-Each spot needs a **lava source block** touching it from outside the 3x3. Lava along one side feeds that side's three spots. Lava on all four sides feeds all eight. Flowing lava doesn't count. Lava at the outer corners feeds nothing.
+Makes cobblestone in the 8 blocks around it. Each spot needs a **lava source block** touching it from outside the 3x3, so lava on all four sides feeds all eight. It refills half a second after you mine it.
 
 ## Mining it
 
-Hit the frame from above with a **Tinkers' Construct Hammer**. Its 3x3 breaks all eight cobblestones at once, the frame stays, and the cobblestone flies to you. Any other tool picks up the frame.
-
+Hit the frame from above with a **Tinkers' Construct Hammer**. It breaks all eight at once and the frame stays. Any other tool picks up the frame.

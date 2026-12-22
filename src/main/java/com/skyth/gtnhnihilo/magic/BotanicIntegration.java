@@ -55,7 +55,6 @@ public final class BotanicIntegration {
     }
 
     private static void alchemy(ItemStack out, ItemStack in, int mana) {
-        RecipeManaInfusion r = BotaniaAPI.registerManaAlchemyRecipe(out, in, mana);
-        ALCHEMY.add(r);
+        ALCHEMY.add(BotaniaAPI.registerManaAlchemyRecipe(out, in, mana));
     }
 }

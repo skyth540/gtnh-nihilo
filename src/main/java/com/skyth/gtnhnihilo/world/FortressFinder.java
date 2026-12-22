@@ -12,10 +12,12 @@ import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.structure.MapGenNetherBridge;
 import net.minecraftforge.common.DimensionManager;
 
+import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.GTNHNihilo;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
+import cpw.mods.fml.relauncher.ReflectionHelper;
 
 /**
  * Blazes and wither skeletons only spawn inside a Nether fortress's bounds, which the void Nether keeps (the original
@@ -28,9 +30,6 @@ public class FortressFinder {
     /** Search radius in chunks around the player. */
     public static final int RADIUS = 64;
 
-    private static Method canSpawn;
-    private static boolean methodLooked;
-
     /** The Nether generator's MapGenNetherBridge, or null. */
     static MapGenNetherBridge generator(WorldServer nether) {
         try {
@@ -42,52 +41,47 @@ public class FortressFinder {
                     Object g = f.get(p);
                     if (g != null) return (MapGenNetherBridge) g;
                 }
-        } catch (Throwable t) {
-            GTNHNihilo.LOG.debug("No Nether fortress generator", t);
+        } catch (IllegalAccessException e) {
+            GTNHNihilo.LOG.debug("No Nether fortress generator", e);
         }
         return null;
-    }
-
-    private static Method canSpawn() {
-        if (!methodLooked) {
-            methodLooked = true;
-            for (Method m : MapGenNetherBridge.class.getDeclaredMethods())
-                if (("canSpawnStructureAtCoords".equals(m.getName()) || "func_75047_a".equals(m.getName()))
-                    && m.getParameterTypes().length == 2) {
-                        m.setAccessible(true);
-                        canSpawn = m;
-                    }
-        }
-        return canSpawn;
     }
 
     /** Chunk [x, z] of the fortress start nearest this block, within RADIUS chunks; or null. */
     public static int[] nearest(WorldServer nether, int blockX, int blockZ) {
         MapGenNetherBridge gen = generator(nether);
-        Method can = canSpawn();
-        if (gen == null || can == null) return null;
+        if (gen == null) return null;
         nether.getChunkFromBlockCoords(blockX, blockZ); // the generator has run once, so its world is set
         int cx = blockX >> 4, cz = blockZ >> 4;
         int[] best = null;
         long bestD = Long.MAX_VALUE;
         try {
-            for (int x = cx - RADIUS; x <= cx + RADIUS; x++) for (int z = cz - RADIUS; z <= cz + RADIUS; z++) {
-                long dx = x - cx, dz = z - cz, d = dx * dx + dz * dz;
-                if (d >= bestD) continue;
-                if ((Boolean) can.invoke(gen, x, z)) {
-                    bestD = d;
-                    best = new int[] { x, z };
+            Method can = ReflectionHelper.findMethod(
+                MapGenNetherBridge.class,
+                gen,
+                new String[] { "canSpawnStructureAtCoords", "func_75047_a" },
+                int.class,
+                int.class);
+            // square rings outward: everything on ring r is at least r chunks away
+            for (int r = 0; r <= RADIUS && (long) r * r < bestD; r++) for (int dx = -r; dx <= r; dx++) {
+                int step = Math.abs(dx) == r || r == 0 ? 1 : 2 * r;
+                for (int dz = -r; dz <= r; dz += step) {
+                    long d = (long) dx * dx + (long) dz * dz;
+                    if (d < bestD && (Boolean) can.invoke(gen, cx + dx, cz + dz)) {
+                        bestD = d;
+                        best = new int[] { cx + dx, cz + dz };
+                    }
                 }
             }
-        } catch (Throwable t) {
-            GTNHNihilo.LOG.debug("Fortress search failed", t);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            GTNHNihilo.LOG.debug("Fortress search failed", e);
             return null;
         }
         return best;
     }
 
     /** Self-test: the void Nether's fortress generator is reachable and places fortresses near the origin. */
-    public static void selfTest(com.skyth.gtnhnihilo.living.LivingSelfTest.Check c) {
+    public static void selfTest(Check c) {
         WorldServer nether = DimensionManager.getWorld(-1);
         if (nether == null) {
             DimensionManager.initDimension(-1);
@@ -101,7 +95,7 @@ public class FortressFinder {
         int[] s = nearest(nether, 0, 0);
         c.check(
             "fortress finder: the void Nether's fortress generator gives a fortress near the origin",
-            gen != null && canSpawn() != null && s != null,
+            gen != null && s != null,
             (gen == null ? "no generator"
                 : gen.getClass()
                     .getName())

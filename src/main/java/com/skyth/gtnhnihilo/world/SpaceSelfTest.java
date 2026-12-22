@@ -1,35 +1,41 @@
 package com.skyth.gtnhnihilo.world;
 
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnewhorizon.gtnhlib.util.data.ImmutableBlockMeta;
 import com.mojang.authlib.GameProfile;
+import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.Config;
+import com.skyth.gtnhnihilo.content.LiquefiedGases;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.TileBarrel;
-import com.skyth.gtnhnihilo.recipe.PoolSelfTest.Check;
+import com.skyth.gtnhnihilo.recipe.StoneGenTable;
 import com.skyth.gtnhnihilo.voidmine.VoidTables;
 
 import gregtech.api.objects.GTUOFluid;
 
 /**
  * Self-test of the space features: landing platform, lander steering, arrival/rescue on a planet, planet
- * stone from the Stone Barrel, Void Pump voltages and supplements, landing platform listeners. Runs in the real
- * Moon/Mars worlds of
- * the test server; called from {@code SelfTest}.
+ * stone from the Stone Barrel, Void Pump voltages and supplements, landing platform listeners, grave merging, void
+ * deaths. Runs in the real Moon/Mars worlds of the test server; called from {@code SelfTest}.
  */
 public final class SpaceSelfTest {
 
@@ -38,6 +44,8 @@ public final class SpaceSelfTest {
     public static void run(Check c) {
         voltages(c);
         sludge(c);
+        graveMerge(c);
+        VoidDeathSelfTest.run(c);
         WorldServer moon = world("moon");
         if (moon == null) {
             c.check("Moon dimension found (space tests need Galacticraft)", false, "");
@@ -99,6 +107,29 @@ public final class SpaceSelfTest {
         for (GTUOFluid f : fluids) names.append(f.Registry)
             .append(' ');
         c.check("Void Pump on Mars finds Bacterial Sludge after GT's own fluids", last, names.toString());
+    }
+
+    /** Merging into a grave keeps every item: stacks above an inventory slot's limit are split, not cut. */
+    private static void graveMerge(Check c) {
+        InventoryBasic old = new InventoryBasic("grave", false, 3);
+        old.setInventorySlotContents(0, new ItemStack(Items.iron_helmet));
+        old.setInventorySlotContents(2, new ItemStack(Blocks.dirt, 60));
+        IInventory merged = VoidGraves
+            .merge(old, Arrays.asList(new ItemStack(Blocks.dirt, 200), new ItemStack(Items.iron_helmet)));
+        int dirt = 0, helmets = 0;
+        for (int i = 0; i < merged.getSizeInventory(); i++) {
+            ItemStack s = merged.getStackInSlot(i);
+            if (s == null) continue;
+            if (s.getItem() == Items.iron_helmet) helmets += s.stackSize;
+            else dirt += s.stackSize;
+        }
+        c.check(
+            "void death grave merge loses nothing from an oversized stack, old slots keep their places",
+            dirt == 260 && helmets == 2
+                && merged.getStackInSlot(0)
+                    .getItem() == Items.iron_helmet
+                && merged.getStackInSlot(1) == null,
+            "dirt " + dirt + " helmets " + helmets);
     }
 
     private static void platform(WorldServer moon, ImmutableBlockMeta stone, Check c) {
@@ -168,6 +199,23 @@ public final class SpaceSelfTest {
             "arrival over the void on a planet goes to the landing platform",
             Math.floor(p.posX) == sx && p.posY == LandingPlatforms.Y + 1 && moon.isAirBlock(sx + 40, 149, sz),
             p.posX + "," + p.posY + "," + p.posZ);
+        // a platform taken away is built again before anything lands
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++) moon.setBlockToAir(sx + dx, LandingPlatforms.Y, sz + dz);
+        LandingPlatforms.ensure(moon);
+        c.check(
+            "a landing platform that was taken away is built again",
+            stone != null && moon.getBlock(sx, LandingPlatforms.Y, sz) == stone.getBlock()
+                && moon.getBlock(sx + 1, LandingPlatforms.Y, sz - 1) == stone.getBlock(),
+            String.valueOf(moon.getBlock(sx, LandingPlatforms.Y, sz)));
+        // a block built on the centre: stand on top of it, not inside
+        moon.setBlock(sx, LandingPlatforms.Y + 1, sz, Blocks.stone);
+        ChunkCoordinates clear = VoidRescue.standable(moon, new ChunkCoordinates(sx, LandingPlatforms.Y + 1, sz));
+        moon.setBlockToAir(sx, LandingPlatforms.Y + 1, sz);
+        c.check(
+            "arrivals stand on top of a block built on the platform's centre",
+            clear.posY == LandingPlatforms.Y + 2,
+            String.valueOf(clear));
         // falling out of the Moon with no remembered spot: back on the platform
         p.setPosition(sx + 40.5, -20, sz + 0.5);
         VoidRescue.rescue(p);
@@ -184,11 +232,10 @@ public final class SpaceSelfTest {
         moon.setBlock(x, y, z, SkyContent.barrel, 1, 3);
         TileBarrel b = (TileBarrel) moon.getTileEntity(x, y, z);
         b.fill(null, new FluidStack(FluidRegistry.LAVA, 1000), true);
-        // Water no longer makes planet stone; the Moon's own fluid (helium-3) does, and is used up
+        // water makes no planet stone; the Moon's own fluid (helium-3) does, and is used up
         int water = b.fill(null, new FluidStack(FluidRegistry.WATER, 1000), true);
-        com.skyth.gtnhnihilo.recipe.StoneGenTable.Row row = com.skyth.gtnhnihilo.recipe.StoneGenTable.row("moon");
-        net.minecraftforge.fluids.Fluid he3 = FluidRegistry
-            .getFluid(com.skyth.gtnhnihilo.content.LiquefiedGases.signature("helium-3"));
+        StoneGenTable.Row row = StoneGenTable.row("moon");
+        Fluid he3 = FluidRegistry.getFluid(LiquefiedGases.signature("helium-3"));
         int took = he3 == null ? -1 : b.fill(null, new FluidStack(he3, 1000), true);
         for (int t = 0; t < row.barrelTicks() + 20; t++) b.updateEntity();
         ItemStack out = b.output;
@@ -199,7 +246,7 @@ public final class SpaceSelfTest {
                 && stone != null
                 && Block.getBlockFromItem(out.getItem()) == stone.getBlock()
                 && out.getItemDamage() == stone.getBlockMeta()
-                && b.tank.getFluidAmount() == 1000 - com.skyth.gtnhnihilo.recipe.StoneGenTable.HOT_PER_BLOCK
+                && b.tank.getFluidAmount() == 1000 - StoneGenTable.HOT_PER_BLOCK
                 && b.mix.getFluidAmount() == 1000 - row.barrelCatalyst(),
             "water took " + water
                 + " he3 took "

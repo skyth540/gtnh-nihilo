@@ -10,8 +10,11 @@ import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
+import gregtech.api.enums.Textures;
 import gregtech.api.enums.TierEU;
+import gregtech.api.interfaces.ITexture;
 import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.render.TextureFactory;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTUtility;
 
@@ -48,9 +51,6 @@ public final class SkyPeltier {
 
     /** preInit: the casing block and the GT MetaTileEntities. */
     public static void register() {
-        cpw.mods.fml.common.FMLCommonHandler.instance()
-            .bus()
-            .register(new PeltierNet.Ticker());
         junction = new BlockPeltierJunction();
         GameRegistry.registerBlock(junction, ItemBlock.class, "peltier_junction");
         PeltierIcon.init();
@@ -58,11 +58,10 @@ public final class SkyPeltier {
         biomeDisplay = new BlockBiomeDisplay();
         GameRegistry.registerBlock(biomeDisplay, BlockBiomeDisplay.Item.class, "biome_display");
         GameRegistry.registerBlock(housing, ItemBlock.class, "peltier_housing");
-        gregtech.api.interfaces.ITexture[][] pages = gregtech.api.enums.Textures.BlockIcons.casingTexturePages;
+        ITexture[][] pages = Textures.BlockIcons.casingTexturePages;
         int page = HOUSING_TEXTURE >> 7;
-        if (pages[page] == null) pages[page] = new gregtech.api.interfaces.ITexture[128];
-        gregtech.api.enums.Textures.BlockIcons
-            .setCasingTextureForId(HOUSING_TEXTURE, gregtech.api.render.TextureFactory.of(housing, 0));
+        if (pages[page] == null) pages[page] = new ITexture[128];
+        Textures.BlockIcons.setCasingTextureForId(HOUSING_TEXTURE, TextureFactory.of(housing, 0));
         generator = new MTEPeltierGenerator(
             ID_GENERATOR,
             "basicgenerator.gtnhnihilo.peltier",
@@ -90,9 +89,7 @@ public final class SkyPeltier {
 
     /** postInit: the recipes. */
     public static void recipes() {
-        // Thermoelectric Interface: HV Assembler (the HV generator needs one), Bismuth Telluride and Gallium Arsenide
-        // between annealed copper
-        // electrodes, its own EV circuit, PTFE insulation, on a Clean Stainless Steel casing
+        // Thermoelectric Interface: an HV recipe, because the HV generator needs one
         GTValues.RA.stdBuilder()
             .itemInputs(
                 ItemList.Casing_CleanStainlessSteel.get(1L),
@@ -108,7 +105,7 @@ public final class SkyPeltier {
             .eut(TierEU.RECIPE_HV)
             .addTo(RecipeMaps.assemblerRecipes);
 
-        // Peltier Housing: EV Assembler, 2 from titanium plates around a titanium frame, insulated with polyethylene
+        // Peltier Housing
         GTValues.RA.stdBuilder()
             .itemInputs(
                 new Object[] { OrePrefixes.plate.get(Materials.Titanium), 6 },
@@ -120,7 +117,7 @@ public final class SkyPeltier {
             .eut(TierEU.RECIPE_EV)
             .addTo(RecipeMaps.assemblerRecipes);
 
-        // Dimensional Peltier Array controller: EV Assembler
+        // Dimensional Peltier Array controller
         GTValues.RA.stdBuilder()
             .itemInputs(
                 ItemList.Hull_EV.get(1L),
@@ -135,7 +132,7 @@ public final class SkyPeltier {
             .eut(TierEU.RECIPE_EV)
             .addTo(RecipeMaps.assemblerRecipes);
 
-        // Dimensional Peltier Generator: the Magic Mirror on an HV hull, GT's machine pattern
+        // Dimensional Peltier Generators, in GT's machine pattern
         Block magicMirror = GameRegistry.findBlock("Thaumcraft", "blockMirror");
         Object eye = magicMirror != null ? new ItemStack(magicMirror, 1, 0) : ItemList.Emitter_HV.get(1L);
         GTModHandler.addCraftingRecipe(

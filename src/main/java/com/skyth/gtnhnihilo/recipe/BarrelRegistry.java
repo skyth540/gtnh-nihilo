@@ -15,6 +15,8 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.oredict.OreDictionary;
 
+import com.skyth.gtnhnihilo.content.SkyContent;
+
 /** Wooden and Stone Barrel recipes. */
 public final class BarrelRegistry {
 
@@ -70,7 +72,7 @@ public final class BarrelRegistry {
             || item == Items.nether_wart
             || item == Items.egg) return 0.08f;
         // GT++ Raw Human Meat (what Viscera is made from) isn't an ItemFood: 12 fill a barrel
-        if (Stacks.matches(humanMeat(), stack)) return 0.084f; // 11 leave it short, the 12th fills it
+        if (Stacks.matches(humanMeat, stack)) return 0.084f; // 11 leave it short, the 12th fills it
         if (item instanceof ItemSeeds) return 0.08f;
         if (item instanceof ItemFood) return 0.1f;
         for (int id : OreDictionary.getOreIDs(stack)) {
@@ -96,33 +98,19 @@ public final class BarrelRegistry {
 
     /** Raw Human Meat: a barrel with any in it takes twice as long to turn to dirt. */
     public static boolean compostSlow(ItemStack stack) {
-        return stack != null && Stacks.matches(humanMeat(), stack);
+        return Stacks.matches(humanMeat, stack);
     }
 
+    /** GT++ Raw Human Meat, or null without GT++. */
     private static ItemStack humanMeat;
-    private static boolean humanMeatResolved;
-
-    private static ItemStack humanMeat() {
-        if (!humanMeatResolved) {
-            humanMeat = Stacks.resolve("miscutils:item.BasicMetaFood@0", 1);
-            humanMeatResolved = true;
-        }
-        return humanMeat;
-    }
 
     public static void init() {
         MIXES.clear();
+        humanMeat = Stacks.resolve("miscutils:item.BasicMetaFood@0", 1);
         Fluid water = FluidRegistry.WATER;
         Fluid lava = FluidRegistry.LAVA;
         // Dust block + water -> clay block, fast: the BBF needs about a thousand clay balls.
-        MIXES.add(
-            new Mix(
-                false,
-                water,
-                250,
-                new ItemStack(com.skyth.gtnhnihilo.content.SkyContent.dust),
-                new ItemStack(Blocks.clay),
-                200));
+        MIXES.add(new Mix(false, water, 250, new ItemStack(SkyContent.dust), new ItemStack(Blocks.clay), 200));
         // Dirt + water -> Biomes O' Plenty mud (mud quests, mud bricks); no swamp needed.
         ItemStack mud = Stacks.resolve("BiomesOPlenty:mud@0", 1);
         if (mud != null) MIXES.add(new Mix(false, water, 250, new ItemStack(Blocks.dirt), mud, 200));
@@ -133,8 +121,8 @@ public final class BarrelRegistry {
         // makes it, as in vanilla.
         MIXES.add(
             new Mix(true, lava, 1000, new ItemStack(Items.glowstone_dust), new ItemStack(Blocks.netherrack, 1), 100));
-        // Stone Barrel: lava + sand -> soul sand, the Steam-age stand-in for the Nether's soul sand.
-        // GTNH's own recipes need it from the Nether (LV Mixer: sand + dirt + soulful wax from Spirit/Soul bees; IC2
+        // Stone Barrel: lava + sand -> soul sand, the Steam-age stand-in for the Nether's soul sand. GTNH's own recipes
+        // need it from the Nether (LV Mixer: sand + dirt + soulful wax from Spirit/Soul bees; IC2
         // scrap boxes, a rare drop), so a void world has no practical first block. Soul Sand Lilies multiply it later.
         MIXES.add(new Mix(true, lava, 250, new ItemStack(Blocks.sand, 1, 0), new ItemStack(Blocks.soul_sand), 200));
         // GregTech's and Chisel's worldgen stones (marble, basalt, granites, limestone) are Stone Age blocks in a

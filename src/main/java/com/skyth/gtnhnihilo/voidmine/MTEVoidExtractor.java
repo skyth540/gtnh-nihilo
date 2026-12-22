@@ -67,14 +67,10 @@ public class MTEVoidExtractor extends MTEBasicMachine {
         int reach = 0;
         while (reach < VoidTables.MAX_ORE_ROCKET_TIER && VoidTables.arrivalVoltage(reach + 1) <= tier) reach++;
         String g = EnumChatFormatting.GRAY.toString();
-        String seconds = java.math.BigDecimal.valueOf(ticks)
-            .divide(java.math.BigDecimal.valueOf(20))
-            .stripTrailingZeros()
-            .toPlainString();
         return new String[] { StatCollector.translateToLocal("gtnhnihilo.void_extractor.desc"),
             StatCollector.translateToLocalFormatted(
                 "gtnhnihilo.void_extractor.rate",
-                EnumChatFormatting.GREEN + seconds + " s" + g,
+                EnumChatFormatting.GREEN + SkyVoid.seconds(ticks) + " s" + g,
                 EnumChatFormatting.YELLOW + String.format("%,d", eut) + g),
             StatCollector.translateToLocal("gtnhnihilo.void_extractor.reach." + Math.min(reach, 2)),
             StatCollector.translateToLocalFormatted(

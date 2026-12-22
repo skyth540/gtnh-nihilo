@@ -17,14 +17,14 @@ bindings:
   <BlockImage id="gtnhnihilo:rubble" meta="1" scale="2" />
 </Row>
 
-Rubble washes out the chest loot of dungeons, mineshafts, temples and strongholds, which the void doesn't build.
+Washes out chest loot from dungeons, mineshafts, temples and strongholds.
 
 | Rubble | Made from (Forge Hammer, or a GT hammer in the world) |
 | --- | --- |
 | <ItemLink id="gtnhnihilo:rubble:0" /> | Mossy cobblestone or mossy stone bricks |
 | <ItemLink id="gtnhnihilo:rubble:1" /> | Cracked stone bricks |
 
-Wash it in water. Each hit is one roll from that structure's chest, with every mod's additions:
+Wash it in water. Each hit is one item from that chest's loot:
 
 | Rubble | Mesh | Chest | Chance a block |
 | --- | --- | --- | --- |
@@ -38,4 +38,4 @@ Wash it in water. Each hit is one roll from that structure's chest, with every m
 | Brick | Bronze | Stronghold Storeroom | 1% |
 | Brick | Bronze | Stronghold Library | 0.6% |
 
-In NEI each chest shows as a chest item whose tooltip lists what it can hold.
+In NEI, the chest's tooltip lists what it can hold.

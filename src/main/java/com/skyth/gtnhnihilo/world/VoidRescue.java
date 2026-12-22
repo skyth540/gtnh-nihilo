@@ -1,7 +1,9 @@
 package com.skyth.gtnhnihilo.world;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.block.Block;
@@ -12,6 +14,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -33,33 +36,48 @@ public class VoidRescue {
 
     private static final String TAG = "GTNHNihiloSafe";
     /** Below this height a falling player is rescued (void damage starts at -64). */
-    public static final double RESCUE_Y = -8;
+    private static final double RESCUE_Y = -8;
+    /** Hunger points a rescued player with an empty bar, or anyone after a death, comes back with (20 = full). */
+    private static final int HALF_BAR = 10;
 
     /** Players who just changed dimension: ticks left before their footing is checked. */
     private final Map<UUID, Integer> arrivals = new HashMap<>();
+    /** Players who died and came back this tick. */
+    private final Set<UUID> respawned = new HashSet<>();
 
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent e) {
-        if (e.phase != TickEvent.Phase.END || !(e.player instanceof EntityPlayerMP p) || p.worldObj.isRemote) return;
-        boolean justRespawned = respawned.remove(p.getUniqueID()); // cleared in any world, so it can't go stale
+        if (e.phase != TickEvent.Phase.END || !(e.player instanceof EntityPlayerMP p) || p.getHealth() <= 0) return;
+        UUID id = p.getUniqueID();
+        boolean justRespawned = respawned.remove(id); // cleared in any world, so it can't go stale
         if (!VoidWorlds.isVoid(p.worldObj)) return;
         if (justRespawned) respawnFood(p); // a tick after respawn, after Hunger Overhaul's own
-        Integer wait = arrivals.get(p.getUniqueID());
+        Integer wait = arrivals.remove(id);
         if (wait != null) {
-            if (wait <= 0) {
-                arrivals.remove(p.getUniqueID());
-                arrivalPlatform(p);
-            } else arrivals.put(p.getUniqueID(), wait - 1);
+            if (wait > 0) arrivals.put(id, wait - 1);
+            else arrivalPlatform(p);
         }
         if (p.posY < RESCUE_Y && rescues(p.worldObj)) rescue(p);
         else if (p.ticksExisted % 10 == 0) remember(p);
     }
 
-    private final java.util.Set<UUID> respawned = new java.util.HashSet<>();
-
     @SubscribeEvent
     public void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (e.player instanceof EntityPlayerMP) respawned.add(e.player.getUniqueID());
+        // leaving the End through its exit portal is a respawn too, but not a death: the connection still holds the old
+        // body here
+        if (e.player instanceof EntityPlayerMP p && !p.playerNetServerHandler.playerEntity.playerConqueredTheEnd)
+            respawned.add(p.getUniqueID());
+    }
+
+    @SubscribeEvent
+    public void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
+        arrivals.put(e.player.getUniqueID(), 2);
+    }
+
+    @SubscribeEvent
+    public void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
+        arrivals.remove(e.player.getUniqueID());
+        respawned.remove(e.player.getUniqueID());
     }
 
     /**
@@ -67,70 +85,48 @@ public class VoidRescue {
      * never a free meal.
      */
     public static void respawnFood(EntityPlayer p) {
-        int food = p.getFoodStats()
-            .getFoodLevel();
-        if (food != STARVING_REFILL) p.getFoodStats()
-            .addStats(STARVING_REFILL - food, 0f);
-    }
-
-    @SubscribeEvent
-    public void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.player instanceof EntityPlayerMP) arrivals.put(e.player.getUniqueID(), 2);
+        p.getFoodStats()
+            .addStats(
+                HALF_BAR - p.getFoodStats()
+                    .getFoodLevel(),
+                0f);
     }
 
     /** Stores the block the player stands on if it is solid. */
     public static void remember(EntityPlayer p) {
         if (!p.onGround || p.isRiding()) return;
-        int x = MathHelper.floor_double(p.posX), y = MathHelper.floor_double(p.boundingBox.minY + 0.01) - 1,
-            z = MathHelper.floor_double(p.posZ);
-        if (y < 0 || !solid(p.worldObj, x, y, z)) return;
-        safeTag(p).setIntArray("d" + p.dimension, new int[] { x, y + 1, z });
+        int x = MathHelper.floor_double(p.posX), y = footing(p), z = MathHelper.floor_double(p.posZ);
+        if (solid(p.worldObj, x, y, z)) setSafe(p, x, y + 1, z);
     }
 
     /** Puts a player who fell out of the world back on solid ground with their inventory. */
     public static void rescue(EntityPlayerMP p) {
         World w = p.worldObj;
-        ChunkCoordinates to = null;
-        int[] safe = safeTag(p).getIntArray("d" + p.dimension);
-        if (safe.length == 3 && solid(w, safe[0], safe[1] - 1, safe[2]))
-            to = new ChunkCoordinates(safe[0], safe[1], safe[2]);
+        ChunkCoordinates to = safe(p);
         if (to == null && p.dimension == 0) {
             ChunkCoordinates bed = p.getBedLocation(0);
             if (bed != null) to = EntityPlayer.verifyRespawnCoordinates(w, bed, p.isSpawnForced(0));
         }
-        if (to == null && Config.landingPlatform) {
-            to = LandingPlatforms.ensure(w); // a planet's landing platform (built now if it wasn't)
-            if (to != null && !solid(w, to.posX, to.posY - 1, to.posZ))
-                w.setBlock(to.posX, to.posY - 1, to.posZ, Blocks.cobblestone);
-        }
         if (to == null) {
-            to = w.getSpawnPoint();
-            to.posY = Math.max(to.posY, 1);
-            while (to.posY < w.getHeight() - 2 && !w.isAirBlock(to.posX, to.posY, to.posZ)) to.posY++;
-            if (!solid(w, to.posX, to.posY - 1, to.posZ)) w.setBlock(to.posX, to.posY - 1, to.posZ, Blocks.cobblestone);
+            to = LandingPlatforms.ensure(w);
+            to = standable(w, to == null ? w.getSpawnPoint() : to);
         }
         if (p.isRiding()) p.mountEntity(null);
         p.motionX = p.motionY = p.motionZ = 0;
-        p.fallDistance = 0;
-        if (p.playerNetServerHandler != null) p.playerNetServerHandler
-            .setPlayerLocation(to.posX + 0.5, to.posY, to.posZ + 0.5, p.rotationYaw, p.rotationPitch);
-        else p.setPosition(to.posX + 0.5, to.posY, to.posZ + 0.5); // fake players
+        put(p, to);
         // starving: the fall shakes you back to half a bar (Peaceful refills hunger anyway; matters with rescue on
         // other difficulties)
         if (p.getFoodStats()
             .getFoodLevel() <= 0)
             p.getFoodStats()
-                .addStats(STARVING_REFILL, 0.1f);
+                .addStats(HALF_BAR, 0.1f);
         p.addChatMessage(new ChatComponentTranslation("gtnhnihilo.void_rescue"));
     }
 
     /** Whether the void spits players back out in this world: on Peaceful only, unless configured otherwise. */
     public static boolean rescues(World w) {
-        return !Config.voidRescuePeacefulOnly || w.difficultySetting == net.minecraft.world.EnumDifficulty.PEACEFUL;
+        return !Config.voidRescuePeacefulOnly || w.difficultySetting == EnumDifficulty.PEACEFUL;
     }
-
-    /** Hunger points a void rescue gives back to a player with an empty hunger bar (20 = full). */
-    public static final int STARVING_REFILL = 10;
 
     /**
      * A 5x5 cobblestone platform under a player standing over nothing. Not for players riding something (a rocket
@@ -139,33 +135,47 @@ public class VoidRescue {
      */
     public static void arrivalPlatform(EntityPlayerMP p) {
         World w = p.worldObj;
-        int x = MathHelper.floor_double(p.posX), z = MathHelper.floor_double(p.posZ),
-            y = MathHelper.floor_double(p.boundingBox.minY + 0.01) - 1;
+        int x = MathHelper.floor_double(p.posX), y = footing(p), z = MathHelper.floor_double(p.posZ);
         if (y < 1 || y >= w.getHeight() - 1 || p.isRiding()) return;
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy >= -2; dy--) {
-            if (!w.isAirBlock(x + dx, y + dy, z + dz) && !w.getBlock(x + dx, y + dy, z + dz)
-                .getMaterial()
-                .isLiquid()) return; // something to stand on already (a sea is not)
-        }
-        ChunkCoordinates landing = Config.landingPlatform ? LandingPlatforms.ensure(w) : null;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+            for (int dy = 0; dy >= -2; dy--) if (!open(w, x + dx, y + dy, z + dz)) return; // something to stand on
+        ChunkCoordinates landing = LandingPlatforms.ensure(w);
         if (landing != null) {
-            p.fallDistance = 0;
-            if (p.playerNetServerHandler != null) p.playerNetServerHandler.setPlayerLocation(
-                landing.posX + 0.5,
-                landing.posY,
-                landing.posZ + 0.5,
-                p.rotationYaw,
-                p.rotationPitch);
-            else p.setPosition(landing.posX + 0.5, landing.posY, landing.posZ + 0.5);
+            put(p, standable(w, landing));
             return;
         }
-        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
-            if (w.isAirBlock(x + dx, y, z + dz) || w.getBlock(x + dx, y, z + dz)
-                .getMaterial()
-                .isLiquid()) w.setBlock(x + dx, y, z + dz, Blocks.cobblestone);
-        }
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
+            if (open(w, x + dx, y, z + dz)) w.setBlock(x + dx, y, z + dz, Blocks.cobblestone);
         p.fallDistance = 0;
-        safeTag(p).setIntArray("d" + p.dimension, new int[] { x, y + 1, z });
+        setSafe(p, x, y + 1, z);
+    }
+
+    /** Height of the block under the player's feet. */
+    private static int footing(EntityPlayer p) {
+        return MathHelper.floor_double(p.boundingBox.minY + 0.01) - 1;
+    }
+
+    private static void put(EntityPlayerMP p, ChunkCoordinates to) {
+        double x = to.posX + 0.5, y = to.posY, z = to.posZ + 0.5;
+        p.fallDistance = 0;
+        if (p.playerNetServerHandler != null)
+            p.playerNetServerHandler.setPlayerLocation(x, y, z, p.rotationYaw, p.rotationPitch);
+        else p.setPosition(x, y, z); // fake players
+    }
+
+    /** From this spot up to the first with two blocks of air, on cobblestone if there is nothing below to land on. */
+    static ChunkCoordinates standable(World w, ChunkCoordinates from) {
+        int x = from.posX, y = Math.max(from.posY, 1), z = from.posZ;
+        while (y < w.getHeight() - 2 && !(w.isAirBlock(x, y, z) && w.isAirBlock(x, y + 1, z))) y++;
+        if (!solid(w, x, y - 1, z) && !solid(w, x, y - 2, z)) w.setBlock(x, y - 1, z, Blocks.cobblestone);
+        return new ChunkCoordinates(x, y, z);
+    }
+
+    /** Air or a liquid (a sea is nothing to stand on). */
+    private static boolean open(World w, int x, int y, int z) {
+        return w.isAirBlock(x, y, z) || w.getBlock(x, y, z)
+            .getMaterial()
+            .isLiquid();
     }
 
     private static boolean solid(World w, int x, int y, int z) {
@@ -173,6 +183,23 @@ public class VoidRescue {
         Block b = w.getBlock(x, y, z);
         return b.isSideSolid(w, x, y, z, ForgeDirection.UP) || b.getMaterial()
             .isSolid();
+    }
+
+    /** The remembered spot in the player's dimension, or null if it is gone or walled in since. */
+    private static ChunkCoordinates safe(EntityPlayer p) {
+        World w = p.worldObj;
+        int[] s = safeTag(p).getIntArray("d" + p.dimension);
+        if (s.length != 3 || !solid(w, s[0], s[1] - 1, s[2])
+            || w.getBlock(s[0], s[1], s[2])
+                .isNormalCube()
+            || w.getBlock(s[0], s[1] + 1, s[2])
+                .isNormalCube())
+            return null;
+        return new ChunkCoordinates(s[0], s[1], s[2]);
+    }
+
+    private static void setSafe(EntityPlayer p, int x, int y, int z) {
+        safeTag(p).setIntArray("d" + p.dimension, new int[] { x, y, z });
     }
 
     /** Kept in the persisted part of the player's data, so it survives death and relogging. */

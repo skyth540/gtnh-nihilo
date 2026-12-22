@@ -12,19 +12,23 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
+import com.skyth.gtnhnihilo.content.SkyContent;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
 /**
  * Token of Travel: counts the blocks its holder walks on the ground, up to {@link #FULL}. Its bar fills as it counts
  * (backwards to a tool's: 0% to 100%), and a full one glows with no bar. Every Biome Shrine ritual uses up one full
- * token, set in the middle of
- * the shrine.
+ * token, set in the middle of the shrine.
  * <p>
- * Only one token counts at a time: the first one in the inventory that isn't full. Riding,
- * flying, swimming and jumps over 4 blocks in a tick (teleports) don't count.
+ * Only one token counts at a time: the first one in the inventory that isn't full. Riding, flying, swimming and moves
+ * of over 4 blocks in a tick (teleports) don't count.
  */
 public class ItemTravelToken extends Item {
 
     public static final int FULL = 1000;
-    private static final String KEY = "steps"; // blocks walked (the key predates the name)
+    private static final String KEY = "steps";
     /** Whole steps are written to the token every this many ticks (each write syncs the slot). */
     private static final int FLUSH_TICKS = 10;
 
@@ -37,7 +41,7 @@ public class ItemTravelToken extends Item {
         setMaxStackSize(1);
         setMaxDamage(FULL); // the bar (and DuraDisplay's %) reads the steps as durability, see getDamage
         setNoRepair(); // no anvil or crafting-grid merging of two tokens
-        setCreativeTab(com.skyth.gtnhnihilo.content.SkyContent.TAB);
+        setCreativeTab(SkyContent.TAB);
     }
 
     public static int steps(ItemStack s) {
@@ -65,14 +69,11 @@ public class ItemTravelToken extends Item {
     @Override
     public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean held) {
         if (world.isRemote || !(entity instanceof EntityPlayer p) || full(stack)) return;
+        ItemStack[] inv = p.inventory.mainInventory;
+        if (slot >= inv.length || inv[slot] != stack) return;
         // only the first token that still counts
-        for (int i = 0; i < slot && i < p.inventory.mainInventory.length; i++) {
-            ItemStack o = p.inventory.mainInventory[i];
-            if (o != null && o.getItem() == this && !full(o)) return;
-        }
-        if (p.inventory.mainInventory.length <= slot || p.inventory.mainInventory[slot] != stack) return;
+        for (int i = 0; i < slot; i++) if (inv[i] != null && inv[i].getItem() == this && !full(inv[i])) return;
         double[] w = WALK.get(p);
-        boolean walking = p.onGround && p.ridingEntity == null && !p.capabilities.isFlying && !p.isInWater();
         if (w == null) {
             WALK.put(p, new double[] { p.posX, p.posZ, 0 });
             return;
@@ -81,6 +82,7 @@ public class ItemTravelToken extends Item {
         w[0] = p.posX;
         w[1] = p.posZ;
         double d = Math.sqrt(dx * dx + dz * dz);
+        boolean walking = p.onGround && p.ridingEntity == null && !p.capabilities.isFlying && !p.isInWater();
         if (walking && d <= 4) w[2] += d;
         if (w[2] >= 1 && p.ticksExisted % FLUSH_TICKS == 0) {
             int whole = (int) w[2];
@@ -122,13 +124,13 @@ public class ItemTravelToken extends Item {
     }
 
     @Override
-    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    @SideOnly(Side.CLIENT)
     public boolean hasEffect(ItemStack stack) {
         return full(stack);
     }
 
     @Override
-    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    @SideOnly(Side.CLIENT)
     public boolean hasEffect(ItemStack stack, int pass) {
         return full(stack);
     }

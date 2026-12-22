@@ -1,9 +1,16 @@
 package com.skyth.gtnhnihilo.recipe;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import net.minecraft.init.Blocks;
@@ -17,6 +24,7 @@ import com.skyth.gtnhnihilo.world.PlanetStones;
 
 import gregtech.api.enums.GTValues;
 import gregtech.api.interfaces.IOreMaterial;
+import gregtech.api.recipe.BasicUIProperties;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
@@ -29,8 +37,8 @@ import gregtech.common.WorldgenGTOreLayer;
  * circuit in Overworld stone and in netherrack); new veins take the lowest circuit no other vein has yet. No fluid;
  * the stone's own dust comes back as well, the way mining brings up stone.
  * <ul>
- * <li>Yield: the same ores per block the sluice's pool gave for the whole dimension, all from the one vein, split the
- * way GT fills a vein (primary, secondary and in-between 2/7 each, sporadic 1/7).</li>
+ * <li>Yield: one figure per dimension ({@link SieveRegistry}), all from the one vein, split the way GT fills a vein
+ * (primary, secondary and in-between 2/7 each, sporadic 1/7).</li>
  * <li>Voltage: the vein's hardest ore (pickaxe level 3 or less LV, 4 MV, 5 HV, 6 EV, 7 and up IV), and at least the
  * voltage the place is reached at (the End HV, a planet its arrival voltage).</li>
  * <li>The things that aren't GT veins get circuits after the veins: Tinkers' cobalt and ardite and the firestone in the
@@ -46,6 +54,8 @@ public final class SifterVeins {
     public static final int FLINT_CIRCUIT = 24;
     /** Byproduct: one dust of the stone per block. */
     private static final int DUST_CHANCE = 10000;
+    /** How GT fills a vein: primary, secondary, in-between, sporadic. */
+    private static final float[] VEIN_SPLIT = { 2 / 7f, 2 / 7f, 2 / 7f, 1 / 7f };
 
     /** One row of the circuit table: input, circuit, what it is (self-test and docs). */
     public static final class Row {
@@ -70,25 +80,35 @@ public final class SifterVeins {
 
     public static final List<Row> ROWS = new ArrayList<>();
 
+    /** Vein name -> its circuit, the same in every stone (filled as the stones are added, Overworld first). */
+    private static final Map<String, Integer> VEIN_CIRCUIT = new HashMap<>();
+
     /** The lines NEI's ore vein page adds under a vein: where it sifts out, at which circuit (client). */
     public static List<String> lines(String vein) {
-        List<String> l = new ArrayList<>();
-        if (vein == null) return l;
-        for (Row r : ROWS) if (vein.equals(r.vein))
-            l.add("Sifter (" + GTValues.VN[r.tier] + "), circuit " + r.circuit + ": " + r.medium);
-        return l;
+        return vein == null ? Collections.emptyList() : LINES.computeIfAbsent(vein, v -> {
+            List<String> l = new ArrayList<>();
+            for (Row r : ROWS) if (v.equals(r.vein)) { // two lines each: one runs off the page
+                l.add("Sifter (" + GTValues.VN[r.tier] + "), circuit " + r.circuit + ":");
+                l.add("  " + r.medium);
+            }
+            return l;
+        });
     }
+
+    /** {@link #lines} by vein: NEI asks every frame. */
+    private static final Map<String, List<String>> LINES = new HashMap<>();
 
     private SifterVeins() {}
 
     /** loadComplete: GT's worldgen lists exist by then. */
     public static void init() {
         ROWS.clear();
+        LINES.clear();
         VEIN_CIRCUIT.clear();
         moveGravelFlint();
         showCircuitSlot();
-        ItemStack stoneDust = res(first("ore:dustImpureStone", "ore:dustStone"));
-        int ow = medium(
+        ItemStack stoneDust = Stacks.first("ore:dustImpureStone", "ore:dustStone");
+        Set<Integer> overworld = medium(
             "Overworld gravel",
             new ItemStack(Blocks.gravel),
             new String[] { "Overworld" },
@@ -103,21 +123,21 @@ public final class SifterVeins {
             WorldgenPools::sandVein,
             SieveRegistry.SAND_PER_BLOCK,
             1,
-            res(first("ore:dustQuartzSand", "ore:dustSand")));
+            Stacks.first("ore:dustQuartzSand", "ore:dustSand"));
         ItemStack netherrack = crushed(BlockCrushed.NETHERRACK);
         if (netherrack != null) {
-            medium(
+            Set<Integer> used = medium(
                 "Crushed Netherrack",
                 netherrack,
                 new String[] { "Nether" },
                 v -> true,
                 SieveRegistry.NETHER_ORES_PER_DUST * BlockCrushed.DUST_PER_BLOCK,
                 1,
-                res(first("ore:dustImpureNetherrack", "ore:dustNetherrack")));
+                Stacks.first("ore:dustImpureNetherrack", "ore:dustNetherrack"));
             extra(
                 "Crushed Netherrack",
                 netherrack,
-                free(1),
+                free(used, 1),
                 "Cobalt, ardite and firestone",
                 2,
                 Stacks.resolve("ore:dustNetherrack", 1),
@@ -127,20 +147,20 @@ public final class SifterVeins {
         }
         ItemStack end = crushed(BlockCrushed.END_STONE);
         if (end != null) {
-            medium(
+            ItemStack endDust = Stacks.resolve("ore:dustEndstone", 1);
+            Set<Integer> used = medium(
                 "Crushed End Stone",
                 end,
                 new String[] { "The End", "EndAsteroid" },
                 v -> true,
                 SieveRegistry.END_ORES_PER_DUST * BlockCrushed.DUST_PER_BLOCK,
                 3,
-                Stacks.resolve("ore:dustEndstone", 1));
-            ItemStack endDust = Stacks.resolve("ore:dustEndstone", 1);
+                endDust);
             // Hardcore Ender Expansion's End drops (the void End has no islands to find them on)
             extra(
                 "Crushed End Stone",
                 end,
-                free(1),
+                free(used, 1),
                 "Hardcore Ender Expansion: end powder, stardust, igneous rock, instability orbs",
                 3,
                 endDust,
@@ -151,7 +171,7 @@ public final class SifterVeins {
             extra(
                 "Crushed End Stone",
                 end,
-                free(2),
+                free(used, 2),
                 "Hardcore Ender Expansion: endium, ectoplasm, arcane shards, death flowers",
                 3,
                 endDust,
@@ -177,7 +197,7 @@ public final class SifterVeins {
             1,
             null,
             new Object[] { "appliedenergistics2:item.ItemMultiMaterial@45", 0.08f });
-        GTNHNihilo.LOG.info("Sifter: {} vein recipes ({} for Overworld gravel)", ROWS.size(), ow);
+        GTNHNihilo.LOG.info("Sifter: {} recipes ({} veins in Overworld gravel)", ROWS.size(), overworld.size());
     }
 
     /** Every planet's crushed stone: its veins (Anubis and Maahes share a stone, so their veins together). */
@@ -200,7 +220,7 @@ public final class SifterVeins {
             }
             ItemStack in = e.stack(1);
             String name = in.getDisplayName();
-            medium(
+            Set<Integer> used = medium(
                 name,
                 in,
                 dims,
@@ -212,29 +232,33 @@ public final class SifterVeins {
             if ("moon".equals(e.body)) extra(
                 name,
                 in,
-                free(1),
+                free(used, 1),
                 "Meteoric iron (meteors fall into the void)",
                 minTier,
                 e.dustStack(1),
-                new Object[] { first("ore:rawOreMeteoricIron", "GalacticraftCore:item.meteoricIronRaw"), 0.10f });
+                new Object[] { Stacks.first("ore:rawOreMeteoricIron", "GalacticraftCore:item.meteoricIronRaw"),
+                    0.10f });
             else if ("mars".equals(e.body)) extra(
                 name,
                 in,
-                free(1),
+                free(used, 1),
                 "Slimeling eggs (they sat in Mars' caves)",
                 minTier,
                 e.dustStack(1),
-                new Object[] { first("GalacticraftMars:tile.slimelingEgg@0", "GalacticraftMars:slimelingEgg@0"),
-                    0.004f },
-                new Object[] { first("GalacticraftMars:tile.slimelingEgg@1", "GalacticraftMars:slimelingEgg@1"),
-                    0.004f },
-                new Object[] { first("GalacticraftMars:tile.slimelingEgg@2", "GalacticraftMars:slimelingEgg@2"),
-                    0.004f });
+                slimelingEgg(0),
+                slimelingEgg(1),
+                slimelingEgg(2));
         }
     }
 
-    /** One recipe per vein GT generates in any of the dimensions; returns how many. */
-    private static int medium(String name, ItemStack in, String[] dims, Predicate<WorldgenGTOreLayer> filter,
+    private static Object[] slimelingEgg(int meta) {
+        return new Object[] {
+            Stacks.first("GalacticraftMars:tile.slimelingEgg@" + meta, "GalacticraftMars:slimelingEgg@" + meta),
+            0.004f };
+    }
+
+    /** One recipe per vein GT generates in any of the dimensions; returns the circuits they took. */
+    private static Set<Integer> medium(String name, ItemStack in, String[] dims, Predicate<WorldgenGTOreLayer> filter,
         float perBlock, int minTier, ItemStack dust) {
         List<WorldgenGTOreLayer> veins = new ArrayList<>();
         for (WorldgenGTOreLayer v : WorldgenGTOreLayer.sList) {
@@ -244,30 +268,23 @@ public final class SifterVeins {
                 break;
             }
         }
-        veins.sort((a, b) -> a.mWorldGenName.compareTo(b.mWorldGenName));
-        java.util.Map<WorldgenGTOreLayer, Integer> circuits = circuits(veins);
-        LAST_USED.clear();
-        LAST_USED.addAll(circuits.values());
-        int max = 0;
+        veins.sort(Comparator.comparing(v -> v.mWorldGenName));
+        Map<WorldgenGTOreLayer, Integer> circuits = circuits(veins);
         for (WorldgenGTOreLayer v : veins) {
-            Integer c = circuits.get(v);
-            if (c == null) continue; // more than 23 veins: no circuit left (24 is GT's gravel to flint)
-            int circuit = c;
-            max = Math.max(max, circuit);
+            Integer circuit = circuits.get(v);
+            if (circuit == null) continue; // no raw ore, or more than 23 veins (24 is GT's gravel to flint)
             Map<String, float[]> share = new LinkedHashMap<>();
             Map<String, ItemStack> raws = new LinkedHashMap<>();
             int level = 0;
-            IOreMaterial[] ms = { v.mPrimary, v.mSecondary, v.mBetween, v.mSporadic };
-            float[] w = { 2 / 7f, 2 / 7f, 2 / 7f, 1 / 7f };
-            for (int i = 0; i < 4; i++) {
+            IOreMaterial[] ms = WorldgenPools.materials(v);
+            for (int i = 0; i < ms.length; i++) {
                 ItemStack raw = WorldgenPools.rawOre(ms[i]);
                 if (raw == null) continue;
                 String k = ms[i].getInternalName();
                 raws.putIfAbsent(k, raw);
-                share.computeIfAbsent(k, x -> new float[1])[0] += w[i] * perBlock;
+                share.computeIfAbsent(k, x -> new float[1])[0] += VEIN_SPLIT[i] * perBlock;
                 level = Math.max(level, WorldgenPools.level(ms[i]));
             }
-            if (raws.isEmpty()) continue;
             List<ItemStack> outs = new ArrayList<>();
             List<Integer> chances = new ArrayList<>();
             for (Map.Entry<String, ItemStack> r : raws.entrySet()) {
@@ -281,28 +298,22 @@ public final class SifterVeins {
             String label = v.mPrimary == null ? v.mWorldGenName : v.mPrimary.getDefaultLocalName() + " vein";
             add(name, in, circuit, label, v.mWorldGenName, Math.max(minTier, tierOf(level)), outs, chances);
         }
-        return max;
+        return new HashSet<>(circuits.values());
     }
 
-    /** The circuits the last stone's veins took. */
-    private static final java.util.Set<Integer> LAST_USED = new java.util.HashSet<>();
-
-    /** The i-th lowest circuit the last stone's veins left free (its extra pages go there), or 25 if none. */
-    private static int free(int i) {
-        for (int c = 1; c < FLINT_CIRCUIT; c++) if (!LAST_USED.contains(c) && --i == 0) return c;
+    /** The i-th lowest circuit a stone's veins left free (its extra pages go there), or 25 if none. */
+    private static int free(Set<Integer> used, int i) {
+        for (int c = 1; c < FLINT_CIRCUIT; c++) if (!used.contains(c) && --i == 0) return c;
         return FLINT_CIRCUIT + 1;
     }
-
-    /** Vein name -> its circuit, the same in every stone (filled as the stones are added, Overworld first). */
-    private static final Map<String, Integer> VEIN_CIRCUIT = new LinkedHashMap<>();
 
     /**
      * Circuits for one stone's veins: a vein seen in an earlier stone keeps its circuit; the others take the lowest
      * circuit no vein has anywhere yet, then any circuit still free in this stone. Veins without raw ores get none.
      */
-    private static java.util.Map<WorldgenGTOreLayer, Integer> circuits(List<WorldgenGTOreLayer> veins) {
-        java.util.Map<WorldgenGTOreLayer, Integer> out = new java.util.LinkedHashMap<>();
-        java.util.Set<Integer> used = new java.util.HashSet<>();
+    private static Map<WorldgenGTOreLayer, Integer> circuits(List<WorldgenGTOreLayer> veins) {
+        Map<WorldgenGTOreLayer, Integer> out = new HashMap<>();
+        Set<Integer> used = new HashSet<>();
         List<WorldgenGTOreLayer> rest = new ArrayList<>();
         for (WorldgenGTOreLayer v : veins) {
             if (!hasRawOre(v)) continue;
@@ -310,7 +321,7 @@ public final class SifterVeins {
             if (c != null && used.add(c)) out.put(v, c);
             else rest.add(v);
         }
-        java.util.Collection<Integer> claimed = VEIN_CIRCUIT.values();
+        Collection<Integer> claimed = VEIN_CIRCUIT.values();
         for (WorldgenGTOreLayer v : rest) {
             int pick = 0;
             for (int c = 1; c < FLINT_CIRCUIT && pick == 0; c++)
@@ -325,21 +336,20 @@ public final class SifterVeins {
     }
 
     private static boolean hasRawOre(WorldgenGTOreLayer v) {
-        for (IOreMaterial m : new IOreMaterial[] { v.mPrimary, v.mSecondary, v.mBetween, v.mSporadic })
-            if (WorldgenPools.rawOre(m) != null) return true;
+        for (IOreMaterial m : WorldgenPools.materials(v)) if (WorldgenPools.rawOre(m) != null) return true;
         return false;
     }
 
-    /** A non-vein circuit: {spec, chance} pairs. */
+    /** A non-vein circuit. Drops are {item spec or stack, chance}; ones whose item is missing are left out. */
     private static void extra(String name, ItemStack in, int circuit, String label, int tier, ItemStack dust,
         Object[]... drops) {
-        if (circuit > 23) return;
+        if (circuit >= FLINT_CIRCUIT) return;
         List<ItemStack> outs = new ArrayList<>();
         List<Integer> chances = new ArrayList<>();
         for (Object[] d : drops) {
-            String spec = (String) d[0];
-            if (spec == null || !Stacks.exists(spec)) continue;
-            outs.add(Stacks.resolve(spec, 1));
+            ItemStack s = d[0] instanceof String spec ? Stacks.first(spec) : (ItemStack) d[0];
+            if (s == null) continue;
+            outs.add(s);
             chances.add(Math.max(1, Math.round((Float) d[1] * 10000)));
         }
         if (outs.isEmpty()) return;
@@ -352,12 +362,13 @@ public final class SifterVeins {
 
     private static void add(String name, ItemStack in, int circuit, String label, String vein, int tier,
         List<ItemStack> outs, List<Integer> chances) {
-        int[] c = new int[chances.size()];
-        for (int i = 0; i < c.length; i++) c[i] = chances.get(i);
         for (GTRecipe r : GTValues.RA.stdBuilder()
             .itemInputs(in.copy(), GTUtility.getIntegratedCircuit(circuit))
             .itemOutputs(outs.toArray(new ItemStack[0]))
-            .outputChances(c)
+            .outputChances(
+                chances.stream()
+                    .mapToInt(Integer::intValue)
+                    .toArray())
             .duration(TICKS)
             .eut(GTValues.VP[Math.max(1, Math.min(tier, GTValues.VP.length - 1))])
             .addTo(RecipeMaps.sifterRecipes)) ROWS.add(new Row(name, circuit, label, vein, tier, r));
@@ -368,15 +379,15 @@ public final class SifterVeins {
      * second input, never showed. Two slots, as on the machines that take a circuit.
      */
     private static void showCircuitSlot() {
-        gregtech.api.recipe.BasicUIProperties ui = RecipeMaps.sifterRecipes.getFrontend()
+        BasicUIProperties ui = RecipeMaps.sifterRecipes.getFrontend()
             .getUIProperties();
         if (ui.maxItemInputs >= 2) return;
         try {
-            java.lang.reflect.Field f = gregtech.api.recipe.BasicUIProperties.class.getField("maxItemInputs");
+            Field f = BasicUIProperties.class.getField("maxItemInputs");
             f.setAccessible(true);
             f.setInt(ui, 2);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            com.skyth.gtnhnihilo.GTNHNihilo.LOG.warn("Sifter NEI page: can't add the circuit slot", e);
+            GTNHNihilo.LOG.warn("Sifter NEI page: can't add the circuit slot", e);
         }
     }
 
@@ -407,15 +418,6 @@ public final class SifterVeins {
 
     private static ItemStack crushed(int meta) {
         return SkyContent.crushed == null ? null : new ItemStack(SkyContent.crushed, 1, meta);
-    }
-
-    private static String first(String... specs) {
-        for (String s : specs) if (Stacks.exists(s)) return s;
-        return null;
-    }
-
-    private static ItemStack res(String spec) {
-        return spec == null ? null : Stacks.resolve(spec, 1);
     }
 
     private static int[] chances(GTRecipe r) {

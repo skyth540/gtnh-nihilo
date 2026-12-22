@@ -16,11 +16,11 @@ bindings:
   <ImportStructureLib controller="gregtech:gt.blockmachines:17431" />
 </GameScene>
 
-A steam multiblock that washes 8 blocks at once with the same tables as a [sluice](../sifting/sluices.md). It finds nothing a placed sluice can't. At high pressure it washes 8 blocks every 80 seconds with a String Mesh.
+Washes 8 blocks at once, with the same drops as a [sluice](../sifting/sluices.md).
 
 ## Building it
 
-5 wide, 4 high, 8 long: three glass troughs stepping down from the back to the controller at the front. **Leave the troughs empty.** The machine fills them itself.
+**Leave the troughs empty.** The machine fills them itself, with 18,000 L from the input hatch.
 
 | Part | Low pressure | High pressure |
 | --- | --- | --- |
@@ -32,11 +32,7 @@ Hatches go on any casing: a **Steam Hatch**, a **Steam Input Bus** for blocks an
 
 ## Running it
 
-1. Put a mesh in the input bus. It is never used up. Meshes up to Bronze work at either pressure. The best one in the buses counts.
-2. Fill the input hatch with water (or lava for Crushed Netherrack and soul sand).
-3. Add blocks to wash and steam.
-
-The first time, it fills each of the 18 trough blocks with 1,000 L from the input hatch, so have 18,000 L ready. After that each washed block uses 100 L.
+Put any mesh in the input bus. It isn't used up. Each washed block uses 100 L of water, or lava for Crushed Netherrack and soul sand.
 
 | | Low pressure | High pressure |
 | --- | --- | --- |
@@ -44,9 +40,8 @@ The first time, it fills each of the 18 trough blocks with 1,000 L from the inpu
 | Time per batch, String Mesh | 160 s | 80 s |
 | Steam | 20 L/t | 40 L/t |
 
-Finer meshes are faster: a Bronze Mesh makes low pressure 1.75 times as fast as String. Bronze is the finest mesh it takes.
+A Flint Mesh is 1.25 times as fast, a Bronze Mesh 1.75 times.
 
-To switch between water and lava, let the hatch run low and fill it with the other fluid. The troughs boil dry and refill.
+To switch between water and lava, let the hatch run low and fill it with the other fluid.
 
-A Steam Output Bus holds 4 stacks. Gravel can give more than 4 different things in one batch, and the sluice stops when the bus is full. Add more output buses or keep them empty.
-
+A Steam Output Bus holds 4 stacks, and gravel can give more than 4 different things. Use more than one, or keep it emptied.

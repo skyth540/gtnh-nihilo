@@ -1,5 +1,7 @@
 package com.skyth.gtnhnihilo.mixins.late;
 
+import net.minecraft.world.World;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -25,10 +27,8 @@ public abstract class MixinProcessingLogic_PlanetStone {
     @Inject(method = "validateRecipe", at = @At("HEAD"), cancellable = true)
     private void gtnhnihilo$onItsPlanet(GTRecipe recipe, CallbackInfoReturnable<CheckRecipeResult> cir) {
         if (!RockBreakerStones.planetRecipe(recipe)) return;
-        net.minecraft.world.World w = machine instanceof MetaTileEntity m && m.getBaseMetaTileEntity() != null
-            ? m.getBaseMetaTileEntity()
-                .getWorld()
-            : null;
+        World w = machine instanceof MetaTileEntity m && m.getBaseMetaTileEntity() != null ? m.getBaseMetaTileEntity()
+            .getWorld() : null;
         if (!RockBreakerStones.allowed(recipe, w)) cir.setReturnValue(CheckRecipeResultRegistry.NO_RECIPE);
     }
 }

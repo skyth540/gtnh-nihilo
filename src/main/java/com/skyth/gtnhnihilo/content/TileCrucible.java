@@ -6,6 +6,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTank;
 import net.minecraftforge.fluids.FluidTankInfo;
@@ -15,10 +16,9 @@ import com.skyth.gtnhnihilo.recipe.CrucibleRegistry;
 
 /**
  * Wooden Crucible (meta 0): leaves, saplings, cactus, snow, ice turn into water by themselves. Fired Crucible (meta
- * 1): cobble, stone, gravel, netherrack, obsidian melt into lava over a torch (a bucket in 6 minutes, burns out after
- * 4 buckets) or fire (a bucket a minute, then it goes out). Holds
- * {@value #CAPACITY} L; the solid buffer holds up to the same amount still to melt. Right-click or hopper to add,
- * bucket/cell or pipe (any side) to take.
+ * 1): cobble, stone, gravel, netherrack, obsidian melt into lava over a torch or fire, each of which lasts for so much
+ * lava ({@link CrucibleRegistry}). Holds {@value #CAPACITY} L, and up to the same amount still to melt. Right-click or
+ * hopper to add, bucket/cell or pipe (any side) to take.
  */
 public class TileCrucible extends TileSynced implements ISidedInventory, IFluidHandler, BlockShaped.IActivatable {
 
@@ -33,15 +33,15 @@ public class TileCrucible extends TileSynced implements ISidedInventory, IFluidH
     public ItemStack shown;
     /**
      * Lava melted on the current heat source (it burns out at its budget), and the part of a mB carried over. Kept
-     * while
-     * the source is missing, so breaking and replacing a torch doesn't restart its budget; only a burn-out or another
-     * kind of heat (torch to fire) starts fresh.
+     * while the source is missing, so breaking and replacing a torch doesn't restart its budget.
      */
     private int heatUsed, carry;
     /** Ticks per bucket of the heat source heatUsed counts for (0: none yet). */
     private int heatKind;
     /** The other kind of heat's place in its budget, so switching torch -> fire -> torch starts nothing fresh. */
     private int otherKind, otherUsed;
+    /** The level changed since the last sync. */
+    private boolean levelChanged;
 
     public boolean isFired() {
         return getBlockMetadata() == 1;
@@ -50,49 +50,55 @@ public class TileCrucible extends TileSynced implements ISidedInventory, IFluidH
     @Override
     public void updateEntity() {
         if (worldObj.isRemote) return;
-        if (solid > 0 && solidFluid != null) {
-            int rate;
-            if (isFired()) {
-                int ticksPerBucket = CrucibleRegistry.heat(worldObj, xCoord, yCoord - 1, zCoord);
-                if (ticksPerBucket == 0) {
-                    carry = 0; // heatUsed stays: the same torch put back is no fresh torch
-                    rate = 0;
-                } else {
-                    if (heatKind != ticksPerBucket) {
-                        // another kind of heat has its own budget; the one left keeps its place in it
-                        int back = otherKind == ticksPerBucket ? otherUsed : 0;
-                        if (heatKind != 0) {
-                            otherKind = heatKind;
-                            otherUsed = heatUsed;
-                        }
-                        heatUsed = back;
-                        carry = 0;
-                        heatKind = ticksPerBucket;
-                    }
-                    carry += 1000;
-                    rate = carry / ticksPerBucket;
-                    carry %= ticksPerBucket;
-                }
-            } else rate = 2;
-            int n = Math.min(rate, solid);
-            if (n > 0) {
-                int filled = tank.fill(new FluidStack(solidFluid, n), true);
-                solid -= filled;
-                if (isFired() && filled > 0) {
-                    heatUsed += filled;
-                    if (heatUsed >= CrucibleRegistry.budget(worldObj, xCoord, yCoord - 1, zCoord)) {
-                        CrucibleRegistry.burnOut(worldObj, xCoord, yCoord - 1, zCoord);
-                        heatUsed = carry = 0;
-                    }
-                }
-                if (solid <= 0) {
-                    solid = 0;
-                    shown = null;
-                    sync();
-                } else if (filled > 0 && slowTick(40)) sync();
+        if (solid > 0 && solidFluid != null && tank.getFluidAmount() < CAPACITY) melt(isFired() ? heatRate() : 2);
+        if (levelChanged && slowTick(40)) sync();
+        flushSync();
+    }
+
+    @Override
+    protected void sync() {
+        super.sync();
+        levelChanged = false;
+    }
+
+    /** L of lava the heat below melts this tick. */
+    private int heatRate() {
+        int ticksPerBucket = CrucibleRegistry.heat(worldObj, xCoord, yCoord - 1, zCoord);
+        if (ticksPerBucket == 0) return 0;
+        if (heatKind != ticksPerBucket) {
+            int back = otherKind == ticksPerBucket ? otherUsed : 0;
+            if (heatKind != 0) {
+                otherKind = heatKind;
+                otherUsed = heatUsed;
+            }
+            heatKind = ticksPerBucket;
+            heatUsed = back;
+            carry = 0;
+        }
+        carry += 1000;
+        int rate = carry / ticksPerBucket;
+        carry %= ticksPerBucket;
+        return rate;
+    }
+
+    private void melt(int rate) {
+        int n = Math.min(rate, solid);
+        if (n <= 0) return;
+        int filled = tank.fill(new FluidStack(solidFluid, n), true);
+        if (filled <= 0) return;
+        solid -= filled;
+        levelChanged = true;
+        if (isFired()) {
+            heatUsed += filled;
+            if (heatUsed >= CrucibleRegistry.budget(worldObj, xCoord, yCoord - 1, zCoord)) {
+                CrucibleRegistry.burnOut(worldObj, xCoord, yCoord - 1, zCoord);
+                heatUsed = carry = 0;
             }
         }
-        flushSync();
+        if (solid == 0) {
+            shown = null;
+            sync();
+        }
     }
 
     public boolean insert(ItemStack stack, boolean simulate) {
@@ -121,7 +127,7 @@ public class TileCrucible extends TileSynced implements ISidedInventory, IFluidH
             InvUtil.consumeHeld(player);
             return true;
         }
-        TileBarrel.fillHeld(player, held, tank, this);
+        if (InvUtil.fillHeld(player, tank)) sync();
         return true;
     }
 
@@ -185,9 +191,7 @@ public class TileCrucible extends TileSynced implements ISidedInventory, IFluidH
         heatKind = tag.getInteger("heatKind");
         otherKind = tag.getInteger("otherKind");
         otherUsed = tag.getInteger("otherUsed");
-        solidFluid = tag.hasKey("solidFluid")
-            ? net.minecraftforge.fluids.FluidRegistry.getFluid(tag.getString("solidFluid"))
-            : null;
+        solidFluid = tag.hasKey("solidFluid") ? FluidRegistry.getFluid(tag.getString("solidFluid")) : null;
         shown = readStack(tag, "shown");
     }
 

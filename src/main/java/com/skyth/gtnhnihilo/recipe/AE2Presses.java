@@ -84,20 +84,18 @@ public final class AE2Presses {
         }
 
         // ---- Sky Stone from its dust (LV Compressor), unless something already does it ----
-        GTRecipe existing = null;
         for (GTRecipe r : RecipeMaps.compressorRecipes.getAllRecipes())
-            if (r.mInputs != null && r.mInputs.length > 0 && GTUtility.areStacksEqual(r.mInputs[0], dust)) existing = r;
-        if (existing == null) {
-            GTValues.RA.stdBuilder()
+            if (r.mInputs != null && r.mInputs.length > 0 && GTUtility.areStacksEqual(r.mInputs[0], dust))
+                compressorRecipe = r;
+        if (compressorRecipe == null) {
+            for (GTRecipe r : GTValues.RA.stdBuilder()
                 .itemInputs(dust)
                 .itemOutputs(stone)
                 .duration(15 * 20)
                 .eut(TierEU.RECIPE_LV / 15) // 2 EU/t, GT's storage-block compressor rate
-                .addTo(RecipeMaps.compressorRecipes);
+                .addTo(RecipeMaps.compressorRecipes)) compressorRecipe = r;
             compressorAdded = true;
-            existing = find(RecipeMaps.compressorRecipes.getAllRecipes(), stone);
         }
-        compressorRecipe = existing;
 
         // ---- The four presses (HV Laser Engraver, lens kept) ----
         for (int i = 0; i < PRESS_METAS.length; i++) {
@@ -106,33 +104,17 @@ public final class AE2Presses {
                 GTNHNihilo.LOG.warn("AE2 presses: {} press skipped (item missing)", PRESS_NAMES[i]);
                 continue;
             }
-            GTValues.RA.stdBuilder()
-                .itemInputs(skyStone(1), lens)
-                .itemOutputs(out)
-                .duration(60 * 20)
-                .eut(TierEU.RECIPE_HV)
-                .addTo(RecipeMaps.laserEngraverRecipes);
-            GTRecipe r = find(RecipeMaps.laserEngraverRecipes.getAllRecipes(), out, stone);
-            if (r != null) PRESS_RECIPES.add(r);
+            PRESS_RECIPES.addAll(
+                GTValues.RA.stdBuilder()
+                    .itemInputs(skyStone(1), lens)
+                    .itemOutputs(out)
+                    .duration(60 * 20)
+                    .eut(TierEU.RECIPE_HV)
+                    .addTo(RecipeMaps.laserEngraverRecipes));
         }
         GTNHNihilo.LOG.info(
             "AE2 presses: {} HV Laser Engraver recipes from Sky Stone, sky stone compressor {}",
             PRESS_RECIPES.size(),
             compressorAdded ? "added" : "already present");
-    }
-
-    /** The recipe making {@code out} (from {@code in}, if given). */
-    static GTRecipe find(Iterable<GTRecipe> recipes, ItemStack out, ItemStack... in) {
-        for (GTRecipe r : recipes) {
-            if (r.mOutputs == null || r.mOutputs.length == 0 || !GTUtility.areStacksEqual(r.mOutputs[0], out)) continue;
-            boolean all = true;
-            for (ItemStack want : in) {
-                boolean has = false;
-                if (r.mInputs != null) for (ItemStack i : r.mInputs) if (GTUtility.areStacksEqual(i, want)) has = true;
-                all &= has;
-            }
-            if (all) return r;
-        }
-        return null;
     }
 }

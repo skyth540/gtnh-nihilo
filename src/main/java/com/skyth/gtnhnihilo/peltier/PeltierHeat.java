@@ -1,10 +1,16 @@
 package com.skyth.gtnhnihilo.peltier;
 
 import java.lang.reflect.Method;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.biome.BiomeGenBase;
+
+import com.skyth.gtnhnihilo.Config;
+
+import gregtech.api.enums.GTValues;
 
 /**
  * Heat of a place, for the Peltier generators: the temperature in °F that the top-left readout shows there, the
@@ -12,7 +18,6 @@ import net.minecraft.world.biome.BiomeGenBase;
  * -50. It drops a little above y 64. A Biome Shrine changes it. A dimension in the config (peltier.heatOverrides:
  * Venus 872, Mars -85 ...) has one set heat everywhere; any other Galacticraft planet adds its own heat on top of its
  * biome's (its thermal level x 25). Only the difference between the two ends counts.
- * Output is linear in the difference (see {@link #arrayOutput} and {@link #generatorOutput}).
  */
 public final class PeltierHeat {
 
@@ -22,7 +27,23 @@ public final class PeltierHeat {
     public static final int SLICE_PER_HEAT = 10;
 
     /** Galacticraft thermal level to added heat. */
-    public static final int GC_SCALE = 25;
+    private static final int GC_SCALE = 25;
+
+    /** {@code getThermalLevelModifier()} of a Galacticraft world's provider class, null for other classes. */
+    private static final ClassValue<Method> THERMAL = new ClassValue<Method>() {
+
+        @Override
+        protected Method computeValue(Class<?> c) {
+            if (!isGalacticraft(c)) return null;
+            try {
+                return c.getMethod("getThermalLevelModifier");
+            } catch (NoSuchMethodException e) {
+                return null;
+            }
+        }
+    };
+
+    private static Map<String, Integer> overrides;
 
     private PeltierHeat() {}
 
@@ -31,13 +52,11 @@ public final class PeltierHeat {
         return (int) Math.round(Math.abs(heatA - heatB) * space);
     }
 
-    private static java.util.Map<String, Integer> overrides;
-
     /** Dimensions with a set heat (config peltier.heatOverrides), by name, in the order listed. */
-    public static java.util.Map<String, Integer> overrides() {
+    public static Map<String, Integer> overrides() {
         if (overrides != null) return overrides;
-        java.util.Map<String, Integer> m = new java.util.LinkedHashMap<>();
-        for (String line : com.skyth.gtnhnihilo.Config.peltierHeatOverrides) {
+        Map<String, Integer> m = new LinkedHashMap<>();
+        for (String line : Config.peltierHeatOverrides) {
             int eq = line.lastIndexOf('=');
             if (eq <= 0) continue;
             try {
@@ -54,30 +73,21 @@ public final class PeltierHeat {
 
     /** Heat at a block: °F, as the readout shows it standing there, or the dimension's set heat. */
     public static int at(World w, int x, int y, int z) {
-        if (w == null) return 0;
         Integer set = overrides().get(w.provider.getDimensionName());
         if (set != null) return set;
         BiomeGenBase b = w.getBiomeGenForCoords(x, z);
-        if (b == null) return 0;
         // the readout passes the position inside the chunk; do the same so the numbers match
         return Math.round(b.getFloatTemperature(x & 15, y, z & 15) * 100) + planet(w.provider);
     }
 
     /** Heat a Galacticraft planet adds to its biome's, 0 elsewhere. */
     public static int planet(WorldProvider p) {
-        Float t = thermal(p);
-        return t == null ? 0 : Math.round(t * GC_SCALE);
-    }
-
-    /** Galacticraft's {@code getThermalLevelModifier()} of a space world, or null for other worlds. */
-    static Float thermal(WorldProvider p) {
-        if (p == null || !isGalacticraft(p.getClass())) return null;
+        Method thermal = THERMAL.get(p.getClass());
+        if (thermal == null) return 0;
         try {
-            Method m = p.getClass()
-                .getMethod("getThermalLevelModifier");
-            return ((Number) m.invoke(p)).floatValue();
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return null;
+            return Math.round(((Number) thermal.invoke(p)).floatValue() * GC_SCALE);
+        } catch (ReflectiveOperationException e) {
+            return 0;
         }
     }
 
@@ -103,16 +113,14 @@ public final class PeltierHeat {
      */
     public static long generatorOutput(int diff, int tier) {
         long d = Math.min(Math.abs(diff), GENERATOR_FULL);
-        return d * gregtech.api.enums.GTValues.V[tier] * generatorEfficiency(tier) / (GENERATOR_FULL * 100L);
+        return d * GTValues.V[tier] * generatorEfficiency(tier) / (GENERATOR_FULL * 100L);
     }
 
     /**
-     * Peltier Array pair: EU/t for the pair. {@code cap} is the most Heat Difference the ends can use (no limit for the
-     * Array), {@code slices} and {@code efficiency} (percent) the lower end's.
+     * EU/t of a Peltier Array pair; {@code slices} and {@code efficiency} (percent) are the lower end's.
      */
-    public static long arrayOutput(int diff, int cap, int slices, int efficiency) {
-        long d = Math.min(Math.abs(diff), cap);
-        return (long) SLICE_PER_HEAT * slices * efficiency * d / 100L;
+    public static long arrayOutput(int diff, int slices, int efficiency) {
+        return (long) SLICE_PER_HEAT * slices * efficiency * Math.abs(diff) / 100L;
     }
 
     /** Ticks for a cold end to reach 95% of full power. */
@@ -123,16 +131,16 @@ public final class PeltierHeat {
      * closes the same share of the gap that is left, so it climbs quickly at first and levels off near full.
      */
     public static double warmUp(double warm, int ticks) {
+        if (warm >= 1) return 1;
         double left = (1 - warm) * Math.pow(0.05, (double) ticks / WARM_TICKS);
         return left < 0.001 ? 1 : 1 - left;
     }
 
     /**
-     * Coil efficiency in percent, Cupronickel 5 to Trinium 100 (coils don't limit the Heat Difference): low for the
-     * cheap coils, so an easy pair (the Nether and a
+     * Coil efficiency in percent, Cupronickel to Trinium. Low for the cheap coils, so an easy pair (the Nether and a
      * cold biome) stays a side source until better coils or planets.
      */
-    public static final int[] COIL_EFFICIENCY = { 5, 10, 15, 25, 35, 50, 65, 80, 100 };
+    private static final int[] COIL_EFFICIENCY = { 5, 10, 15, 25, 35, 50, 65, 80, 100 };
 
     public static int coilEfficiency(int coilTier) {
         return coilTier < 1 || coilTier > COIL_EFFICIENCY.length ? 0 : COIL_EFFICIENCY[coilTier - 1];

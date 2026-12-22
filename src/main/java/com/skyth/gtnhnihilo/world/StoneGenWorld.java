@@ -1,7 +1,5 @@
 package com.skyth.gtnhnihilo.world;
 
-import java.util.List;
-
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
 import net.minecraft.block.material.Material;
@@ -13,6 +11,8 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.IFluidBlock;
 
+import com.skyth.gtnhnihilo.content.FluidNature;
+import com.skyth.gtnhnihilo.content.SkyFluids;
 import com.skyth.gtnhnihilo.recipe.StoneGenTable;
 
 /**
@@ -40,14 +40,11 @@ public final class StoneGenWorld {
      * stone or obsidian, or would on the server): vanilla's own check is then skipped.
      */
     public static boolean mix(World w, int x, int y, int z) {
-        if (w == null || w.provider == null) return false;
-        List<StoneGenTable.Row> rows = StoneGenTable.inWorldRows(w);
-        Block self = w.getBlock(x, y, z);
-        Fluid hot = fluidOf(self);
-        if (hot == null) return false;
+        Fluid hot = fluidOf(w.getBlock(x, y, z));
+        // every water update comes through here: out first
+        if (hot == null || hot == FluidRegistry.WATER || !FluidNature.hot(hot)) return false;
         boolean source = w.getBlockMetadata(x, y, z) == 0;
-        if (rows.isEmpty()) return cobble(w, x, y, z, self, hot, source);
-        for (StoneGenTable.Row r : rows) {
+        for (StoneGenTable.Row r : StoneGenTable.inWorldRows(w)) {
             if (r.hotFluid() != hot) continue;
             for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
                 int nx = x + d.offsetX, ny = y + d.offsetY, nz = z + d.offsetZ;
@@ -60,7 +57,7 @@ public final class StoneGenWorld {
                 Block out;
                 int meta = 0;
                 if (source) {
-                    if (self != Blocks.lava && self != Blocks.flowing_lava) return false; // molten metal source: none
+                    if (hot != FluidRegistry.LAVA) return false; // molten metal source: none
                     out = Blocks.obsidian;
                 } else {
                     ItemStack s = r.output();
@@ -74,7 +71,7 @@ public final class StoneGenWorld {
                 return true;
             }
         }
-        return cobble(w, x, y, z, self, hot, source);
+        return cobble(w, x, y, z, hot, source);
     }
 
     /**
@@ -82,15 +79,14 @@ public final class StoneGenWorld {
      * Overworld, molten lead off Io) mixes like lava and water. Flowing makes cobblestone, a lava source obsidian; the
      * liquid stays.
      */
-    private static boolean cobble(World w, int x, int y, int z, Block self, Fluid hot, boolean source) {
-        if (!com.skyth.gtnhnihilo.content.FluidNature.hot(hot)) return false;
+    private static boolean cobble(World w, int x, int y, int z, Fluid hot, boolean source) {
         for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
             Fluid n = fluidOf(w.getBlock(x + d.offsetX, y + d.offsetY, z + d.offsetZ));
-            if (!com.skyth.gtnhnihilo.content.FluidNature.roomTemperature(n)) continue;
+            if (!FluidNature.roomTemperature(n)) continue;
             if (w.isRemote) return true;
             Block out;
             if (!source) out = Blocks.cobblestone;
-            else if (self == Blocks.lava || self == Blocks.flowing_lava) out = Blocks.obsidian;
+            else if (hot == FluidRegistry.LAVA) out = Blocks.obsidian;
             else return false; // a molten metal source: nothing, as on its planet
             w.setBlock(x, y, z, out, 0, 3);
             fizz(w, x, y, z);
@@ -107,6 +103,6 @@ public final class StoneGenWorld {
             "random.fizz",
             0.5f,
             2.6f + (w.rand.nextFloat() - w.rand.nextFloat()) * 0.8f);
-        com.skyth.gtnhnihilo.content.SkyFluids.smoke(w, x, y + 0.7, z, 4);
+        SkyFluids.smoke(w, x, y + 0.7, z, 4);
     }
 }

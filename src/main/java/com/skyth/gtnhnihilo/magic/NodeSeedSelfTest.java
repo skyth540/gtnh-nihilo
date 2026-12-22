@@ -13,12 +13,13 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 
+import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.Config;
-import com.skyth.gtnhnihilo.magic.MagicSelfTest.Check;
 
 import thaumcraft.api.ThaumcraftApi;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
+import thaumcraft.api.crafting.InfusionRecipe;
 import thaumcraft.api.nodes.INode;
 import thaumcraft.api.research.ResearchCategories;
 import thaumcraft.api.research.ResearchItem;
@@ -197,8 +198,7 @@ public final class NodeSeedSelfTest {
         List<String> pull = new ArrayList<>();
         if (ingredients != null) for (ItemStack want : ingredients) {
             int hits = 0;
-            for (ItemStack onPedestal : ring)
-                if (thaumcraft.api.crafting.InfusionRecipe.areItemStacksEqual(onPedestal, want, true)) hits++;
+            for (ItemStack onPedestal : ring) if (InfusionRecipe.areItemStacksEqual(onPedestal, want, true)) hits++;
             int expected = 0;
             for (ItemStack onPedestal : ring) if (sameStack(onPedestal, want)) expected++;
             if (hits != expected || hits == 0) pull.add(want.getDisplayName() + " " + hits + "/" + expected);

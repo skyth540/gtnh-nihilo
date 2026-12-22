@@ -7,6 +7,7 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
@@ -17,186 +18,181 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
 import com.gtnewhorizon.structurelib.structure.IItemSource;
 
 /**
- * Builds a Biome Shrine's rings with StructureLib's Hologram Projector. Right-click shows where each block goes,
- * shift-right-click places them from the player's inventory (or for free in creative), always keeping half of each of
- * the biome's two blocks per ring. The number of rings is the projector's "rings" channel (set with the P button in
- * the NEI preview), else the projector's stack size, else as many as the catalysts on the shrine allow.
+ * Builds a Biome Shrine's ring with StructureLib's Hologram Projector. Right-click shows where each block goes,
+ * shift-right-click places them from the player's inventory (or for free in creative), always half of each of the
+ * biome's two blocks.
  */
 public final class ShrineBuilder {
 
+    /** The projector's channel for the number of rings. The NEI preview sets it; a shrine has one ring. */
     public static final String CHANNEL = "rings";
     /** The catalyst kind + 1, for a projector used on an empty shrine. */
     public static final String BIOME = "biome";
 
+    private ShrineBuilder() {}
+
     /** The biome to build for: the catalysts on the shrine, else the projector's biome channel; -1 if neither. */
-    public static int type(TileBiomeShrine t, ItemStack trigger) {
+    private static int type(TileBiomeShrine t, ItemStack trigger) {
         if (t.catalysts != null) return t.catalysts.getItemDamage();
         if (trigger != null && ChannelDataAccessor.hasSubChannel(trigger, BIOME)) {
-            int b = ChannelDataAccessor.getChannelData(trigger, BIOME) - 1;
-            if (b >= 0 && BiomeShrine.ring(b) != null) return b;
+            int type = ChannelDataAccessor.getChannelData(trigger, BIOME) - 1;
+            if (ItemBiomeCatalyst.exists(type)) return type;
         }
         return -1;
     }
 
-    private ShrineBuilder() {}
-
-    public static int rings(TileBiomeShrine t, ItemStack trigger) {
-        int n = 0;
-        if (trigger != null && ChannelDataAccessor.hasSubChannel(trigger, CHANNEL))
-            n = ChannelDataAccessor.getChannelData(trigger, CHANNEL);
-        if (n <= 0 && trigger != null && trigger.stackSize > 1) n = trigger.stackSize;
-        if (n <= 0) {
-            n = 1;
-            for (int i = 0; i < BiomeShrine.CATALYSTS.length; i++)
-                if (t.count() >= BiomeShrine.CATALYSTS[i]) n = BiomeShrine.RINGS[i];
-        }
-        return Math.max(1, Math.min(BiomeShrine.RINGS[BiomeShrine.RINGS.length - 1], n));
-    }
-
-    /** Hints (client) or places for free (creative). */
+    /** Hints (client), or the ring, the catalysts and a full token for free (creative). */
     public static void construct(TileBiomeShrine t, ItemStack trigger, boolean hintsOnly) {
-        if (!hintsOnly) { // creative: free, a full token too
-            topUp(t, rings(t, trigger), type(t, trigger), null, null);
-            if (t.token == null) t.insert(ItemTravelToken.charged());
+        int type = type(t, trigger);
+        if (hintsOnly) {
+            hints(t, type);
+            return;
         }
-        build(t, trigger, hintsOnly, Integer.MAX_VALUE, null, null);
+        topUp(t, type, null);
+        if (t.token == null) t.insert(ItemTravelToken.charged());
+        if (type >= 0) build(t, type, Integer.MAX_VALUE, null, null);
     }
 
     /** Adds a full token and the catalysts and places up to budget blocks from the source; -1 when all is done. */
     public static int survival(TileBiomeShrine t, ItemStack trigger, int budget, IItemSource source,
         EntityPlayer actor) {
-        int added = topUp(t, rings(t, trigger), type(t, trigger), source, actor);
-        // a full Token of Travel from the inventory, if the shrine has none
-        if (t.token == null && source != null) {
-            ItemStack tok = source.takeOne(ItemTravelToken::full, false);
-            if (tok != null) added += t.insert(tok);
+        int type = type(t, trigger);
+        if (type < 0) type = firstCatalyst(actor);
+        int added = topUp(t, type, source);
+        if (t.token == null) {
+            ItemStack token = source.takeOne(ItemTravelToken::full, false);
+            if (token != null) added += t.insert(token);
         }
         if (t.catalysts == null) {
             if (actor != null) actor.addChatMessage(new ChatComponentTranslation("gtnhnihilo.shrine.empty"));
             return -1;
         }
-        int placed = build(t, trigger, false, budget, source, actor);
+        int placed = build(t, type, budget, source, actor);
         return added > 0 ? Math.max(placed, 0) + added : placed;
     }
 
-    /**
-     * Puts catalysts on the shrine until it has what the ring needs (8): of the kind already on it, else
-     * the projector's biome channel, else the first kind in the player's inventory. Free with no source. Returns how
-     * many were added.
-     */
-    static int topUp(TileBiomeShrine t, int rings, int type, IItemSource source, EntityPlayer actor) {
-        int want = BiomeShrine.CATALYSTS[rings - 1];
-        if (type < 0 && actor != null)
-            for (ItemStack s : actor.inventory.mainInventory) if (s != null && s.getItem() instanceof ItemBiomeCatalyst
-                && !ItemBiomeCatalyst.retired(s.getItemDamage())) {
-                    type = s.getItemDamage();
-                    break;
-                }
+    /** The kind of the first catalyst in the player's inventory, or -1. */
+    private static int firstCatalyst(EntityPlayer actor) {
+        if (actor == null) return -1;
+        for (ItemStack s : actor.inventory.mainInventory)
+            if (ItemBiomeCatalyst.biome(s) != null) return s.getItemDamage();
+        return -1;
+    }
+
+    /** Puts catalysts of the kind on the shrine until it has a ritual's worth. Free with no source. */
+    private static int topUp(TileBiomeShrine t, int type, IItemSource source) {
         if (type < 0) return 0;
-        final int ty = type;
         int added = 0;
-        while (t.count() < want) {
-            if (source != null && source
-                .takeOne(s -> s != null && s.getItem() instanceof ItemBiomeCatalyst && s.getItemDamage() == ty, false)
-                == null) break;
-            if (t.insert(new ItemStack(SkyLiving.biomeCatalyst, 1, ty)) <= 0) break;
-            added++;
+        while (t.count() < BiomeShrine.MAX_CATALYSTS) {
+            ItemStack one = source == null ? new ItemStack(SkyLiving.biomeCatalyst, 1, type)
+                : source.takeOne(s -> ItemBiomeCatalyst.biome(s) != null && s.getItemDamage() == type, false);
+            if (one == null) break;
+            added += t.insert(one);
         }
         return added;
     }
 
-    private static int build(TileBiomeShrine t, ItemStack trigger, boolean hints, int budget, IItemSource source,
-        EntityPlayer actor) {
+    private static void hints(TileBiomeShrine t, int type) {
         World w = t.getWorldObj();
-        int x = t.xCoord, y = t.yCoord, z = t.zCoord;
-        int rings = rings(t, trigger);
-        int ty = type(t, trigger);
-        BiomeShrine.Kind[] kinds = ty < 0 ? null : BiomeShrine.ring(ty);
-        if (kinds == null) {
-            // no catalyst and no biome on the projector: show the ring's shape only
-            if (hints) for (int n = 1; n <= rings; n++) for (int[] p : BiomeShrine.ringPositions(x, y, z, n))
-                StructureLibAPI.hintParticle(w, p[0], p[1], p[2], StructureLibAPI.getBlockHint(), 0);
-            return -1;
+        List<int[]> ring = BiomeShrine.ringPositions(t.xCoord, t.yCoord, t.zCoord, 1);
+        if (type < 0) { // no biome chosen: only the ring's shape
+            for (int[] p : ring) StructureLibAPI.hintParticle(w, p[0], p[1], p[2], StructureLibAPI.getBlockHint(), 0);
+            return;
         }
-        int placed = 0, missing = 0;
-        boolean todo = false;
-        for (int n = 1; n <= rings; n++) {
-            List<int[]> ps = BiomeShrine.ringPositions(x, y, z, n);
-            int[] have = new int[2];
-            for (int[] p : ps) for (int k = 0; k < 2; k++)
-                if (kinds[k].matches(w.getBlock(p[0], p[1], p[2]), w.getBlockMetadata(p[0], p[1], p[2]))) {
-                    have[k]++;
-                    break;
-                }
-            int half = ps.size() / 2;
-            // a checkerboard: the same block on all four corners, each side mirrored, half of each. It is flipped to
-            // agree with blocks already there; if those don't fit either way, the gaps are filled by count instead
-            int[] agree = new int[2];
-            for (int[] p : ps) for (int k = 0; k < 2; k++)
-                if (kinds[k].matches(w.getBlock(p[0], p[1], p[2]), w.getBlockMetadata(p[0], p[1], p[2]))) {
-                    agree[(parity(p, x, z) ^ k)]++;
-                    break;
-                }
-            int flip = agree[1] > agree[0] ? 1 : 0;
-            boolean pattern = agree[1 - flip] == 0;
-            for (int[] p : ps) {
-                Block b = w.getBlock(p[0], p[1], p[2]);
-                int m = w.getBlockMetadata(p[0], p[1], p[2]);
-                if (kinds[0].matches(b, m) || kinds[1].matches(b, m)) continue;
-                int k = pattern ? parity(p, x, z) ^ flip : have[0] < half ? 0 : have[1] < half ? 1 : -1;
-                if (k < 0) continue; // the ring already has its 16 (a wrong block is in the way elsewhere)
-                todo = true;
-                if (hints) {
-                    StructureLibAPI.hintParticle(w, p[0], p[1], p[2], kinds[k].block, Math.max(0, kinds[k].meta));
-                    have[k]++;
-                    continue;
-                }
-                if (!b.isReplaceable(w, p[0], p[1], p[2])) continue; // never breaks the player's blocks
-                if (placed >= budget) return placed;
-                int meta = take(kinds[k], source, actor, w, p);
-                if (meta < 0) {
-                    missing++;
-                    continue;
-                }
-                w.setBlock(p[0], p[1], p[2], kinds[k].block, meta, 3);
-                have[k]++;
-                placed++;
-            }
+        BiomeShrine.Kind[] kinds = BiomeShrine.ring(type);
+        int[] plan = plan(t, ring, kinds);
+        for (int i = 0; i < plan.length; i++) if (plan[i] >= 0) {
+            int[] p = ring.get(i);
+            BiomeShrine.Kind kind = kinds[plan[i]];
+            StructureLibAPI.hintParticle(w, p[0], p[1], p[2], kind.block, Math.max(0, kind.meta));
         }
-        if (missing > 0 && actor != null && placed == 0)
-            actor.addChatMessage(new ChatComponentTranslation("gtnhnihilo.shrine.build_missing"));
-        return placed > 0 ? placed : todo && missing > 0 ? 0 : -1;
     }
 
-    private static int parity(int[] p, int x, int z) {
-        return (p[0] - x + p[2] - z) & 1;
+    /** Places the ring's missing blocks; returns how many, 0 if the source has none of them, -1 if nothing is left. */
+    private static int build(TileBiomeShrine t, int type, int budget, IItemSource source, EntityPlayer actor) {
+        World w = t.getWorldObj();
+        List<int[]> ring = BiomeShrine.ringPositions(t.xCoord, t.yCoord, t.zCoord, 1);
+        BiomeShrine.Kind[] kinds = BiomeShrine.ring(type);
+        int[] plan = plan(t, ring, kinds);
+        int placed = 0;
+        boolean missing = false;
+        for (int i = 0; i < plan.length && placed < budget; i++) {
+            int[] p = ring.get(i);
+            // never breaks the player's blocks
+            if (plan[i] < 0 || !w.getBlock(p[0], p[1], p[2])
+                .isReplaceable(w, p[0], p[1], p[2])) continue;
+            BiomeShrine.Kind kind = kinds[plan[i]];
+            int meta = take(kind, source, actor);
+            if (meta < 0) {
+                missing = true;
+                continue;
+            }
+            w.setBlock(p[0], p[1], p[2], kind.block, meta, 3);
+            placed++;
+        }
+        if (placed > 0) return placed;
+        if (!missing) return -1;
+        if (actor != null) actor.addChatMessage(new ChatComponentTranslation("gtnhnihilo.shrine.build_missing"));
+        return 0;
+    }
+
+    /**
+     * Which of the two blocks (0 or 1) each spot of the ring still needs; -1 where one of them already is, or where the
+     * ring has enough of both.
+     * <p>
+     * The plan is a checkerboard: the same block on all four corners, each side mirrored. It is flipped to agree with
+     * the blocks already there; if those fit neither way, the gaps are filled by count instead.
+     */
+    private static int[] plan(TileBiomeShrine t, List<int[]> ring, BiomeShrine.Kind[] kinds) {
+        World w = t.getWorldObj();
+        int[] there = new int[ring.size()], have = new int[2], agree = new int[2];
+        for (int i = 0; i < there.length; i++) {
+            int[] p = ring.get(i);
+            Block b = w.getBlock(p[0], p[1], p[2]);
+            int m = w.getBlockMetadata(p[0], p[1], p[2]);
+            there[i] = kinds[0].matches(b, m) ? 0 : kinds[1].matches(b, m) ? 1 : -1;
+            if (there[i] < 0) continue;
+            have[there[i]]++;
+            agree[parity(p, t) ^ there[i]]++;
+        }
+        boolean checkerboard = agree[0] == 0 || agree[1] == 0;
+        int flip = agree[1] > 0 ? 1 : 0, half = ring.size() / 2;
+        int[] plan = new int[ring.size()];
+        for (int i = 0; i < plan.length; i++) {
+            if (there[i] >= 0) plan[i] = -1;
+            else if (checkerboard) plan[i] = parity(ring.get(i), t) ^ flip;
+            else {
+                plan[i] = have[0] < half ? 0 : have[1] < half ? 1 : -1;
+                if (plan[i] >= 0) have[plan[i]]++;
+            }
+        }
+        return plan;
+    }
+
+    private static int parity(int[] p, TileBiomeShrine t) {
+        return (p[0] - t.xCoord + p[2] - t.zCoord) & 1;
     }
 
     /** Takes one of the block from the source; the meta to place, or -1 if none. Free with no source. */
-    private static int take(BiomeShrine.Kind kind, IItemSource source, EntityPlayer actor, World w, int[] p) {
-        if (kind.block == Blocks.water || kind.block == Blocks.flowing_water) {
-            if (source != null && !source.takeOne(new ItemStack(Items.water_bucket), false)) return -1;
-            if (source != null && actor != null) {
-                ItemStack empty = new ItemStack(Items.bucket);
-                if (!actor.inventory.addItemStackToInventory(empty))
-                    w.spawnEntityInWorld(new EntityItem(w, actor.posX, actor.posY, actor.posZ, empty));
-            }
+    private static int take(BiomeShrine.Kind kind, IItemSource source, EntityPlayer actor) {
+        // the meta the block's item places, so leaves come out as player-placed ones that never decay
+        if (source == null) return kind.block == Blocks.water ? 0
+            : Item.getItemFromBlock(kind.block)
+                .getMetadata(Math.max(0, kind.meta));
+        if (kind.block == Blocks.water) {
+            if (!source.takeOne(new ItemStack(Items.water_bucket), false)) return -1;
+            ItemStack empty = new ItemStack(Items.bucket);
+            if (actor != null && !actor.inventory.addItemStackToInventory(empty)) actor.worldObj
+                .spawnEntityInWorld(new EntityItem(actor.worldObj, actor.posX, actor.posY, actor.posZ, empty));
             return 0;
         }
-        if (source == null) return placedMeta(kind.block, Math.max(0, kind.meta));
         ItemStack got = source.takeOne(
             s -> s != null && s.getItem() instanceof ItemBlock ib
                 && ib.field_150939_a == kind.block
                 && (kind.meta < 0 || s.getItemDamage() == kind.meta),
             false);
-        if (got == null) return -1;
-        return got.getItem()
-            .getMetadata(got.getItemDamage());
-    }
-
-    /** The meta the block's item places, so leaves come out as player-placed ones that never decay. */
-    private static int placedMeta(Block block, int damage) {
-        net.minecraft.item.Item item = net.minecraft.item.Item.getItemFromBlock(block);
-        return item == null ? damage : item.getMetadata(damage);
+        return got == null ? -1
+            : got.getItem()
+                .getMetadata(got.getItemDamage());
     }
 }

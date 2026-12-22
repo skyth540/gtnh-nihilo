@@ -6,12 +6,16 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.CraftingManager;
+import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.content.ItemMesh;
 import com.skyth.gtnhnihilo.content.SkyContent;
 
@@ -19,6 +23,7 @@ import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
+import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 import gregtech.api.util.GTUtility;
 import gtPlusPlus.xmod.gregtech.api.enums.GregtechItemList;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase;
@@ -30,20 +35,15 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteam
  */
 public final class SteamSelfTest {
 
-    public interface Check {
-
-        void check(String name, boolean ok, String detail);
-    }
-
     private SteamSelfTest() {}
 
     public static void run(WorldServer w, EntityPlayer p, int x, int y, int z, Check c) {
         for (int dx = -2; dx <= 20; dx++)
             for (int dy = -4; dy <= 4; dy++) for (int dz = -2; dz <= 9; dz++) w.setBlockToAir(x + dx, y + dy, z + dz);
         int recipes = 0;
-        for (Object o : net.minecraft.item.crafting.CraftingManager.getInstance()
+        for (Object o : CraftingManager.getInstance()
             .getRecipeList()) {
-            ItemStack out = ((net.minecraft.item.crafting.IRecipe) o).getRecipeOutput();
+            ItemStack out = ((IRecipe) o).getRecipeOutput();
             if (out != null && (GTUtility.areStacksEqual(out, SkySteam.stoneGenerator)
                 || SkySteam.sluice != null && GTUtility.areStacksEqual(out, SkySteam.sluice))) recipes++;
         }
@@ -250,7 +250,7 @@ public final class SteamSelfTest {
     }
 
     /** Tops the hatch up with {@code f} and lets the sluice tend its troughs until they are full of it. */
-    private static void fillTroughs(MTESteamSluice m, MTEHatchInput hatch, net.minecraftforge.fluids.Fluid f) {
+    private static void fillTroughs(MTESteamSluice m, MTEHatchInput hatch, Fluid f) {
         for (int i = 0; i < 40 && !m.troughsFullOf(f); i++) {
             hatch.fill(new FluidStack(f, 4000), true);
             m.tendTroughs();
@@ -273,8 +273,7 @@ public final class SteamSelfTest {
 
     /** The bus's circuit slot, as a player sets it in the bus GUI. */
     private static void circuit(IGregTechTileEntity bus, int n) {
-        int slot = ((gregtech.api.metatileentity.implementations.MTEHatchInputBus) bus.getMetaTileEntity())
-            .getCircuitSlot();
+        int slot = ((MTEHatchInputBus) bus.getMetaTileEntity()).getCircuitSlot();
         bus.setInventorySlotContents(slot, GTUtility.getIntegratedCircuit(n));
     }
 

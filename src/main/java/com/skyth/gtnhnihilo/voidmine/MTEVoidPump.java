@@ -10,6 +10,7 @@ import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.item.ItemStack;
@@ -48,8 +49,7 @@ import gregtech.api.util.MultiblockTooltipBuilder;
  * Void Pump (MV multiblock): the void world's Fluid/Oil Drilling Rig. No drilling, no running dry: it pulls
  * a never-ending stream of one of the dimension's underground fluids (GT's own per-dimension list, the one the drilling
  * rigs read). A programmed circuit picks the fluid. 3x3x3 of GT's Solid Steel Machine Casings, like the Oil Drilling
- * Rig
- * I.
+ * Rig I.
  * <p>
  * Rate: the middle of GT's per-chunk amount every second at the dimension's voltage (MV at home, HV on the Moon, EV on
  * Mars...), doubling per energy-hatch tier above it for 4x the EU (GT's overclock).
@@ -207,8 +207,7 @@ public class MTEVoidPump extends MTEEnhancedMultiBlockBase<MTEVoidPump>
 
     @Override
     public String[] getInfoData() {
-        List<String> l = new ArrayList<>();
-        for (String s : super.getInfoData()) l.add(s);
+        List<String> l = new ArrayList<>(Arrays.asList(super.getInfoData()));
         World w = getBaseMetaTileEntity().getWorld();
         List<GTUOFluid> fluids = VoidTables.pumpFluids(VoidTables.uoDimension(w));
         l.add(
@@ -219,13 +218,10 @@ public class MTEVoidPump extends MTEEnhancedMultiBlockBase<MTEVoidPump>
         for (int i = 0; i < fluids.size(); i++) l.add(
             "  #" + (i + 1)
                 + ": "
-                + fluids.get(i)
-                    .getFluid()
-                    .getLocalizedName(
-                        new FluidStack(
-                            fluids.get(i)
-                                .getFluid(),
-                            1)));
+                + new FluidStack(
+                    fluids.get(i)
+                        .getFluid(),
+                    1).getLocalizedName());
         return l.toArray(new String[0]);
     }
 

@@ -12,9 +12,10 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.AnvilChunkLoader;
 import net.minecraftforge.common.DimensionManager;
 
+import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.Config;
-import com.skyth.gtnhnihilo.living.LivingSelfTest.Check;
 
+import cpw.mods.fml.common.Loader;
 import gregtech.api.interfaces.IRecipeMap;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
@@ -122,7 +123,7 @@ public final class EndSelfTest {
         if (centre == null) {
             c.check(
                 "end: chaos island near x=10000",
-                !cpw.mods.fml.common.Loader.isModLoaded("DraconicEvolution"),
+                !Loader.isModLoaded("DraconicEvolution"),
                 "no island centre (separation changed or islands off)");
             return;
         }

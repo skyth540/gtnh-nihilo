@@ -1,26 +1,34 @@
 package com.skyth.gtnhnihilo.content;
 
 import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.MapColor;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.material.MaterialLiquid;
 import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.BlockFluidClassic;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidContainerRegistry;
@@ -28,9 +36,12 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.skyth.gtnhnihilo.GTNHNihilo;
+import com.skyth.gtnhnihilo.client.BucketLiquidSprite;
 import com.skyth.gtnhnihilo.recipe.Stacks;
 import com.skyth.gtnhnihilo.recipe.StoneGenTable;
 
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
@@ -52,9 +63,10 @@ public final class SkyFluids {
 
     public static Fluid chorusJuice;
     public static Item bucket;
-    /** Bucket meta = index in this list (save data: the list follows the table's row order, only ever append). */
+    /** Bucket meta = index in this list, which follows the stone table's row order. */
     private static final List<String> BUCKET_FLUIDS = new ArrayList<>();
-    private static final boolean[] HAS_BUCKET = new boolean[64];
+    /** The metas of {@link #BUCKET_FLUIDS} that have our bucket. */
+    private static final BitSet HAS_BUCKET = new BitSet();
     /** Our world blocks for fluids (hidden in NEI: NEI lists the fluids themselves). */
     public static final List<Block> FLUID_BLOCKS = new ArrayList<>();
 
@@ -76,7 +88,6 @@ public final class SkyFluids {
             FluidRegistry.registerFluid(chorusJuice);
         }
         LiquefiedGases.preInit(); // gases become liquids first: those get the blocks and buckets
-        BUCKET_FLUIDS.clear();
         BUCKET_FLUIDS.addAll(StoneGenTable.worldFluids());
         for (String name : BUCKET_FLUIDS) {
             Fluid f = FluidRegistry.getFluid(name);
@@ -92,7 +103,7 @@ public final class SkyFluids {
         }
         bucket = new ItemSkyBucket();
         GameRegistry.registerItem(bucket, "fluid_bucket");
-        if (cpw.mods.fml.common.FMLCommonHandler.instance()
+        if (FMLCommonHandler.instance()
             .getSide()
             .isClient()) {
             MinecraftForge.EVENT_BUS.register(new Icons());
@@ -103,15 +114,15 @@ public final class SkyFluids {
     /** postInit: buckets for the fluids that still have none, and the chorus juice recipe. */
     public static void postInit() {
         LiquefiedGases.postInit();
-        for (int i = 0; i < BUCKET_FLUIDS.size() && i < HAS_BUCKET.length; i++) {
+        for (int i = 0; i < BUCKET_FLUIDS.size(); i++) {
             Fluid f = FluidRegistry.getFluid(BUCKET_FLUIDS.get(i));
             if (f == null || f.getBlock() == null || f.isGaseous()) continue; // a gas can't sit in a bucket
             if (FluidContainerRegistry.fillFluidContainer(new FluidStack(f, 1000), new ItemStack(Items.bucket)) != null)
                 continue; // the fluid's own mod has a bucket
-            HAS_BUCKET[i] = FluidContainerRegistry.registerFluidContainer(
+            if (FluidContainerRegistry.registerFluidContainer(
                 new FluidStack(f, 1000),
                 new ItemStack(bucket, 1, i),
-                new ItemStack(Items.bucket));
+                new ItemStack(Items.bucket))) HAS_BUCKET.set(i);
         }
         ItemStack fruit = Stacks.resolve("etfuturum:chorus_fruit", 1);
         if (fruit != null) GTValues.RA.stdBuilder()
@@ -123,10 +134,8 @@ public final class SkyFluids {
         else GTNHNihilo.LOG.warn("No Et Futurum chorus fruit: chorus juice has no recipe");
     }
 
-    static Fluid bucketFluid(int meta) {
-        return meta >= 0 && meta < BUCKET_FLUIDS.size() && meta < HAS_BUCKET.length && HAS_BUCKET[meta]
-            ? FluidRegistry.getFluid(BUCKET_FLUIDS.get(meta))
-            : null;
+    private static Fluid bucketFluid(int meta) {
+        return meta >= 0 && HAS_BUCKET.get(meta) ? FluidRegistry.getFluid(BUCKET_FLUIDS.get(meta)) : null;
     }
 
     /** A filled bucket of {@code f} (ours or its mod's), or null. For the self-test and quests. */
@@ -140,9 +149,7 @@ public final class SkyFluids {
      * everywhere, helium-3 on the Moon and Mercury...); anywhere else it boils off like water in the Nether.
      */
     public static boolean belongsIn(Fluid f, World w) {
-        if (f == null || w == null || w.provider == null) return true;
-        Boolean nature = FluidNature.staysLiquid(f, w); // room-temperature and molten liquids live on Earth too
-        if (nature != null && nature) return true;
+        if (FluidNature.staysLiquid(f, w)) return true;
         boolean used = false;
         for (StoneGenTable.Row r : StoneGenTable.allRows()) {
             if (!r.inWorld || r.hotFluid() != f && !r.isCatalyst(f)) continue;
@@ -154,7 +161,7 @@ public final class SkyFluids {
 
     /** Smoke the players around see (on the server it goes out as a particle packet). */
     public static void smoke(World w, double x, double y, double z, int count) {
-        if (w instanceof net.minecraft.world.WorldServer ws)
+        if (w instanceof WorldServer ws)
             ws.func_147487_a("largesmoke", x + 0.5, y + 0.5, z + 0.5, count, 0.3, 0.3, 0.3, 0.0);
         else for (int i = 0; i < count; i++)
             w.spawnParticle("largesmoke", x + Math.random(), y + Math.random(), z + Math.random(), 0, 0, 0);
@@ -271,13 +278,13 @@ public final class SkyFluids {
             int x = hit.blockX, y = hit.blockY, z = hit.blockZ;
             if (!world.getBlock(x, y, z)
                 .isReplaceable(world, x, y, z)) {
-                net.minecraftforge.common.util.ForgeDirection d = net.minecraftforge.common.util.ForgeDirection
-                    .getOrientation(hit.sideHit);
+                ForgeDirection d = ForgeDirection.getOrientation(hit.sideHit);
                 x += d.offsetX;
                 y += d.offsetY;
                 z += d.offsetZ;
             }
-            if (!player.canPlayerEdit(x, y, z, hit.sideHit, stack)) return stack;
+            if (!world.canMineBlock(player, x, y, z) || !player.canPlayerEdit(x, y, z, hit.sideHit, stack))
+                return stack;
             Block there = world.getBlock(x, y, z);
             if (!there.isReplaceable(world, x, y, z) || there.getMaterial()
                 .isLiquid() && world.getBlockMetadata(x, y, z) == 0) return stack;
@@ -294,7 +301,7 @@ public final class SkyFluids {
         @Override
         @SideOnly(Side.CLIENT)
         public void registerIcons(IIconRegister reg) {
-            if (reg instanceof net.minecraft.client.renderer.texture.TextureMap map) {
+            if (reg instanceof TextureMap map) {
                 itemIcon = sprite(map, "gtnhnihilo:bucket_base", true);
                 liquid = sprite(map, "gtnhnihilo:bucket_fluid_overlay", false);
             } else {
@@ -305,10 +312,8 @@ public final class SkyFluids {
         }
 
         @SideOnly(Side.CLIENT)
-        private static IIcon sprite(net.minecraft.client.renderer.texture.TextureMap map, String name, boolean base) {
-            com.skyth.gtnhnihilo.client.BucketLiquidSprite s = new com.skyth.gtnhnihilo.client.BucketLiquidSprite(
-                name,
-                base);
+        private static IIcon sprite(TextureMap map, String name, boolean base) {
+            BucketLiquidSprite s = new BucketLiquidSprite(name, base);
             return map.setTextureEntry(name, s) ? s : map.getTextureExtry(name);
         }
 
@@ -345,7 +350,7 @@ public final class SkyFluids {
         }
 
         /** Fluid colour per fluid, the way the fluid looks in a tank (cleared when the textures reload). */
-        private static final java.util.Map<Fluid, Integer> COLOURS = new java.util.HashMap<>();
+        private static final Map<Fluid, Integer> COLOURS = new HashMap<>();
 
         /**
          * What the fluid looks like: the average of its own still texture times its tint, brightened so the lightest
@@ -355,8 +360,7 @@ public final class SkyFluids {
         private static int colourOf(Fluid f) {
             int tint = f.getColor() & 0xFFFFFF;
             long r = 0, g = 0, b = 0, n = 0;
-            if (f.getStillIcon() instanceof net.minecraft.client.renderer.texture.TextureAtlasSprite t
-                && t.getFrameCount() > 0) {
+            if (f.getStillIcon() instanceof TextureAtlasSprite t && t.getFrameCount() > 0) {
                 int[][] frame = t.getFrameTextureData(0);
                 if (frame != null && frame.length > 0 && frame[0] != null) for (int p : frame[0]) {
                     if (p >>> 24 < 128) continue;
@@ -390,7 +394,7 @@ public final class SkyFluids {
     }
 
     /** Item form of a fluid block: named after the fluid. */
-    public static class ItemFluidBlock extends net.minecraft.item.ItemBlock {
+    public static class ItemFluidBlock extends ItemBlock {
 
         public ItemFluidBlock(Block b) {
             super(b);
@@ -412,7 +416,7 @@ public final class SkyFluids {
             if (!(chorusJuice.getBlock() instanceof BlockSkyFluid)) return;
             // Tinkers' glue is a pale, animated liquid: tinted with the juice's colour it flows like a real fluid.
             // Without Tinkers, our own still textures.
-            if (cpw.mods.fml.common.Loader.isModLoaded("TConstruct")) chorusJuice
+            if (Loader.isModLoaded("TConstruct")) chorusJuice
                 .setIcons(e.map.registerIcon("tinker:liquid_glue"), e.map.registerIcon("tinker:liquid_glue_flow"));
             else chorusJuice.setIcons(
                 e.map.registerIcon("gtnhnihilo:fluids/chorus_juice_still"),

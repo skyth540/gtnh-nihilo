@@ -1,5 +1,8 @@
 package com.skyth.gtnhnihilo.compat;
 
+import static com.skyth.gtnhnihilo.compat.WailaSluice.read;
+import static com.skyth.gtnhnihilo.compat.WailaSluice.tr;
+
 import java.util.List;
 
 import net.minecraft.block.Block;
@@ -17,6 +20,7 @@ import com.skyth.gtnhnihilo.content.BlockBarrel;
 import com.skyth.gtnhnihilo.content.BlockCrucible;
 import com.skyth.gtnhnihilo.content.TileBarrel;
 import com.skyth.gtnhnihilo.content.TileCrucible;
+import com.skyth.gtnhnihilo.living.ItemTravelToken;
 import com.skyth.gtnhnihilo.living.SkyLiving;
 import com.skyth.gtnhnihilo.living.TileBiomeShrine;
 import com.skyth.gtnhnihilo.recipe.CrucibleRegistry;
@@ -90,25 +94,24 @@ public final class WailaNihilo implements IWailaDataProvider {
             any = true;
         }
         if (stone && mix != null && mix.amount > 0) {
-            tip.add(
-                WailaSluice.tr("gtnhnihilo.waila.mix", String.format("%,d", mix.amount), name(mix.getFluid(), mix)));
+            tip.add(tr("gtnhnihilo.waila.mix", String.format("%,d", mix.amount), name(mix.getFluid(), mix)));
             any = true;
         }
         if (compost > 0 && pending == null && output == null) {
-            tip.add(WailaSluice.tr("gtnhnihilo.waila.compost", Math.round(Math.min(1f, compost) * 100)));
+            tip.add(tr("gtnhnihilo.waila.compost", Math.round(Math.min(1f, compost) * 100)));
             any = true;
         }
         if (pending != null) {
             int total = Math.max(1, t.getInteger("pendingTicks"));
             int pct = Math.round(Math.min(1f, t.getInteger("timer") / (float) total) * 100);
-            tip.add(WailaSluice.tr("gtnhnihilo.waila.making", pending.getDisplayName(), pct));
+            tip.add(tr("gtnhnihilo.waila.making", pending.getDisplayName(), pct));
             any = true;
         }
         if (output != null) {
-            tip.add(WailaSluice.tr("gtnhnihilo.waila.done", output.stackSize, output.getDisplayName()));
+            tip.add(tr("gtnhnihilo.waila.done", output.stackSize, output.getDisplayName()));
             any = true;
         }
-        if (!any) tip.add(WailaSluice.tr("gtnhnihilo.waila.empty"));
+        if (!any) tip.add(tr("gtnhnihilo.waila.empty"));
     }
 
     private static void crucible(List<String> tip, NBTTagCompound t, TileCrucible c, boolean fromServer) {
@@ -116,9 +119,9 @@ public final class WailaNihilo implements IWailaDataProvider {
         int solid = t.getInteger("solid");
         Fluid solidFluid = t.hasKey("solidFluid") ? FluidRegistry.getFluid(t.getString("solidFluid")) : null;
         if (fluid != null && fluid.amount > 0) tip.add(tank(fluid, TileCrucible.CAPACITY));
-        else tip.add(WailaSluice.tr("gtnhnihilo.waila.empty"));
+        else tip.add(tr("gtnhnihilo.waila.empty"));
         if (solid > 0 && solidFluid != null) tip.add(
-            WailaSluice.tr(
+            tr(
                 "gtnhnihilo.waila.to_melt",
                 String.format("%,d", solid),
                 name(solidFluid, new FluidStack(solidFluid, solid))));
@@ -127,32 +130,28 @@ public final class WailaNihilo implements IWailaDataProvider {
         int heat = fromServer ? t.getInteger(HEAT) : CrucibleRegistry.heat(w, c.xCoord, c.yCoord - 1, c.zCoord);
         int budget = fromServer ? t.getInteger(BUDGET) : CrucibleRegistry.budget(w, c.xCoord, c.yCoord - 1, c.zCoord);
         if (heat <= 0) {
-            tip.add(EnumChatFormatting.RED + WailaSluice.tr("gtnhnihilo.waila.no_heat"));
+            tip.add(EnumChatFormatting.RED + tr("gtnhnihilo.waila.no_heat"));
             return;
         }
         // heatUsed counts for the kind of heat in "heatKind" (ticks per bucket); another kind starts a fresh budget
         int kind = t.getInteger("heatKind");
         int used = kind != 0 && kind != heat ? 0 : t.getInteger("heatUsed");
         int left = Math.max(0, budget - used);
-        tip.add(WailaSluice.tr("gtnhnihilo.waila.heat", time(heat), String.format("%,d", left)));
+        tip.add(tr("gtnhnihilo.waila.heat", time(heat), String.format("%,d", left)));
     }
 
     private static void shrine(List<String> tip, NBTTagCompound t, boolean ritual) {
         ItemStack cat = read(t, "catalysts");
-        if (cat == null) tip.add(WailaSluice.tr("gtnhnihilo.waila.no_catalysts"));
-        else tip.add(WailaSluice.tr("gtnhnihilo.waila.catalysts", cat.stackSize, cat.getDisplayName()));
+        if (cat == null) tip.add(tr("gtnhnihilo.waila.no_catalysts"));
+        else tip.add(tr("gtnhnihilo.waila.catalysts", cat.stackSize, cat.getDisplayName()));
         ItemStack tok = read(t, "token");
-        if (tok == null) tip.add(WailaSluice.tr("gtnhnihilo.waila.no_token"));
-        else tip.add(
-            WailaSluice.tr(
-                "gtnhnihilo.waila.token",
-                com.skyth.gtnhnihilo.living.ItemTravelToken.steps(tok),
-                com.skyth.gtnhnihilo.living.ItemTravelToken.FULL));
-        if (ritual) tip.add(EnumChatFormatting.LIGHT_PURPLE + WailaSluice.tr("gtnhnihilo.waila.ritual"));
+        if (tok == null) tip.add(tr("gtnhnihilo.waila.no_token"));
+        else tip.add(tr("gtnhnihilo.waila.token", ItemTravelToken.steps(tok), ItemTravelToken.FULL));
+        if (ritual) tip.add(EnumChatFormatting.LIGHT_PURPLE + tr("gtnhnihilo.waila.ritual"));
     }
 
     private static String tank(FluidStack f, int capacity) {
-        return WailaSluice.tr(
+        return tr(
             "gtnhnihilo.waila.tank",
             name(f.getFluid(), f),
             String.format("%,d", f.amount),
@@ -166,10 +165,6 @@ public final class WailaNihilo implements IWailaDataProvider {
     /** Ticks per bucket as "6 min" or "45 s". */
     private static String time(int ticks) {
         return ticks % 1200 == 0 ? ticks / 1200 + " min" : ticks / 20 + " s";
-    }
-
-    private static ItemStack read(NBTTagCompound t, String key) {
-        return t.hasKey(key) ? ItemStack.loadItemStackFromNBT(t.getCompoundTag(key)) : null;
     }
 
     @Override

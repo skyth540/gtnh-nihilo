@@ -10,9 +10,9 @@ navigation:
 
 <ItemImage id="gregtech:gt.blockmachines:641" scale="2" align="right" />
 
-From LV, GregTech's Sifter gives the ore veins. Put in a dimension's gravel or crushed stone and a programmed circuit. Each circuit is one ore vein of that dimension. No fluid.
+Put a dimension's gravel or crushed stone in GregTech's Sifter with a programmed circuit. Each circuit is one of its ore veins.
 
-Each block gives about 0.4 of the vein's Raw Ores (0.37 from sand, 0.34 from Crushed Netherrack): 2/7 of them its primary ore, 2/7 its secondary, 2/7 its in-between ore and 1/7 its sporadic ore. Every block also gives one dust of the stone.
+Each block gives about 0.4 of the vein's Raw Ores (0.37 from sand, 0.34 from Crushed Netherrack): 2/7 of them its primary ore, 2/7 its secondary, 2/7 its in-between ore and 1/7 its sporadic ore. Every block except Dust also gives one dust of its stone.
 
 | Block | Veins of | Lowest voltage | Other circuits |
 | --- | --- | --- | --- |
@@ -28,8 +28,4 @@ A vein's voltage is set by its hardest ore: LV for ores a steel pickaxe mines, M
 
 ## Which circuit
 
-A vein has the same circuit in every block it sifts out of. NEI's ore vein page lists, under each vein, the block and circuit that sift it. Look up any ore's recipes and open the ore vein tab.
-
-## Crushed stone
-
-Crushed stone comes from the Forge Hammer, or from the Macerator for planet stone. See [Crushed Blocks](crushed_blocks.md).
+Look up an ore's recipes in NEI and open the Vein Stats tab. The block and circuit are under each vein.

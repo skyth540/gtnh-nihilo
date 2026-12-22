@@ -8,6 +8,4 @@ navigation:
 
 # Steam Age
 
-Steam multiblocks for washing blocks and making stone.
-
 <SubPages />

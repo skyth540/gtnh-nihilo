@@ -8,6 +8,4 @@ navigation:
 
 # The Void World
 
-How the empty dimensions work, and what happens when you fall into the void.
-
 <SubPages />

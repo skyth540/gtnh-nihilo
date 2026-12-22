@@ -16,13 +16,11 @@ categories:
 
 # Thaumcraft in the Void
 
-The Thaumonomicon has a **GTNH Nihilo** tab. Its first entry, <ResearchLink id="NIHILO_VOID">Thaumaturgy in the Void</ResearchLink>, is unlocked from the start.
-
 ## Your first aura node
 
 - A Silverwood tree's pure node. Greatwood and Silverwood saplings are sold by the Vending Machine.
 - The jarred node from GTNH's The Choice.
-- Later, plant as many as you like with [Node Seeds](node_seed.md).
+- Later, [Node Seeds](node_seed.md).
 
 ## Shards, amber and cinnabar
 
@@ -30,7 +28,7 @@ The infused stone, amber and cinnabar veins only exist in the Twilight Forest. S
 
 ## Soils of the Wilds
 
-Crucible recipes for soils no void world has, for Witchery's Book of Biomes and anything else that needs them. NEI shows them.
+Crucible recipes for the soils Witchery's Book of Biomes needs:
 
 <Row gap="2">
   <ItemImage id="minecraft:mycelium" scale="2" />
@@ -40,7 +38,7 @@ Crucible recipes for soils no void world has, for Witchery's Book of Biomes and 
 
 ## Controlled Corruption
 
-Crucible recipes for taint without a tainted land, for Forbidden Magic, Tainted Magic and the Tainted Storm focus. NEI shows them.
+Crucible recipes for tainted goo and taint tendrils:
 
 <Row gap="2">
   <ItemImage id="Thaumcraft:ItemResource:11" scale="2" />
@@ -49,4 +47,4 @@ Crucible recipes for taint without a tainted land, for Forbidden Magic, Tainted 
 
 ## Aspects
 
-Every GTNH Nihilo item has aspects for scanning and the Alchemical Furnace. A Dust block gives Terra and Perditio.
+A Dust block gives Terra and Perditio in the Alchemical Furnace.

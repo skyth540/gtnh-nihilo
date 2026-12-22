@@ -3,6 +3,8 @@ package com.skyth.gtnhnihilo.magic;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.world.World;
+
 import com.skyth.gtnhnihilo.GTNHNihilo;
 
 import WayofTime.alchemicalWizardry.api.rituals.IMasterRitualStone;
@@ -39,10 +41,10 @@ public final class BloodIntegration {
 
         @Override
         public void performEffect(IMasterRitualStone stone) {
-            if (stone.getWorld().isRemote || stone.getWorld()
-                .getTotalWorldTime() % SiftingTide.INTERVAL != 0) return;
+            World w = stone.getWorld();
+            if (w.isRemote || w.getTotalWorldTime() % SiftingTide.INTERVAL != 0) return;
             String owner = stone.getOwner();
-            SiftingTide.scan(stone.getWorld(), stone.getXCoord(), stone.getYCoord(), stone.getZCoord(), () -> {
+            SiftingTide.scan(w, stone.getXCoord(), stone.getYCoord(), stone.getZCoord(), () -> {
                 if (SoulNetworkHandler.getCurrentEssence(owner) < LP_PER_ROLL) {
                     SoulNetworkHandler.causeNauseaToPlayer(owner);
                     return false;

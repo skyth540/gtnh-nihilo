@@ -1,13 +1,14 @@
 package com.skyth.gtnhnihilo.content;
 
-import java.util.List;
-
+import net.minecraft.block.Block;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.Container;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryCrafting;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.item.crafting.IRecipe;
@@ -16,28 +17,24 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.oredict.OreDictionary;
 
-import gregtech.api.enums.TierEU;
+import com.skyth.gtnhnihilo.Check;
+import com.skyth.gtnhnihilo.GTNHNihilo;
+import com.skyth.gtnhnihilo.recipe.DropTable;
+import com.skyth.gtnhnihilo.recipe.SieveRegistry;
+
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 
 /**
- * Self-test of the sluice line, called from {@code SelfTest}: every tier's recipe at its voltage, the
- * mesh cap, speed and parallel washing, pulling from inventories, the output buffer, the Tungstensteel filter, crushed
- * blocks from 2x2 dust, and the per-tick cost of 1000 top-tier sluices.
+ * Self-test of the sluices and the blocks around them, called from {@code SelfTest}: recipes, the mesh cap, speed, the
+ * hopper under the chute, crushed blocks, a barrel's leftover fluid and Twilight Gravel.
  */
 public final class SluiceSelfTest {
 
-    public interface Check {
-
-        void check(String name, boolean ok, String detail);
-    }
-
     private SluiceSelfTest() {}
-
-    private static final long[] EU = { 0, 0, TierEU.RECIPE_LV, TierEU.RECIPE_MV, TierEU.RECIPE_HV, TierEU.RECIPE_EV,
-        TierEU.RECIPE_IV };
 
     public static void run(WorldServer w, EntityPlayer p, int x, int y, int z, Check c) {
         if (SkyContent.sluice == null) return;
@@ -47,45 +44,37 @@ public final class SluiceSelfTest {
         for (int t = 0; t < SluiceTier.COUNT; t++) speed(w, x + 4 * lane++, y, z, t, c);
         TileSluice ms = place(w, x + 4 * lane++, y, z, SluiceTier.WOOD, true);
         ms.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT);
-        com.skyth.gtnhnihilo.recipe.DropTable.Drop probe = new com.skyth.gtnhnihilo.recipe.DropTable("probe")
-            .tier(ItemMesh.STRING)
+        DropTable.Drop probe = new DropTable("probe").tier(ItemMesh.STRING)
             .add(new ItemStack(Blocks.dirt), 0.5f)
             .getDrops()
             .get(0);
         c.check(
-            "finer meshes wash faster, small drop bonus: Flint Mesh in a Wooden Sluice 2880 ticks, string drop 50% -> 52.5%",
+            "finer meshes wash faster, small drop bonus: Flint Mesh in a Wooden Sluice 2880 ticks, "
+                + "string drop 50% -> 52.5%",
             ms.ticksPerBatch() == 2880 && Math.abs(probe.chanceAt(ItemMesh.FLINT) - 0.525f) < 1e-4,
             ms.ticksPerBatch() + " ticks, " + probe.chanceAt(ItemMesh.FLINT));
-        ms.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.IRON);
-        c.check(
-            "a retired Iron Mesh still works, as a Flint Mesh",
-            ItemMesh.tier(ms.mesh) == ItemMesh.FLINT && ms.ticksPerBatch() == 2880,
-            ItemMesh.tier(ms.mesh) + " / " + ms.ticksPerBatch() + " ticks");
-        ms.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT);
         meshCap(w, p, x, y + 4, z, c);
-        pulls(w, x, y + 8, z, c);
-        buffer(w, x + 8, y + 8, z, c);
-        filter(w, x + 16, y + 8, z, c);
+        unwashable(w, x + 8, y + 8, z, c);
+        leftoverFluid(w, p, x + 16, y + 8, z, c);
         hopperBowl(w, x + 24, y + 8, z, c);
         loneBox(w, x + 32, y + 8, z, c);
-        thousand(w, x, y + 12, z + 20, c);
+        gravelName(c);
     }
 
     /** Logs the raw ore a block of gravel or sand gives per mesh (for balancing against the Void Extractor). */
     private static void oreRates() {
         for (ItemStack in : new ItemStack[] { new ItemStack(Blocks.gravel), new ItemStack(Blocks.sand) }) {
-            com.skyth.gtnhnihilo.recipe.DropTable t = com.skyth.gtnhnihilo.recipe.SieveRegistry
-                .find(in, FluidRegistry.WATER);
+            DropTable t = SieveRegistry.find(in, FluidRegistry.WATER);
             if (t == null) continue;
             StringBuilder b = new StringBuilder("[orerate] " + in.getDisplayName() + ":");
-            for (int m = 0; m <= ItemMesh.MAX_TIER; m++) {
+            for (int m : ItemMesh.TIERS) {
                 float ore = 0, all = 0;
-                for (com.skyth.gtnhnihilo.recipe.DropTable.Drop d : t.getDrops()) {
+                for (DropTable.Drop d : t.getDrops()) {
                     if (d.stack == null) continue;
                     float n = d.chanceAt(m) * d.stack.stackSize;
                     all += n;
-                    for (int id : net.minecraftforge.oredict.OreDictionary.getOreIDs(d.stack)) {
-                        String name = net.minecraftforge.oredict.OreDictionary.getOreName(id);
+                    for (int id : OreDictionary.getOreIDs(d.stack)) {
+                        String name = OreDictionary.getOreName(id);
                         if (name.startsWith("rawOre") || name.startsWith("ore")) {
                             ore += n;
                             break;
@@ -94,30 +83,13 @@ public final class SluiceSelfTest {
                 }
                 b.append(String.format(" m%d ore=%.3f all=%.3f;", m, ore, all));
             }
-            com.skyth.gtnhnihilo.GTNHNihilo.LOG.info(b.toString());
+            GTNHNihilo.LOG.info(b.toString());
         }
     }
 
     // ---- recipes ----
 
     private static void recipes(WorldServer w, Check c) {
-        // Steel and up are retired: no recipe anywhere, hidden in NEI
-        StringBuilder made = new StringBuilder();
-        for (int t = SluiceTier.STEEL; t < SluiceTier.COUNT; t++) {
-            ItemStack want = SkyContent.sluiceStack(t);
-            for (GTRecipe r : RecipeMaps.assemblerRecipes.getAllRecipes())
-                if (r.mOutputs != null && r.mOutputs.length > 0 && GTUtility.areStacksEqual(r.mOutputs[0], want))
-                    made.append(SluiceTier.get(t).name)
-                        .append(' ');
-        }
-        c.check("sluice: Steel..Tungstensteel retired (no Assembler recipe)", made.length() == 0, made.toString());
-        boolean hand = false;
-        for (Object o : CraftingManager.getInstance()
-            .getRecipeList()) {
-            ItemStack out = ((IRecipe) o).getRecipeOutput();
-            if (out != null && GTUtility.areStacksEqual(out, SkyContent.sluiceStack(SluiceTier.STEEL))) hand = true;
-        }
-        c.check("sluice: no hand recipe for the Steel Sluice", !hand, "");
         // the Wooden Sluice is the first machine: its fence must be craftable by hand
         StringBuilder fence = new StringBuilder();
         boolean wooden = false;
@@ -125,10 +97,9 @@ public final class SluiceSelfTest {
             .getRecipeList()) {
             ItemStack out = ((IRecipe) o).getRecipeOutput();
             if (out == null) continue;
-            if (out.getItem() == net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.fence)) fence
-                .append(
-                    o.getClass()
-                        .getSimpleName())
+            if (out.getItem() == Item.getItemFromBlock(Blocks.fence)) fence.append(
+                o.getClass()
+                    .getSimpleName())
                 .append(' ');
             if (GTUtility.areStacksEqual(out, SkyContent.sluiceStack(SluiceTier.WOOD))) wooden = true;
         }
@@ -183,24 +154,23 @@ public final class SluiceSelfTest {
             .loadChunk(x >> 4, z >> 4);
         ItemStack s = SkyContent.sluiceStack(tier);
         w.setBlock(x, y, z, Blocks.air, 0, 2);
-        w.setBlock(x, y, z, net.minecraft.block.Block.getBlockFromItem(s.getItem()), s.getItemDamage(), 3); // chute +Z
+        w.setBlock(x, y, z, Block.getBlockFromItem(s.getItem()), s.getItemDamage(), 3); // chute +Z
         if (chest) w.setBlock(x, y, z + 2, Blocks.chest);
         return (TileSluice) w.getTileEntity(x, y, z);
     }
 
-    /** Washes 3 batches: exactly 3 x parallel blocks in about 3 x the tier's ticks, results in the chest. */
+    /** Washes 3 blocks in about 3 x the tier's ticks; the results drop off the end, even with a chest there. */
     private static void speed(WorldServer w, int x, int y, int z, int tier, Check c) {
         SluiceTier t = SluiceTier.get(tier);
         TileSluice s = place(w, x, y, z, tier, true);
         s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING);
         s.fill(null, new FluidStack(FluidRegistry.WATER, t.tank), true);
-        s.load(new ItemStack(Blocks.gravel, 64), true);
+        s.load(new ItemStack(Blocks.gravel, 64));
         int ticks = 3 * (t.ticks + 1) + 2;
         for (int i = 0; i < ticks; i++) s.updateEntity();
-        int washed = 64 - s.queued() - (s.contents == null ? 0 : s.contents.stackSize);
+        int washed = 64 - s.input.stackSize - (s.contents == null ? 0 : 1);
         int water = s.tank.getFluidAmount();
         TileEntityChest chest = (TileEntityChest) w.getTileEntity(x, y, z + 2);
-        // below Aluminium results drop off the end (for a hopper) even with a chest there; from Aluminium up they go in
         AxisAlignedBB end = AxisAlignedBB.getBoundingBox(x - 1, y - 1, z + 1, x + 2, y + 3, z + 4);
         int got = 0, dropped = 0;
         // a few blocks through a String Mesh can find nothing: keep washing (up to the stack) until something lands
@@ -218,24 +188,20 @@ public final class SluiceSelfTest {
             overHopper &= e.posX >= x && e.posX < x + 1 && e.posZ >= z + 2 && e.posZ < z + 3 && e.motionZ >= 0;
             e.setDead();
         }
-        boolean placed = t.buffer ? got > 0 && dropped == 0 : got == 0 && dropped > 0 && overHopper;
         c.check(
             "sluice " + t.name
-                + ": "
-                + t.parallel
-                + " a batch, 3 batches in "
+                + ": 3 blocks in "
                 + ticks
-                + " ticks, "
-                + (t.buffer ? "into the chest" : "dropped off the end onto a hopper under it, not into the chest"),
-            washed == 3 * t.parallel && placed && water == t.tank - washed * 100 && s.capacity() == t.tank,
+                + " ticks, dropped off the end onto a hopper under it, not into the chest",
+            washed == 3 && got == 0 && dropped > 0 && overHopper && water == t.tank - 300 && s.capacity() == t.tank,
             washed + " washed, " + got + " items in chest, " + dropped + " dropped, " + water + " L left");
         c.check(
             "sluice " + t.name + ": lava " + (t.lava ? "taken" : "refused"),
-            (s.canFill(null, FluidRegistry.LAVA)) == t.lava,
+            s.canFill(null, FluidRegistry.LAVA) == t.lava,
             "");
         c.check(
             "sluice " + t.name + ": hoppers " + (t.automated ? "insert" : "can't"),
-            s.canInsertItem(0, new ItemStack(Blocks.gravel), 1) == t.automated || s.queued() >= 64,
+            s.canInsertItem(0, new ItemStack(Blocks.gravel), 1) == t.automated,
             "");
     }
 
@@ -243,11 +209,9 @@ public final class SluiceSelfTest {
         StringBuilder bad = new StringBuilder();
         for (int tier = 0; tier < SluiceTier.COUNT; tier++) {
             SluiceTier t = SluiceTier.get(tier);
-            if (SluiceTier.retired(tier)) continue;
             TileSluice s = place(w, x + 4 * tier, y, z, tier, false);
             if (t.maxMesh < ItemMesh.BRONZE) {
-                // the next mesh that is still made (the retired Iron Mesh works as a Flint Mesh)
-                int finer = ItemMesh.retired(t.maxMesh + 1) ? t.maxMesh + 2 : t.maxMesh + 1;
+                int finer = ItemMesh.BRONZE;
                 p.inventory.setInventorySlotContents(p.inventory.currentItem, new ItemStack(SkyContent.mesh, 1, finer));
                 s.onActivated(p, 1);
                 if (s.mesh != null) bad.append(t.name)
@@ -257,9 +221,9 @@ public final class SluiceSelfTest {
                 // a too-fine mesh put in by other means does no work
                 s.mesh = new ItemStack(SkyContent.mesh, 1, finer);
                 s.fill(null, new FluidStack(FluidRegistry.WATER, 1000), true);
-                s.load(new ItemStack(Blocks.gravel, 4), true);
+                s.load(new ItemStack(Blocks.gravel, 4));
                 for (int i = 0; i < t.ticks + 5; i++) s.updateEntity();
-                if (s.queued() != 4) bad.append(t.name)
+                if (s.input == null || s.input.stackSize != 4) bad.append(t.name)
                     .append(" worked with a too-fine mesh; ");
                 s.mesh = null;
             }
@@ -271,107 +235,60 @@ public final class SluiceSelfTest {
         }
         p.inventory.setInventorySlotContents(p.inventory.currentItem, null);
         c.check(
-            "sluice: a mesh above the sluice's tier doesn't fit (Wooden: String ... Bronze: all)",
+            "sluice: a mesh above the sluice's tier doesn't fit (Wooden: up to Flint, Bronze: all)",
             bad.length() == 0,
             bad.toString());
     }
 
-    /** Steel and up pull washable blocks out of a chest beside them; Wooden and Bronze don't. */
-    private static void pulls(WorldServer w, int x, int y, int z, Check c) {
-        int[] tiers = { SluiceTier.BRONZE, SluiceTier.STEEL };
-        int[] got = new int[2];
-        for (int k = 0; k < 2; k++) {
-            int sx = x + 4 * k;
-            TileSluice s = place(w, sx, y, z, tiers[k], false);
-            w.setBlock(sx - 1, y, z, Blocks.chest);
-            TileEntityChest ch = (TileEntityChest) w.getTileEntity(sx - 1, y, z);
-            ch.setInventorySlotContents(0, new ItemStack(Items.flint, 5)); // not washable: stays
-            ch.setInventorySlotContents(1, new ItemStack(Blocks.gravel, 40));
-            for (int i = 0; i < 45; i++) s.updateEntity();
-            got[k] = s.queued();
-            if (k == 1) c.check(
-                "sluice steel: leaves what it can't wash in the chest",
-                ch.getStackInSlot(0) != null && ch.getStackInSlot(0).stackSize == 5,
-                "");
-        }
-        c.check(
-            "sluice: Steel pulls gravel from a chest beside it, Bronze doesn't",
-            got[0] == 0 && got[1] == 40,
-            got[0] + " / " + got[1]);
-    }
-
-    /**
-     * Aluminium keeps what has nowhere to go (dropping the rest once full) and empties into a chest once there is one.
-     */
-    private static void buffer(WorldServer w, int x, int y, int z, Check c) {
-        TileSluice s = place(w, x, y, z, SluiceTier.ALUMINIUM, false);
+    /** A block on the mesh that has no sifting pool any more comes back out. */
+    private static void unwashable(WorldServer w, int x, int y, int z, Check c) {
+        TileSluice s = place(w, x, y, z, SluiceTier.WOOD, false);
         s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING);
-        s.fill(null, new FluidStack(FluidRegistry.WATER, 48000), true);
-        s.load(new ItemStack(Blocks.gravel, 64), true);
-        for (int i = 0; i < (s.ticksPerBatch() + 1) * 12; i++) s.updateEntity();
-        int spilled = 0;
-        for (Object o : w.getEntitiesWithinAABB(
+        s.fill(null, new FluidStack(FluidRegistry.WATER, 1000), true);
+        s.contents = new ItemStack(Blocks.iron_block);
+        s.progress = 1f;
+        s.updateEntity();
+        int out = 0;
+        for (EntityItem e : w.getEntitiesWithinAABB(
             EntityItem.class,
-            AxisAlignedBB.getBoundingBox(x - 2, y - 2, z - 2, x + 3, y + 3, z + 4))) {
-            EntityItem e = (EntityItem) o;
-            if (!e.isDead) spilled++;
+            AxisAlignedBB.getBoundingBox(x - 1, y - 1, z, x + 2, y + 2, z + 4))) {
+            if (e.getEntityItem()
+                .getItem() == Item.getItemFromBlock(Blocks.iron_block)) out += e.getEntityItem().stackSize;
             e.setDead();
         }
-        int kept = s.buffered();
-        boolean pipeable = false;
-        for (int slot : s.getAccessibleSlotsFromSide(0))
-            if (s.getStackInSlot(slot) != null && s.canExtractItem(slot, s.getStackInSlot(slot), 0)) pipeable = true;
-        w.setBlock(x, y, z + 2, Blocks.chest);
-        for (int i = 0; i < 25; i++) s.updateEntity();
         c.check(
-            "sluice aluminium: keeps results with no chest (pipes can pull), drops the rest when full, then empties into a chest",
-            kept > 0 && (spilled == 0 || kept >= 9) && pipeable && s.buffered() == 0,
-            kept + " kept, " + spilled + " spilled, " + s.buffered() + " left after the chest");
+            "sluice: a block it can't wash comes out whole and uses no water",
+            out == 1 && s.contents == null && s.tank.getFluidAmount() == 1000,
+            out + " out, " + s.tank.getFluidAmount() + " L left");
     }
 
-    /** Tungstensteel filter: flint down the chute, everything else into the chest under the box. */
-    private static void filter(WorldServer w, int x, int y, int z, Check c) {
-        TileSluice s = place(w, x, y, z, SluiceTier.TUNGSTENSTEEL, true);
-        w.setBlock(x, y - 1, z, Blocks.chest);
-        // set the way a player does: sneak-right-click with flint (the click Minecraft would otherwise skip)
-        net.minecraft.entity.player.EntityPlayer p = net.minecraftforge.common.util.FakePlayerFactory
-            .get(w, new com.mojang.authlib.GameProfile(null, "[SluiceTest]"));
-        p.inventory.setInventorySlotContents(p.inventory.currentItem, new ItemStack(Items.flint, 5));
-        p.setSneaking(true);
-        boolean cancelled = net.minecraftforge.event.ForgeEventFactory
-            .onPlayerInteract(
-                p,
-                net.minecraftforge.event.entity.player.PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK,
-                x,
-                y,
-                z,
-                1,
-                w)
-            .isCanceled();
-        c.check(
-            "sluice tungstensteel: sneak-right-click with flint sets the filter (and places nothing)",
-            cancelled && s.filter != null && s.filter.getItem() == Items.flint,
-            "cancelled=" + cancelled + " filter=" + s.filter);
+    /** With the main tank empty, an empty bucket takes what is left of the mixing fluid. */
+    private static void leftoverFluid(WorldServer w, EntityPlayer p, int x, int y, int z, Check c) {
+        w.getChunkProvider()
+            .loadChunk(x >> 4, z >> 4);
+        w.setBlock(x, y, z, SkyContent.barrel, 1, 3);
+        TileBarrel b = (TileBarrel) w.getTileEntity(x, y, z);
+        b.mix.fill(new FluidStack(FluidRegistry.WATER, 1000), true);
+        p.inventory.setInventorySlotContents(p.inventory.currentItem, new ItemStack(Items.bucket));
+        b.onActivated(p, 1);
         p.inventory.setInventorySlotContents(p.inventory.currentItem, null);
-        p.setSneaking(false);
-        if (s.filter == null) s.filter = new ItemStack(Items.flint);
-        s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.STRING);
-        s.fill(null, new FluidStack(FluidRegistry.WATER, 128000), true);
-        s.load(new ItemStack(Blocks.gravel, 64), true);
-        for (int i = 0; i < (s.ticksPerBatch() + 1) * 11; i++) s.updateEntity();
-        int[] end = count((TileEntityChest) w.getTileEntity(x, y, z + 2)),
-            under = count((TileEntityChest) w.getTileEntity(x, y - 1, z));
         c.check(
-            "sluice tungstensteel: filter sends flint down the chute, the rest under the box",
-            end[0] > 0 && end[1] == 0 && under[0] == 0 && under[1] > 0,
-            "chute: " + end[0]
-                + " flint + "
-                + end[1]
-                + " other; under: "
-                + under[0]
-                + " flint + "
-                + under[1]
-                + " other");
+            "barrel: a bucket takes the leftover mixing fluid once the main fluid is gone",
+            b.mix.getFluidAmount() == 0,
+            b.mix.getFluidAmount() + " L left");
+        w.setBlockToAir(x, y, z);
+    }
+
+    /** Renamed gravel keeps its name when it turns into Twilight Gravel. */
+    private static void gravelName(Check c) {
+        if (SkyContent.twilightGravel == null) return;
+        ItemStack named = new ItemStack(Blocks.gravel, 5).setStackDisplayName("Test");
+        ItemStack got = BlockTwilightGravel.swapped(named, true);
+        c.check(
+            "twilight gravel: a renamed stack keeps its name and size",
+            got.getItem() == Item.getItemFromBlock(SkyContent.twilightGravel) && got.stackSize == 5
+                && "Test".equals(got.getDisplayName()),
+            got.stackSize + " " + got.getDisplayName());
     }
 
     /** A result lying in the bowl of the hopper under the end of the chute goes into the hopper. */
@@ -382,7 +299,7 @@ public final class SluiceSelfTest {
         e.motionX = e.motionY = e.motionZ = 0;
         w.spawnEntityInWorld(e);
         for (int i = 0; i < 21; i++) s.updateEntity();
-        net.minecraft.inventory.IInventory h = (net.minecraft.inventory.IInventory) w.getTileEntity(x, y - 1, z + 2);
+        IInventory h = (IInventory) w.getTileEntity(x, y - 1, z + 2);
         int in = 0;
         for (int i = 0; i < h.getSizeInventory(); i++)
             if (h.getStackInSlot(i) != null) in += h.getStackInSlot(i).stackSize;
@@ -404,43 +321,5 @@ public final class SluiceSelfTest {
                 && BlockSluice.isFoot(meta)
                 && BlockSluice.facing(meta) == BlockSluice.facing(w.getBlockMetadata(x, y, z)),
             "before=" + before + " meta=" + meta);
-    }
-
-    /** {flint, other} */
-    private static int[] count(TileEntityChest ch) {
-        int[] r = new int[2];
-        for (int i = 0; i < ch.getSizeInventory(); i++) {
-            ItemStack s = ch.getStackInSlot(i);
-            if (s != null) r[s.getItem() == Items.flint ? 0 : 1] += s.stackSize;
-        }
-        return r;
-    }
-
-    /** 1000 working Tungstensteel Sluices (the busiest tier): server tick well under a millisecond each. */
-    private static void thousand(WorldServer w, int x, int y, int z, Check c) {
-        List<TileSluice> all = new java.util.ArrayList<>();
-        ItemStack st = SkyContent.sluiceStack(SluiceTier.TUNGSTENSTEEL);
-        net.minecraft.block.Block b = net.minecraft.block.Block.getBlockFromItem(st.getItem());
-        for (int i = 0; i < 1000; i++) {
-            int sx = x + (i % 40) * 2, sz = z + (i / 40) * 3;
-            w.getChunkProvider()
-                .loadChunk(sx >> 4, sz >> 4);
-            w.setBlock(sx, y, sz, b, 0, 2);
-            TileSluice s = (TileSluice) w.getTileEntity(sx, y, sz);
-            s.mesh = new ItemStack(SkyContent.mesh, 1, ItemMesh.FLINT);
-            s.fill(null, new FluidStack(FluidRegistry.WATER, 128000), true);
-            for (int k = 0; k < 8; k++) s.load(new ItemStack(Blocks.gravel, 64), true);
-            all.add(s);
-        }
-        for (TileSluice s : all) s.updateEntity(); // warm up
-        long t0 = System.nanoTime();
-        int ticks = 200;
-        for (int t = 0; t < ticks; t++) for (TileSluice s : all) s.updateEntity();
-        double ms = (System.nanoTime() - t0) / 1e6 / ticks;
-        c.check("1000 working Tungstensteel Sluices cost under 5 ms a tick", ms < 5, String.format("%.3f ms/tick", ms));
-        for (int i = 0; i < 1000; i++) w.setBlock(x + (i % 40) * 2, y, z + (i / 40) * 3, Blocks.air, 0, 2);
-        for (Object o : w.getEntitiesWithinAABB(
-            EntityItem.class,
-            AxisAlignedBB.getBoundingBox(x - 2, y - 3, z - 2, x + 82, y + 3, z + 80))) ((EntityItem) o).setDead();
     }
 }

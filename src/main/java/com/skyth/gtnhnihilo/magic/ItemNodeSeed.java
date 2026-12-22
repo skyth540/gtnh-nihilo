@@ -50,6 +50,13 @@ public class ItemNodeSeed extends Item {
         return l;
     }
 
+    /** Whether the seed has aspects. Asked every frame it is drawn, so it only looks at the tag. */
+    private static boolean infused(ItemStack s) {
+        return s.hasTagCompound() && s.getTagCompound()
+            .getTagList("Aspects", 10)
+            .tagCount() > 0;
+    }
+
     public static ItemStack withAspects(ItemStack seed, AspectList aspects) {
         ItemStack s = seed.copy();
         s.stackSize = 1;
@@ -64,7 +71,7 @@ public class ItemNodeSeed extends Item {
      * an existing node. True if a node stands there afterwards.
      */
     public static boolean plant(World w, int x, int y, int z, AspectList aspects) {
-        if (aspects == null || aspects.size() == 0 || y <= 0 || y >= w.getHeight() - 1) return false;
+        if (aspects.size() == 0 || y <= 0 || y >= w.getHeight() - 1) return false;
         if (!w.isAirBlock(x, y, z) || w.getTileEntity(x, y, z) != null) return false;
         ThaumcraftWorldGenerator.createNodeAt(w, x, y, z, TYPE, MODIFIER, aspects.copy());
         return w.getTileEntity(x, y, z) instanceof INode;
@@ -92,12 +99,12 @@ public class ItemNodeSeed extends Item {
     @Override
     @SideOnly(Side.CLIENT)
     public boolean hasEffect(ItemStack s, int pass) {
-        return aspects(s).size() > 0;
+        return infused(s);
     }
 
     @Override
     public EnumRarity getRarity(ItemStack s) {
-        return aspects(s).size() > 0 ? EnumRarity.uncommon : EnumRarity.common;
+        return infused(s) ? EnumRarity.uncommon : EnumRarity.common;
     }
 
     @Override

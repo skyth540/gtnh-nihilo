@@ -8,6 +8,4 @@ navigation:
 
 # The Living World
 
-The void Overworld is one biome, and nothing grows in the wild. These pages cover how to get plants, biomes and mobs.
-
 <SubPages />

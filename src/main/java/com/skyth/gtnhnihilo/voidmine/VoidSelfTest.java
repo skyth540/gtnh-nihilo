@@ -1,11 +1,16 @@
 package com.skyth.gtnhnihilo.voidmine;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.WorldServer;
@@ -15,19 +20,23 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import com.gtnewhorizon.gtnhlib.util.data.ImmutableBlockMeta;
 import com.mojang.authlib.GameProfile;
+import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.Config;
-import com.skyth.gtnhnihilo.recipe.PoolSelfTest.Check;
 import com.skyth.gtnhnihilo.world.LandingPlatforms;
 import com.skyth.gtnhnihilo.world.PlanetStones;
 
+import bwcrossmod.galacticgreg.VoidMinerUtility;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.objects.GTUODimension;
 import gregtech.api.objects.GTUOFluid;
+import gregtech.api.objects.ItemData;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.SimpleCheckRecipeResult;
 import gregtech.api.util.GTOreDictUnificator;
+import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 
 /**
@@ -41,6 +50,9 @@ public final class VoidSelfTest {
 
     public static void run(Check c) {
         tables(c);
+        orePages(c);
+        endTable(c);
+        fluidPages(c);
         WorldServer io = world("iojupiter");
         if (io == null) {
             c.check("Io dimension found (void machine space tests need GalaxySpace)", false, "");
@@ -70,7 +82,7 @@ public final class VoidSelfTest {
             for (ItemStack s : t.stacks) {
                 t4entries++;
                 if (s.getItem() instanceof ItemBlock) blocks++;
-                gregtech.api.objects.ItemData d = GTOreDictUnificator.getAssociation(s);
+                ItemData d = GTOreDictUnificator.getAssociation(s);
                 if (d != null && d.mPrefix == OrePrefixes.rawOre) t4raw++;
             }
         }
@@ -102,6 +114,143 @@ public final class VoidSelfTest {
             pages + "/" + reachable);
     }
 
+    // ---------------------------------------------------------------- NEI pages against real worlds
+
+    /** Every NEI ore page shows a world, and a machine standing in that world digs exactly that page's table. */
+    private static void orePages(Check c) {
+        StringBuilder bad = new StringBuilder();
+        List<VoidTables.OreTable> used = new ArrayList<>();
+        for (VoidTables.OreTable t : VoidTables.oreTables()) {
+            if (!VoidTables.ours(t)) continue;
+            WorldServer w = worldNamed(t.dimName);
+            if (w != null && VoidTables.oreTable(w) == t) used.add(t);
+            else bad.append(t.dimName)
+                .append(w == null ? " (no such world) " : " (its world uses another table) ");
+        }
+        int pages = 0, ores = 0, want = 0;
+        for (GTRecipe r : SkyVoid.VOID_ORES.getAllRecipes()) {
+            pages++;
+            VoidTables.OreTable table = null;
+            for (VoidTables.OreTable t : used) if (r.mInputs.length == 1 && t.display != null
+                && r.mInputs[0].getItem() == Item.getItemFromBlock(t.display)) table = t;
+            if (table == null) {
+                bad.append("page ")
+                    .append(r.mInputs.length == 0 ? "without a world" : r.mInputs[0].getDisplayName())
+                    .append(' ');
+                continue;
+            }
+            for (ItemStack s : r.mOutputs) {
+                ores++;
+                if (!has(table, s)) bad.append(s.getDisplayName())
+                    .append(" not in ")
+                    .append(table.dimName)
+                    .append(' ');
+            }
+        }
+        for (VoidTables.OreTable t : used) want += t.stacks.size();
+        c.check(
+            "every NEI Void Ores page is a world where the machines use that table",
+            bad.length() == 0 && pages > 0 && ores == want,
+            pages + " pages, " + ores + "/" + want + " ores, " + used.size() + " worlds " + bad);
+    }
+
+    /** In the End: GT's Void Miner table for the End, never the ores of the outer End's asteroids. */
+    private static void endTable(Check c) {
+        VoidTables.OreTable t = VoidTables.oreTable(
+            MinecraftServer.getServer()
+                .worldServerForDimension(1));
+        int gt = 0, missing = 0;
+        for (Map<String, VoidMinerUtility.DropMap> maps : Arrays
+            .asList(VoidMinerUtility.dropMapsByDimName, VoidMinerUtility.extraDropsByDimName)) {
+            VoidMinerUtility.DropMap map = maps.get("The End");
+            if (map == null) continue;
+            for (GTUtility.ItemId id : map.getInternalMap()
+                .keySet()) {
+                gt++;
+                if (t == null || !has(t, VoidTables.rawOre(id.getItemStack()))) missing++;
+            }
+        }
+        // two of GT's ores can give the same Raw Ore, so the table may be the shorter one
+        c.check(
+            "the End's ore table = GT's Void Miner table for the End",
+            t != null && "The End".equals(t.dimName) && gt > 0 && missing == 0 && t.stacks.size() <= gt,
+            (t == null ? "no table" : t.dimName + ", " + t.stacks.size() + " ores") + ", GT "
+                + gt
+                + ", missing "
+                + missing);
+    }
+
+    /** Every fluid list in NEI is the one the Void Pump reads in some world, at the voltage NEI shows. */
+    private static void fluidPages(Check c) {
+        StringBuilder bad = new StringBuilder();
+        int lists = 0;
+        for (Map.Entry<String, GTUODimension> e : VoidTables.uoDimensions()
+            .entrySet()) {
+            GTUODimension dim = e.getValue();
+            if (VoidTables.pumpFluids(dim)
+                .isEmpty()) continue; // no page
+            lists++;
+            int shown = Math
+                .max(MTEVoidPump.MIN_VOLTAGE, VoidTables.arrivalVoltage(VoidTables.rocketTierOfUO(e.getKey(), dim)));
+            boolean found = false;
+            StringBuilder seen = new StringBuilder();
+            for (Integer id : DimensionManager.getStaticDimensionIDs()) {
+                if (!dim.Dimension.equals(String.valueOf(id)) && !providerClass(id).contains(dim.Dimension)) continue;
+                WorldServer w = MinecraftServer.getServer()
+                    .worldServerForDimension(id);
+                boolean same = w != null && VoidTables.uoDimension(w) == dim;
+                if (same && MTEVoidPump.requiredVoltage(w) == shown) {
+                    found = true;
+                    break;
+                }
+                seen.append(id)
+                    .append(same ? " needs " + GTValues.VN[MTEVoidPump.requiredVoltage(w)] : " has another list")
+                    .append(' ');
+            }
+            if (!found) bad.append(e.getKey())
+                .append(" (NEI ")
+                .append(GTValues.VN[shown])
+                .append("; ")
+                .append(seen)
+                .append(") ");
+        }
+        c.check(
+            "every NEI Void Fluids page is a world where the pump finds that list, at that voltage",
+            bad.length() == 0 && lists > 0,
+            lists + " lists " + bad);
+    }
+
+    private static boolean has(VoidTables.OreTable t, ItemStack s) {
+        for (ItemStack o : t.stacks) if (GTUtility.areStacksEqual(o, s)) return true;
+        return false;
+    }
+
+    /** A world by the name GT knows it by: its Galacticraft body or its provider's own name. */
+    private static WorldServer worldNamed(String name) {
+        WorldServer body = world(name);
+        if (body != null) return body;
+        for (Integer id : DimensionManager.getStaticDimensionIDs()) {
+            try {
+                if (name.equals(
+                    DimensionManager.createProviderFor(id)
+                        .getDimensionName()))
+                    return MinecraftServer.getServer()
+                        .worldServerForDimension(id);
+            } catch (RuntimeException ignored) {} // a provider that needs its world
+        }
+        return null;
+    }
+
+    private static String providerClass(int id) {
+        try {
+            return DimensionManager.createProviderFor(id)
+                .getClass()
+                .getName();
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
     // ---------------------------------------------------------------- Io: IV Excavator yes, EV Extractor no
 
     private static void excavatorOnIo(WorldServer io, Check c) {
@@ -113,30 +262,11 @@ public final class VoidSelfTest {
         ChunkCoordinates s = io.getSpawnPoint();
         int x = s.posX + 40, y = 100, z = s.posZ + 40;
         EntityPlayer p = FakePlayerFactory.get(io, new GameProfile(null, "[SkyVoidTest]"));
-        for (int dx = -2; dx <= 8; dx++)
-            for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 3; dz++) io.setBlockToAir(x + dx, y + dy, z + dz);
+        clear(io, x, y, z, 8);
 
-        IGregTechTileEntity xc = place(io, p, SkyVoid.excavator, x, y, z);
-        MTEVoidExcavator exc = (MTEVoidExcavator) xc.getMetaTileEntity();
-        exc.construct(SkyVoid.excavator, false);
-        IGregTechTileEntity xe = place(io, p, ItemList.Hatch_Energy_IV.get(1L), x, y + 1, z);
-        IGregTechTileEntity xo = place(io, p, ItemList.Hatch_Output_Bus_IV.get(1L), x, y - 1, z);
-        IGregTechTileEntity xm = place(io, p, ItemList.Hatch_Maintenance.get(1L), x + 1, y, z);
-        int dug = 0, raw = 0;
-        for (int t = 0; t < 900 && dug == 0; t++) {
-            xe.increaseStoredEnergyUnits(16384, true);
-            exc.mWrench = exc.mScrewdriver = exc.mSoftMallet = exc.mHardHammer = exc.mSolderingTool = exc.mCrowbar = true;
-            exc.getBaseMetaTileEntity()
-                .enableWorking();
-            tick(xc, xe, xo, xm);
-            for (int i = 0; i < xo.getSizeInventory(); i++) {
-                ItemStack o = xo.getStackInSlot(i);
-                if (o == null) continue;
-                dug += o.stackSize;
-                if (table != null)
-                    for (ItemStack e : table.stacks) if (GTUtility.areStacksEqual(o, e)) raw += o.stackSize;
-            }
-        }
+        Rig rig = new Rig(io, p, x, y, z);
+        MTEVoidExcavator exc = rig.exc;
+        int dug = rig.dig(), raw = rig.countOf(table);
         c.check(
             "IV Void Excavator on Io digs " + MTEVoidExcavator.ORES_PER_CYCLE + " of Io's Raw Ores",
             exc.mMachine && dug == MTEVoidExcavator.ORES_PER_CYCLE && raw == dug,
@@ -149,15 +279,13 @@ public final class VoidSelfTest {
 
         // a LuV energy hatch overclocks it like GT's Ore Drilling Plant: half the time, 4x the EU/t
         io.setBlockToAir(x, y + 1, z);
-        xe = place(io, p, ItemList.Hatch_Energy_LuV.get(1L), x, y + 1, z);
-        exc.checkStructure(true, xc); // the block update that does this in a world comes later than our ticks
+        rig.energy = place(io, p, ItemList.Hatch_Energy_LuV.get(1L), x, y + 1, z);
+        exc.checkStructure(true, rig.controller); // the block update that does this in a world comes later than our
+                                                  // ticks
         exc.mProgresstime = exc.mMaxProgresstime = 0;
         for (int t = 0; t < 900 && exc.mEUt != -GTValues.VP[6]; t++) {
-            xe.increaseStoredEnergyUnits(65536, true);
-            for (int i = 0; i < xo.getSizeInventory(); i++) xo.setInventorySlotContents(i, null);
-            exc.getBaseMetaTileEntity()
-                .enableWorking();
-            tick(xc, xe, xo, xm);
+            rig.emptyBus();
+            rig.tick(65536);
         }
         int[] zpm = MTEVoidExcavator.overclock(7), top = MTEVoidExcavator.overclock(14);
         c.check(
@@ -193,42 +321,72 @@ public final class VoidSelfTest {
         VoidTables.OreTable table = VoidTables.oreTable(w);
         ChunkCoordinates s = w.getSpawnPoint();
         int x = s.posX + 40, y = 100, z = s.posZ + 40;
-        EntityPlayer p = FakePlayerFactory.get(w, new GameProfile(null, "[SkyVoidTest]"));
-        for (int dx = -2; dx <= 3; dx++)
-            for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 3; dz++) w.setBlockToAir(x + dx, y + dy, z + dz);
-        IGregTechTileEntity xc = place(w, p, SkyVoid.excavator, x, y, z);
-        MTEVoidExcavator exc = (MTEVoidExcavator) xc.getMetaTileEntity();
-        exc.construct(SkyVoid.excavator, false);
-        IGregTechTileEntity xe = place(w, p, ItemList.Hatch_Energy_IV.get(1L), x, y + 1, z);
-        IGregTechTileEntity xo = place(w, p, ItemList.Hatch_Output_Bus_IV.get(1L), x, y - 1, z);
-        IGregTechTileEntity xm = place(w, p, ItemList.Hatch_Maintenance.get(1L), x + 1, y, z);
-        int dug = 0, raw = 0;
-        for (int t = 0; t < 900 && dug == 0; t++) {
-            xe.increaseStoredEnergyUnits(16384, true);
-            exc.mWrench = exc.mScrewdriver = exc.mSoftMallet = exc.mHardHammer = exc.mSolderingTool = exc.mCrowbar = true;
-            exc.getBaseMetaTileEntity()
-                .enableWorking();
-            tick(xc, xe, xo, xm);
-            for (int i = 0; i < xo.getSizeInventory(); i++) {
-                ItemStack o = xo.getStackInSlot(i);
-                if (o == null) continue;
-                dug += o.stackSize;
-                if (table != null)
-                    for (ItemStack e : table.stacks) if (GTUtility.areStacksEqual(o, e)) raw += o.stackSize;
-            }
-        }
+        clear(w, x, y, z, 3);
+        Rig rig = new Rig(w, FakePlayerFactory.get(w, new GameProfile(null, "[SkyVoidTest]")), x, y, z);
+        int dug = rig.dig(), raw = rig.countOf(table);
         c.check(
             "Void Excavator in " + label + " digs its Raw Ores",
-            table != null && exc.mMachine && dug == MTEVoidExcavator.ORES_PER_CYCLE && raw == dug,
+            table != null && rig.exc.mMachine && dug == MTEVoidExcavator.ORES_PER_CYCLE && raw == dug,
             "table=" + (table == null ? "none" : table.dimName)
                 + " formed="
-                + exc.mMachine
+                + rig.exc.mMachine
                 + " dug="
                 + dug
                 + " raw="
                 + raw);
-        for (int dx = -2; dx <= 3; dx++)
-            for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 3; dz++) w.setBlockToAir(x + dx, y + dy, z + dz);
+        clear(w, x, y, z, 3);
+    }
+
+    /** A Void Excavator with an IV energy hatch, an output bus and a maintenance hatch, ticked by hand. */
+    private static final class Rig {
+
+        final IGregTechTileEntity controller, bus, maintenance;
+        IGregTechTileEntity energy;
+        final MTEVoidExcavator exc;
+
+        Rig(WorldServer w, EntityPlayer p, int x, int y, int z) {
+            controller = place(w, p, SkyVoid.excavator, x, y, z);
+            exc = (MTEVoidExcavator) controller.getMetaTileEntity();
+            exc.construct(SkyVoid.excavator, false);
+            energy = place(w, p, ItemList.Hatch_Energy_IV.get(1L), x, y + 1, z);
+            bus = place(w, p, ItemList.Hatch_Output_Bus_IV.get(1L), x, y - 1, z);
+            maintenance = place(w, p, ItemList.Hatch_Maintenance.get(1L), x + 1, y, z);
+        }
+
+        void tick(long eu) {
+            energy.increaseStoredEnergyUnits(eu, true);
+            exc.mWrench = exc.mScrewdriver = exc.mSoftMallet = exc.mHardHammer = exc.mSolderingTool = exc.mCrowbar = true;
+            controller.enableWorking();
+            for (IGregTechTileEntity te : new IGregTechTileEntity[] { controller, energy, bus, maintenance })
+                ((TileEntity) te).updateEntity();
+        }
+
+        /** Runs until something is in the output bus; how many items that is. */
+        int dig() {
+            int dug = 0;
+            for (int t = 0; t < 900 && dug == 0; t++) {
+                tick(16384);
+                for (int i = 0; i < bus.getSizeInventory(); i++) {
+                    ItemStack o = bus.getStackInSlot(i);
+                    if (o != null) dug += o.stackSize;
+                }
+            }
+            return dug;
+        }
+
+        /** Items in the output bus that are in the table. */
+        int countOf(VoidTables.OreTable table) {
+            int n = 0;
+            if (table != null) for (int i = 0; i < bus.getSizeInventory(); i++) {
+                ItemStack o = bus.getStackInSlot(i);
+                if (o != null) for (ItemStack e : table.stacks) if (GTUtility.areStacksEqual(o, e)) n += o.stackSize;
+            }
+            return n;
+        }
+
+        void emptyBus() {
+            for (int i = 0; i < bus.getSizeInventory(); i++) bus.setInventorySlotContents(i, null);
+        }
     }
 
     // ---------------------------------------------------------------- T5 ours at LuV, T6: GT's Void Miner
@@ -343,7 +501,8 @@ public final class VoidSelfTest {
         return te;
     }
 
-    private static void tick(IGregTechTileEntity... tes) {
-        for (IGregTechTileEntity te : tes) ((net.minecraft.tileentity.TileEntity) te).updateEntity();
+    private static void clear(WorldServer w, int x, int y, int z, int east) {
+        for (int dx = -2; dx <= east; dx++)
+            for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 3; dz++) w.setBlockToAir(x + dx, y + dy, z + dz);
     }
 }

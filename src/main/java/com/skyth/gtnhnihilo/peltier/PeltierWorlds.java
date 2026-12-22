@@ -2,9 +2,12 @@ package com.skyth.gtnhnihilo.peltier;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.world.biome.BiomeGenBase;
 
 import com.skyth.gtnhnihilo.recipe.Stacks;
 
@@ -40,7 +43,7 @@ public final class PeltierWorlds {
     }
 
     /** GT's NEI world icon for each planet. */
-    private static final java.util.Map<String, String> ICONS = new java.util.HashMap<>();
+    private static final Map<String, String> ICONS = new HashMap<>();
     static {
         String[] pairs = { "Venus", "Ve", "Io", "Io", "Mercury", "Me", "Horus", "Ho", "Vega B", "VB", "α Centauri Bb",
             "CB", "Seth", "Se", "Mehen Belt", "MB", "Mars", "Ma", "Asteroids", "As", "Phobos", "Ph", "Deimos", "De",
@@ -65,20 +68,16 @@ public final class PeltierWorlds {
         return p.dimName == null ? "Overworld" : p.dimName;
     }
 
-    private static int biome(net.minecraft.world.biome.BiomeGenBase b) {
-        return PeltierHeat.biome(b);
-    }
-
     public static List<Place> all() {
         if (all != null) return all;
         List<Place> l = new ArrayList<>();
-        world(l, "Nether", "Nether", biome(net.minecraft.world.biome.BiomeGenBase.hell), "Ne");
-        world(l, "The End", "The End", biome(net.minecraft.world.biome.BiomeGenBase.sky), "ED");
+        world(l, "Nether", "Nether", PeltierHeat.biome(BiomeGenBase.hell), "Ne");
+        world(l, "The End", "The End", PeltierHeat.biome(BiomeGenBase.sky), "ED");
         // planets: the heats set in the config (peltier.heatOverrides)
-        for (java.util.Map.Entry<String, Integer> e : PeltierHeat.overrides()
+        for (Map.Entry<String, Integer> e : PeltierHeat.overrides()
             .entrySet()) world(l, e.getKey(), e.getKey(), e.getValue(), ICONS.getOrDefault(e.getKey(), "Ow"));
         for (int m = 0; m < BlockBiomeDisplay.NAMES.length; m++) {
-            net.minecraft.world.biome.BiomeGenBase b = BlockBiomeDisplay.biome(m);
+            BiomeGenBase b = BlockBiomeDisplay.biome(m);
             l.add(new Place(b.biomeName, null, PeltierHeat.biome(b), null, m));
         }
         // hottest first; a biome after a world of the same heat

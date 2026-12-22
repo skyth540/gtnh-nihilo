@@ -12,14 +12,11 @@ item_ids:
 
 <ItemImage id="gtnhnihilo:biome_catalyst:2" scale="2" />
 
-Turns the shrine's chunk into Cold Taiga on the [Biome Shrine](../biome_shrine.md).
+Turns a [Biome Shrine](../biome_shrine.md)'s chunk into Cold Taiga.
 
-Ring: <ItemImage id="minecraft:snow" /> Snow Block and <ItemImage id="minecraft:leaves:1" /> Spruce Leaves, half of each, in any order.
+Ring: <ItemImage id="minecraft:snow" /> Snow Block and <ItemImage id="minecraft:leaves:1" /> Spruce Leaves, 8 of each, in any order.
 
 <GameScene interactive={true} width="260" height="190">
   <ImportStructure src="/assets/scenes/catalyst_cold_taiga_1.snbt" />
   <ImportPonder src="/assets/scenes/catalyst_cold_taiga_1.json" loop="true" />
 </GameScene>
-
-8 catalysts and a 5x5 ring: 8 of each block. Changes the shrine's chunk.
-

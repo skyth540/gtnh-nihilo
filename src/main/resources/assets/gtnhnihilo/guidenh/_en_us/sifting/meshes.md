@@ -20,23 +20,20 @@ bindings:
   <ItemImage id="gtnhnihilo:mesh:3" scale="2" />
 </Row>
 
-The mesh in a sluice decides three things:
+A better mesh finds more kinds of drops, finds them more often and washes faster. Meshes never wear out.
 
-1. **What can be found.** Every drop has a lowest mesh. With a coarser mesh it never shows up.
-2. **How often.** A Flint Mesh finds a String drop 5% more often. A Bronze Mesh finds a String drop 15% more often and a Flint drop 10% more often.
-3. **How fast.** Flint washes 1.25 times as fast as String. Bronze washes 1.75 times as fast.
-
-Meshes never wear out. String and Flint fit the Wooden Sluice; Bronze needs the Bronze Sluice.
+| Mesh | Speed | String drops | Flint drops |
+| --- | --- | --- | --- |
+| String | x1 | x1 | none |
+| Flint | x1.25 | x1.05 | x1 |
+| Bronze (Bronze Sluice only) | x1.75 | x1.15 | x1.1 |
 
 ## Which mesh finds which ore
 
 | Mesh | Ores |
 | --- | --- |
-| String | Coal, copper, brown limonite, salt |
-| Flint | Iron, magnetite, gold, redstone, glowstone, nether quartz |
-| Bronze | Tin, cassiterite, diamond |
+| String | <ItemImage id="gregtech:gt.metaitem.03:5535" /> <ItemImage id="gregtech:gt.metaitem.03:5538" /> <ItemImage id="gregtech:gt.metaitem.03:5035" /> <ItemImage id="gregtech:gt.metaitem.03:5855" /> <ItemImage id="gregtech:gt.metaitem.03:5871" /> <ItemImage id="gregtech:gt.metaitem.03:5930" /> <ItemImage id="gregtech:gt.metaitem.03:5530" /> <ItemImage id="gregtech:gt.metaitem.03:5937" /> |
+| Flint | <ItemImage id="gregtech:gt.metaitem.03:5032" /> <ItemImage id="gregtech:gt.metaitem.03:5870" /> <ItemImage id="gregtech:gt.metaitem.03:5917" /> <ItemImage id="gregtech:gt.metaitem.03:5931" /> <ItemImage id="gregtech:gt.metaitem.03:5086" /> <ItemImage id="gregtech:gt.metaitem.03:5810" /> <ItemImage id="gregtech:gt.metaitem.03:5817" /> <ItemImage id="gregtech:gt.metaitem.03:5944" /> <ItemImage id="gregtech:gt.metaitem.03:5522" /> <ItemImage id="gregtech:gt.metaitem.03:5022" /> <ItemImage id="gregtech:gt.metaitem.03:5839" /> |
+| Bronze | <ItemImage id="gregtech:gt.metaitem.03:5057" /> <ItemImage id="gregtech:gt.metaitem.03:5824" /> <ItemImage id="gregtech:gt.metaitem.03:5500" /> |
 
-Small ores need one mesh less than their vein ore. Every other ore comes from GregTech's Sifter from LV: see [Sifter Veins](sifter_veins.md).
-
-Steel and finer meshes are no longer made. One you already have works as a Bronze Mesh.
-
+Iron, gold, redstone and tin also wash out one mesh earlier as purified crushed ore. Every other ore comes from GregTech's Sifter from LV: see [Sifter Veins](sifter_veins.md).

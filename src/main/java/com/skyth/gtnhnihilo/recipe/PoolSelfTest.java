@@ -1,27 +1,39 @@
 package com.skyth.gtnhnihilo.recipe;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.CraftingManager;
+import net.minecraft.item.crafting.IRecipe;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.skyth.gtnhnihilo.Check;
+import com.skyth.gtnhnihilo.content.BlockCrushed;
 import com.skyth.gtnhnihilo.content.ItemMesh;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.TileBarrel;
+import com.skyth.gtnhnihilo.voidmine.VoidTables;
 
+import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 
 public final class PoolSelfTest {
-
-    public interface Check {
-
-        void check(String name, boolean ok, String detail);
-    }
 
     private PoolSelfTest() {}
 
@@ -42,25 +54,20 @@ public final class PoolSelfTest {
     private static int dropSet(WorldServer w, int x, int y, int z, int boneMeal) {
         for (InWaterCrafting.Ingredient in : InWaterCrafting.RECLAMATION) {
             ItemStack s = in.display.copy();
-            if (s.getItem() == net.minecraft.init.Items.dye) s.stackSize = boneMeal;
-            net.minecraft.entity.item.EntityItem e = new net.minecraft.entity.item.EntityItem(
-                w,
-                x + 0.5,
-                y + 0.3,
-                z + 0.5,
-                s);
+            if (s.getItem() == Items.dye) s.stackSize = boneMeal;
+            EntityItem e = new EntityItem(w, x + 0.5, y + 0.3, z + 0.5, s);
             e.motionX = e.motionY = e.motionZ = 0;
             w.spawnEntityInWorld(e);
         }
         return InWaterCrafting.craftAll(w);
     }
 
-    private static int count(WorldServer w, int x, int y, int z, net.minecraft.item.Item item) {
+    private static int count(WorldServer w, int x, int y, int z, Item item) {
         int n = 0;
         for (Object o : w.getEntitiesWithinAABB(
-            net.minecraft.entity.item.EntityItem.class,
-            net.minecraft.util.AxisAlignedBB.getBoundingBox(x - 2, y - 2, z - 2, x + 3, y + 3, z + 3))) {
-            net.minecraft.entity.item.EntityItem e = (net.minecraft.entity.item.EntityItem) o;
+            EntityItem.class,
+            AxisAlignedBB.getBoundingBox(x - 2, y - 2, z - 2, x + 3, y + 3, z + 3))) {
+            EntityItem e = (EntityItem) o;
             if (!e.isDead && e.getEntityItem()
                 .getItem() == item) n += e.getEntityItem().stackSize;
         }
@@ -69,9 +76,8 @@ public final class PoolSelfTest {
 
     private static void clearItems(WorldServer w, int x, int y, int z) {
         for (Object o : w.getEntitiesWithinAABB(
-            net.minecraft.entity.item.EntityItem.class,
-            net.minecraft.util.AxisAlignedBB.getBoundingBox(x - 2, y - 2, z - 2, x + 3, y + 3, z + 3)))
-            ((net.minecraft.entity.Entity) o).setDead();
+            EntityItem.class,
+            AxisAlignedBB.getBoundingBox(x - 2, y - 2, z - 2, x + 3, y + 3, z + 3))) ((Entity) o).setDead();
     }
 
     public static void run(WorldServer w, EntityPlayer p, int x, int y, int z, Check c) {
@@ -91,10 +97,7 @@ public final class PoolSelfTest {
             has(sand, "ore:rawOreCassiteriteSand", ItemMesh.STRING)
                 && !has(sand, "ore:rawOreOilsands", ItemMesh.BRONZE),
             "");
-        ItemStack crushedNether = new ItemStack(
-            SkyContent.crushed,
-            1,
-            com.skyth.gtnhnihilo.content.BlockCrushed.NETHERRACK);
+        ItemStack crushedNether = new ItemStack(SkyContent.crushed, 1, BlockCrushed.NETHERRACK);
         c.check(
             "netherrack pool: glowstone, nether quartz and sulfur; cobalt and ardite from the Sifter as GT raw ores",
             has(nether, "minecraft:glowstone_dust", ItemMesh.FLINT)
@@ -116,12 +119,11 @@ public final class PoolSelfTest {
         StringBuilder notBlock = new StringBuilder(), oreBlocks = new StringBuilder();
         int keptModOres = 0;
         for (DropTable t : SieveRegistry.all()) {
-            for (ItemStack in : t.getInputs())
-                if (!(in.getItem() instanceof net.minecraft.item.ItemBlock)) notBlock.append(t.id)
-                    .append(' ');
+            for (ItemStack in : t.getInputs()) if (!(in.getItem() instanceof ItemBlock)) notBlock.append(t.id)
+                .append(' ');
             for (DropTable.Drop d : t.getDrops()) {
                 if (!SieveRegistry.isOreBlock(d.stack)) continue;
-                ItemStack raw = com.skyth.gtnhnihilo.voidmine.VoidTables.rawOre(d.stack);
+                ItemStack raw = VoidTables.rawOre(d.stack);
                 if (raw != null && !Stacks.matches(d.stack, raw)) oreBlocks.append(t.id)
                     .append(':')
                     .append(d.stack.getDisplayName())
@@ -134,9 +136,8 @@ public final class PoolSelfTest {
             "no sluice pool gives an ore block GT has a raw ore for",
             oreBlocks.length() == 0,
             oreBlocks + "(" + keptModOres + " mod ores without a GT form kept)");
-        DropTable crushedRack = SieveRegistry.find(
-            new ItemStack(SkyContent.crushed, 1, com.skyth.gtnhnihilo.content.BlockCrushed.NETHERRACK),
-            FluidRegistry.LAVA);
+        DropTable crushedRack = SieveRegistry
+            .find(new ItemStack(SkyContent.crushed, 1, BlockCrushed.NETHERRACK), FluidRegistry.LAVA);
         c.check(
             "crushed netherrack washes with lava; plain netherrack and end stone dust don't",
             crushedRack == nether && SieveRegistry.find(new ItemStack(Blocks.netherrack)) == null
@@ -158,10 +159,10 @@ public final class PoolSelfTest {
         c.check("sluice: every drop found with a Bronze Mesh or coarser", dead.length() == 0, dead.toString());
 
         // every Sifter recipe (GT's and ours) is unique by input + circuit, and fits the Sifter's 9 outputs
-        java.util.Map<String, String> seen = new java.util.HashMap<>();
+        Map<String, String> seen = new HashMap<>();
         StringBuilder clash = new StringBuilder();
         int tooMany = 0;
-        for (gregtech.api.util.GTRecipe r : gregtech.api.recipe.RecipeMaps.sifterRecipes.getAllRecipes()) {
+        for (GTRecipe r : RecipeMaps.sifterRecipes.getAllRecipes()) {
             if (r.mOutputs.length > 9) tooMany++;
             StringBuilder key = new StringBuilder();
             for (ItemStack in : r.mInputs) if (in != null) key.append(Item.getIdFromItem(in.getItem()))
@@ -183,10 +184,7 @@ public final class PoolSelfTest {
             "Sifter: no two recipes share input and circuit; none has more than 9 outputs",
             clash.length() == 0 && tooMany == 0,
             seen.size() + " recipes, " + tooMany + " too many outputs; " + clash);
-        ItemStack crushedEnd = new ItemStack(
-            SkyContent.crushed,
-            1,
-            com.skyth.gtnhnihilo.content.BlockCrushed.END_STONE);
+        ItemStack crushedEnd = new ItemStack(SkyContent.crushed, 1, BlockCrushed.END_STONE);
         SifterVeins.Row powder = SifterSelfTest.sifts(crushedEnd, "HardcoreEnderExpansion:end_powder"),
             flower = SifterSelfTest.sifts(crushedEnd, "HardcoreEnderExpansion:death_flower");
         int endVeins = 0;
@@ -210,12 +208,12 @@ public final class PoolSelfTest {
                 }
         }
         c.check("barrel: marble, basalt, both granites and limestone have a barrel recipe", stones == 5, stones + "/5");
-        java.util.Set<String> planetStones = new java.util.HashSet<>();
+        Set<String> planetStones = new HashSet<>();
         int moonTier = 0, marsTier = 0;
         for (SifterVeins.Row r : SifterVeins.ROWS) {
             ItemStack in = r.recipe.mInputs[0];
             if (in.getItem() != Item.getItemFromBlock(SkyContent.crushed)
-                || in.getItemDamage() <= com.skyth.gtnhnihilo.content.BlockCrushed.END_STONE) continue;
+                || in.getItemDamage() <= BlockCrushed.END_STONE) continue;
             planetStones.add(r.medium);
             if (in.getItemDamage() == 2 && r.vein != null) moonTier = r.tier;
             if (in.getItemDamage() == 3 && r.vein != null) marsTier = r.tier;
@@ -226,16 +224,12 @@ public final class PoolSelfTest {
             planetStones.size() + " planet stones, Moon tier " + moonTier + ", Mars tier " + marsTier);
 
         // nothing GTNH already hands out (vending, lootbags, villagers, CropsNH, assembler) or gives later
-        List<String> stock = new java.util.ArrayList<>();
+        List<String> stock = new ArrayList<>();
         for (String spec : STOCK_SOURCED) {
             if (!Stacks.exists(spec)) continue;
             ItemStack want = Stacks.resolve(spec, 1);
-            List<ReclamationPool.Entry> pool = new java.util.ArrayList<>(ReclamationPool.entries());
-            pool.addAll(ReclamationPool.twilightEntries());
-            pool.addAll(ReclamationPool.netherEntries());
-            for (ReclamationPool.SoilPool sp : ReclamationPool.soilPools()) pool.addAll(sp.entries);
-            for (ReclamationPool.PlanetPool pp : ReclamationPool.planetPools()) pool.addAll(pp.entries());
-            for (ReclamationPool.Entry e : pool) if (Stacks.matches(want, e.stack)) stock.add("bone meal: " + spec);
+            for (ReclamationPool.Pool pool : ReclamationPool.all()) for (ReclamationPool.Entry e : pool.entries())
+                if (Stacks.matches(want, e.stack)) stock.add("bone meal: " + spec);
             for (DropTable t : SieveRegistry.all())
                 for (DropTable.Drop d : t.getDrops()) if (Stacks.matches(want, d.stack)) stock.add(t.id + ": " + spec);
         }
@@ -253,13 +247,13 @@ public final class PoolSelfTest {
             !rubber && !spruce && !garden,
             rubber + " " + spruce + " " + garden);
         // nothing in the pools that a crafting table makes
-        List<String> crafted = new java.util.ArrayList<>();
-        List<ReclamationPool.Entry> all = new java.util.ArrayList<>(ReclamationPool.entries());
-        all.addAll(ReclamationPool.twilightEntries());
+        List<String> crafted = new ArrayList<>();
+        List<ReclamationPool.Entry> all = new ArrayList<>(ReclamationPool.entries());
+        all.addAll(ReclamationPool.TWILIGHT.entries());
         all.addAll(ReclamationPool.netherEntries());
-        for (Object o : net.minecraft.item.crafting.CraftingManager.getInstance()
+        for (Object o : CraftingManager.getInstance()
             .getRecipeList()) {
-            ItemStack out = ((net.minecraft.item.crafting.IRecipe) o).getRecipeOutput();
+            ItemStack out = ((IRecipe) o).getRecipeOutput();
             if (out == null || out.getItem() == null) continue;
             for (ReclamationPool.Entry e : all)
                 // coconut sapling: needs a coconut; Rose Bush: six Et Futurum roses
@@ -269,29 +263,28 @@ public final class PoolSelfTest {
         }
         {
             // every GTNH Nihilo recipe with a tool in it also has an Assembler recipe
-            List<String> missing = new java.util.ArrayList<>();
-            for (Object o : net.minecraft.item.crafting.CraftingManager.getInstance()
+            List<String> missing = new ArrayList<>();
+            for (Object o : CraftingManager.getInstance()
                 .getRecipeList()) {
-                ItemStack out = ((net.minecraft.item.crafting.IRecipe) o).getRecipeOutput();
+                ItemStack out = ((IRecipe) o).getRecipeOutput();
                 if (out == null || out.getItem() == null
                     || !String.valueOf(Item.itemRegistry.getNameForObject(out.getItem()))
                         .startsWith("gtnhnihilo:")
-                    || !ingredients(o).contains("craftingTool") && !hasTool(o)) continue;
+                    || !hasTool(o)) continue;
                 boolean found = false;
-                for (gregtech.api.util.GTRecipe r : gregtech.api.recipe.RecipeMaps.assemblerRecipes.getAllRecipes())
-                    for (ItemStack ro : r.mOutputs)
-                        found |= ro != null && gregtech.api.util.GTUtility.areStacksEqual(ro, out);
+                for (GTRecipe r : RecipeMaps.assemblerRecipes.getAllRecipes())
+                    for (ItemStack ro : r.mOutputs) found |= ro != null && GTUtility.areStacksEqual(ro, out);
                 if (!found) missing.add(out.getDisplayName());
             }
             c.check(
                 "tool crafting recipes have an Assembler recipe",
                 missing.isEmpty(),
-                com.skyth.gtnhnihilo.recipe.ToolAssembly.ADDED.size() + " added; missing " + missing);
+                ToolAssembly.ADDED.size() + " added; missing " + missing);
             // a bucket in a grid recipe is an ingredient: no Assembler copy without the fluid
-            List<String> dry = new java.util.ArrayList<>();
-            for (gregtech.api.util.GTRecipe r : gregtech.api.recipe.RecipeMaps.assemblerRecipes.getAllRecipes())
+            List<String> dry = new ArrayList<>();
+            for (GTRecipe r : RecipeMaps.assemblerRecipes.getAllRecipes())
                 for (ItemStack ro : r.mOutputs) if (ro != null && ro.getItem() != null
-                    && (ro.getItem() == Item.getItemFromBlock(com.skyth.gtnhnihilo.content.SkyContent.cobbleGen))
+                    && (ro.getItem() == Item.getItemFromBlock(SkyContent.cobbleGen))
                     && (r.mFluidInputs == null || r.mFluidInputs.length == 0)) dry.add(ro.getDisplayName());
             c.check("no Assembler copy of a grid recipe leaves out its buckets", dry.isEmpty(), dry.toString());
         }
@@ -304,6 +297,10 @@ public final class PoolSelfTest {
             planetEntries >= 6,
             planetEntries + " entries");
         inWater(w, x + 8, y, z, c);
+        c.check(
+            "item specs: one with a broken meta is skipped, not a crash",
+            !Stacks.exists("minecraft:flint@x") && Stacks.exists("minecraft:flint@0"),
+            "");
 
         // Stone Barrel: lava + sand -> soul sand
         w.setBlock(x, y, z, SkyContent.barrel, 1, 3);
@@ -321,7 +318,7 @@ public final class PoolSelfTest {
         w.setBlock(x, y, z + 2, SkyContent.barrel, 1, 3);
         TileBarrel mb = (TileBarrel) w.getTileEntity(x, y, z + 2);
         mb.fill(null, new FluidStack(FluidRegistry.LAVA, 1000), true);
-        boolean tookMeal = mb.insert(new ItemStack(net.minecraft.init.Items.dye, 1, 15), false);
+        boolean tookMeal = mb.insert(new ItemStack(Items.dye, 1, 15), false);
         for (int t = 0; t < 210; t++) mb.updateEntity();
         c.check(
             "stone barrel: lava + bone meal -> 4 marble",
@@ -369,15 +366,10 @@ public final class PoolSelfTest {
     }
 
     private static String ingredients(Object r) {
-        Object[] in = r instanceof net.minecraft.item.crafting.ShapedRecipes sr ? sr.recipeItems
-            : r instanceof net.minecraft.item.crafting.ShapelessRecipes sl ? sl.recipeItems.toArray()
-                : r instanceof net.minecraftforge.oredict.ShapedOreRecipe so ? so.getInput()
-                    : r instanceof net.minecraftforge.oredict.ShapelessOreRecipe slo ? slo.getInput()
-                        .toArray() : new Object[0];
         StringBuilder b = new StringBuilder(
             r.getClass()
                 .getSimpleName() + "[");
-        for (Object x : in) {
+        for (Object x : Tools.ingredients(r)) {
             if (x instanceof ItemStack st) b.append(Item.itemRegistry.getNameForObject(st.getItem()))
                 .append('@')
                 .append(st.getItemDamage());
@@ -391,15 +383,7 @@ public final class PoolSelfTest {
     }
 
     private static boolean hasTool(Object r) {
-        Object[] in = r instanceof net.minecraft.item.crafting.ShapedRecipes sr ? sr.recipeItems
-            : r instanceof net.minecraft.item.crafting.ShapelessRecipes sl ? sl.recipeItems.toArray()
-                : r instanceof net.minecraftforge.oredict.ShapedOreRecipe so ? so.getInput()
-                    : r instanceof net.minecraftforge.oredict.ShapelessOreRecipe slo ? slo.getInput()
-                        .toArray() : new Object[0];
-        for (Object x : in) {
-            if (x instanceof ItemStack s && Tools.isTool(s)) return true;
-            if (x instanceof List<?>l) for (Object o : l) if (o instanceof ItemStack s && Tools.isTool(s)) return true;
-        }
+        for (Object x : Tools.ingredients(r)) if (Tools.isToolIngredient(x)) return true;
         return false;
     }
 

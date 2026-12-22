@@ -1,8 +1,10 @@
 package com.skyth.gtnhnihilo.mixins.late;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.joml.Vector2i;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,7 +29,7 @@ public abstract class MixinGuiMultiblockHandler_PeltierCalculator {
     @Shadow
     protected IConstructable renderingController;
     @Shadow
-    @org.spongepowered.asm.mixin.Final
+    @Final
     protected ObjectList<BRButton> allButtons;
     @Shadow
     protected Vector2i relativeMousePos;
@@ -66,7 +68,7 @@ public abstract class MixinGuiMultiblockHandler_PeltierCalculator {
             return;
         }
         if (mine.isEmpty()) return;
-        List<String> l = new java.util.ArrayList<>(cir.getReturnValue());
+        List<String> l = new ArrayList<>(cir.getReturnValue());
         l.addAll(mine);
         cir.setReturnValue(l);
     }

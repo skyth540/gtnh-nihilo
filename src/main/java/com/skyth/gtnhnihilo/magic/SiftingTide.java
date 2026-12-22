@@ -1,10 +1,12 @@
 package com.skyth.gtnhnihilo.magic;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.WeakHashMap;
 
 import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
@@ -31,7 +33,7 @@ public final class SiftingTide {
     /** Chance a finished block gets the extra roll (LP is paid only when it does). */
     public static final float ROLL_CHANCE = 0.25f;
     /** Draws the roll chance; null = the world's random. The self-test sets its own. */
-    static java.util.Random chance;
+    static Random chance;
 
     /** Pays for one bonus roll; false = not enough, no roll. */
     @FunctionalInterface
@@ -54,15 +56,22 @@ public final class SiftingTide {
 
     /** Scans every sluice around (cx, cy, cz); returns the bonus rolls made. */
     public static int scan(World w, int cx, int cy, int cz, Payer payer) {
-        int rolls = 0;
-        for (int x = cx - RADIUS; x <= cx + RADIUS; x++) for (int z = cz - RADIUS; z <= cz + RADIUS; z++) {
-            if (!w.blockExists(x, cy, z)) continue;
-            for (int y = Math.max(0, cy - BELOW); y <= Math.min(255, cy + ABOVE); y++) {
-                TileEntity te = w.getTileEntity(x, y, z);
-                if (te instanceof TileSluice s) rolls += watch(s, payer);
-            }
+        List<TileSluice> sluices = new ArrayList<>();
+        int x0 = (cx - RADIUS) >> 4, x1 = (cx + RADIUS) >> 4, z0 = (cz - RADIUS) >> 4, z1 = (cz + RADIUS) >> 4;
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            if (!w.blockExists(x << 4, cy, z << 4)) continue;
+            for (Object te : w.getChunkFromChunkCoords(x, z).chunkTileEntityMap.values())
+                if (te instanceof TileSluice s && !s.isInvalid() && inReach(s, cx, cy, cz)) sluices.add(s);
         }
+        int rolls = 0;
+        for (TileSluice s : sluices) rolls += watch(s, payer);
         return rolls;
+    }
+
+    private static boolean inReach(TileSluice s, int cx, int cy, int cz) {
+        return Math.abs(s.xCoord - cx) <= RADIUS && Math.abs(s.zCoord - cz) <= RADIUS
+            && s.yCoord >= cy - BELOW
+            && s.yCoord <= cy + ABOVE;
     }
 
     /**
@@ -74,9 +83,8 @@ public final class SiftingTide {
         int bonus = 0;
         float step = 1f / s.ticksPerBatch();
         if (o.washing != null && s.contents != o.washing && o.progress >= 1f - step * (INTERVAL + 1)) {
-            DropTable table = SieveRegistry.find(o.washing, o.fluid, s.getWorldObj()); // the Twilight Forest pool in
-                                                                                       // the TF
-            java.util.Random r = chance != null ? chance : s.getWorldObj().rand;
+            DropTable table = SieveRegistry.find(o.washing, o.fluid);
+            Random r = chance != null ? chance : s.getWorldObj().rand;
             for (int k = 0; table != null && o.tier >= 0 && k < o.washing.stackSize; k++) {
                 if (r.nextFloat() >= ROLL_CHANCE) continue;
                 if (!payer.pay()) break;

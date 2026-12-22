@@ -1,17 +1,20 @@
 package com.skyth.gtnhnihilo.steam;
 
-import net.minecraft.block.Block;
+import java.util.Comparator;
+
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraft.world.World;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.skyth.gtnhnihilo.content.SkyContent;
+import com.skyth.gtnhnihilo.recipe.SkyRecipeMaps;
 import com.skyth.gtnhnihilo.recipe.StoneGenTable;
 
 import gregtech.api.GregTechAPI;
-import gregtech.api.casing.Casings;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
@@ -20,7 +23,10 @@ import gregtech.api.gui.modularui.GTUITextures;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBackend;
 import gregtech.api.recipe.RecipeMapBuilder;
+import gregtech.api.recipe.RecipeMetadataKey;
+import gregtech.api.recipe.metadata.SimpleRecipeMetadataKey;
 import gregtech.api.util.GTModHandler;
+import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 
 /**
@@ -44,11 +50,15 @@ public final class SkySteam {
     /** Steam Stone Generator recipes: water + lava (+ glowstone) to cobble, stone, netherrack. */
     public static RecipeMap<RecipeMapBackend> STONE;
 
+    /** Where a Steam Stone Generator recipe works ({@link StoneGenTable.Row#where}); absent = anywhere. */
+    public static final RecipeMetadataKey<String> WHERE = SimpleRecipeMetadataKey
+        .create(String.class, "gtnhnihilo_stone_where");
+
     // Balance. Recipe EU/t is paid in steam, 1 L per EU, times the pressure factor below.
     // Cobble and the Nether's blood netherrack keep their fluids (shown "NC" in NEI, like GT's Boldarnator):
     // the fluids only have to be in the hatches, the stone has to be made in its dimension, and steam is the cost.
     public static final int GEN_TICKS = 16, GEN_EUT = 16;
-    static final String KEPT_NOTE = "Not used up, but the input hatches must hold 8,000 L of each.";
+    private static final String KEPT_NOTE = "Not used up, but the input hatches must hold 8,000 L of each.";
 
     /** How much of each kept fluid the input hatches must hold: a full ULV Input Hatch. */
     public static final int KEPT_FLUID = 8000;
@@ -69,8 +79,8 @@ public final class SkySteam {
             .progressBar(GTUITextures.PROGRESSBAR_ARROW)
             .neiHandlerInfo(b -> b.setDisplayStack(machine(ID_STONE_GENERATOR)))
             .progressBarPos(82, 17)
-            .frontend(com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.StoneFrontend::new)
-            .neiRecipeComparator(java.util.Comparator.comparingInt(SkySteam::circuitOf))
+            .frontend(SkyRecipeMaps.StoneFrontend::new)
+            .neiRecipeComparator(Comparator.comparingInt(SkySteam::circuitOf))
             .build();
         stoneGenerator = new MTESteamStoneGenerator(
             ID_STONE_GENERATOR,
@@ -100,7 +110,7 @@ public final class SkySteam {
 
         FluidStack lava = new FluidStack(FluidRegistry.LAVA, 0);
         FluidStack water = new FluidStack(FluidRegistry.WATER, 0);
-        com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.notes(
+        SkyRecipeMaps.notes(
             GTValues.RA.stdBuilder()
                 .itemInputs(GTUtility.getIntegratedCircuit(1))
                 .fluidInputs(water, lava)
@@ -123,56 +133,31 @@ public final class SkySteam {
             if (r.steamCircuit <= 0 || StoneGenTable.ANY.equals(r.where) || !r.cheap()) continue;
             ItemStack out = r.output();
             if (out == null || r.hotFluid() == null) continue;
-            for (net.minecraftforge.fluids.Fluid c : r.catalystFluids())
-                com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.notes(
-                    GTValues.RA.stdBuilder()
-                        .itemInputs(GTUtility.getIntegratedCircuit(r.steamCircuit))
-                        .fluidInputs(new FluidStack(c, 0), new FluidStack(r.hotFluid(), 0))
-                        .itemOutputs(out)
-                        .duration(GEN_TICKS)
-                        .eut(GEN_EUT)
-                        .metadata(WHERE, r.where)
-                        .addTo(STONE),
-                    KEPT_NOTE);
+            for (Fluid c : r.catalystFluids()) SkyRecipeMaps.notes(
+                GTValues.RA.stdBuilder()
+                    .itemInputs(GTUtility.getIntegratedCircuit(r.steamCircuit))
+                    .fluidInputs(new FluidStack(c, 0), new FluidStack(r.hotFluid(), 0))
+                    .itemOutputs(out)
+                    .duration(GEN_TICKS)
+                    .eut(GEN_EUT)
+                    .metadata(WHERE, r.where)
+                    .addTo(STONE),
+                KEPT_NOTE);
         }
     }
 
     /** NEI order of the Stone Generator's pages: by programmed circuit (ties keep the order they were added in). */
-    private static int circuitOf(gregtech.api.util.GTRecipe r) {
+    private static int circuitOf(GTRecipe r) {
         if (r.mInputs != null) for (ItemStack s : r.mInputs)
             if (s != null && GTUtility.isAnyIntegratedCircuit(s)) return s.getItemDamage();
         return Integer.MAX_VALUE;
     }
 
-    /** Where a Steam Stone Generator recipe works ({@link StoneGenTable.Row#where}); absent = anywhere. */
-    public static final gregtech.api.recipe.RecipeMetadataKey<String> WHERE = gregtech.api.recipe.metadata.SimpleRecipeMetadataKey
-        .create(String.class, "gtnhnihilo_stone_where");
-
     /** True if a recipe of the Stone Generator may run in {@code w}. */
-    public static boolean worksIn(gregtech.api.util.GTRecipe recipe, net.minecraft.world.World w) {
+    public static boolean worksIn(GTRecipe recipe, World w) {
         String where = recipe.getMetadata(WHERE);
         if (where == null) return true;
         StoneGenTable.Row r = StoneGenTable.row(where);
         return r != null && r.worksIn(w);
-    }
-
-    // ---- shared structure helpers: casing tier 1 = bronze (low pressure), 2 = steel (high pressure) ----
-
-    static Integer casingTier(Block block, int meta) {
-        return tierOf(block, meta, Casings.BronzePlatedBricks, Casings.SolidSteelMachineCasing);
-    }
-
-    static Integer tierOf(Block block, int meta, Casings bronze, Casings steel) {
-        if (block == bronze.getBlock() && meta == bronze.getBlockMeta()) return 1;
-        if (block == steel.getBlock() && meta == steel.getBlockMeta()) return 2;
-        return null;
-    }
-
-    /**
-     * Steam per tick per parallel at each pressure, as GT's steam multis: high pressure uses twice the steam per tick
-     * at twice the speed, so the same per block.
-     */
-    static double steamFactor(int tier) {
-        return tier >= 2 ? 2.5 : 1.25;
     }
 }

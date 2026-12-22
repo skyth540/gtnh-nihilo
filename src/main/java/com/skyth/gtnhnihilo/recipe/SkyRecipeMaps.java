@@ -1,22 +1,50 @@
 package com.skyth.gtnhnihilo.recipe;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
+import net.minecraft.block.Block;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+
+import com.gtnewhorizons.modularui.api.math.Pos2d;
+import com.gtnewhorizons.modularui.api.screen.ModularWindow;
 import com.gtnewhorizons.modularui.common.widget.ProgressBar;
+import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.content.ItemMesh;
+import com.skyth.gtnhnihilo.content.ItemReclamationBoneMeal;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.SluiceTier;
+import com.skyth.gtnhnihilo.living.SkyLiving;
+import com.skyth.gtnhnihilo.steam.SkySteam;
+import com.skyth.gtnhnihilo.voidmine.VoidTables;
+import com.skyth.gtnhnihilo.world.PlanetStones;
 
+import codechicken.nei.NEIClientUtils;
+import codechicken.nei.PositionedStack;
+import codechicken.nei.recipe.Badge;
+import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.enums.GTValues;
 import gregtech.api.gui.modularui.GTUITextures;
 import gregtech.api.recipe.BasicUIPropertiesBuilder;
@@ -26,6 +54,9 @@ import gregtech.api.recipe.RecipeMapBackend;
 import gregtech.api.recipe.RecipeMapBuilder;
 import gregtech.api.recipe.RecipeMapFrontend;
 import gregtech.api.recipe.maps.ScrollableOutputFrontend;
+import gregtech.api.util.GTRecipe;
+import gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe;
+import gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack;
 import gregtech.nei.RecipeDisplayInfo;
 
 /**
@@ -46,16 +77,13 @@ public final class SkyRecipeMaps {
         }
 
         @Override
-        public void addGregTechLogo(com.gtnewhorizons.modularui.api.screen.ModularWindow.Builder builder,
-            com.gtnewhorizons.modularui.api.math.Pos2d pos) {}
+        public void addGregTechLogo(ModularWindow.Builder builder, Pos2d pos) {}
 
         /** The page's side notes ({@link #notes}) go on the tooltip of every item and fluid on it. */
         @Override
-        public java.util.List<String> handleNEIItemTooltip(ItemStack stack, java.util.List<String> tooltip,
-            gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe recipe) {
+        public List<String> handleNEIItemTooltip(ItemStack stack, List<String> tooltip, CachedDefaultRecipe recipe) {
             tooltip = super.handleNEIItemTooltip(stack, tooltip, recipe);
-            String[] n = recipe == null ? null : NOTES.get(recipe.mRecipe);
-            if (n != null) for (String line : n) tooltip.add(net.minecraft.util.EnumChatFormatting.GRAY + line);
+            if (recipe != null) addNotes(tooltip, recipe.mRecipe);
             return tooltip;
         }
     }
@@ -64,15 +92,27 @@ public final class SkyRecipeMaps {
      * Side notes of NEI pages, shown on the tooltips of the page's items instead of under the slots: a page only has
      * room for 4 lines on small screens ({@link NeiLayoutSelfTest}).
      */
-    public static final java.util.Map<gregtech.api.util.GTRecipe, String[]> NOTES = new java.util.IdentityHashMap<>();
+    private static final Map<GTRecipe, String[]> NOTES = new IdentityHashMap<>();
 
     /** Adds side notes to the recipes just added. */
-    public static void notes(java.util.Collection<gregtech.api.util.GTRecipe> added, String... lines) {
+    public static void notes(Collection<GTRecipe> added, String... lines) {
         String[] wrapped = nei(
-            java.util.Arrays.stream(lines)
+            Arrays.stream(lines)
                 .filter(l -> l != null && !l.isEmpty())
                 .toArray(String[]::new));
-        for (gregtech.api.util.GTRecipe r : added) NOTES.put(r, wrapped);
+        for (GTRecipe r : added) NOTES.put(r, wrapped);
+    }
+
+    private static void addNotes(List<String> tooltip, GTRecipe r) {
+        String[] notes = NOTES.get(r);
+        if (notes != null) for (String line : notes) tooltip.add(EnumChatFormatting.GRAY + line);
+    }
+
+    /** Slots side by side from x. */
+    private static List<Pos2d> row(int x, int y, int count) {
+        List<Pos2d> l = new ArrayList<>();
+        for (int i = 0; i < count; i++) l.add(new Pos2d(x + 18 * i, y));
+        return l;
     }
 
     /** Primitive blocks: no EU line, no GT logo. */
@@ -107,22 +147,21 @@ public final class SkyRecipeMaps {
         }
 
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getItemInputPositions(int count) {
-            return java.util.Collections.singletonList(new com.gtnewhorizons.modularui.api.math.Pos2d(52, 24));
+        public List<Pos2d> getItemInputPositions(int count) {
+            return Collections.singletonList(new Pos2d(52, 24));
         }
 
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getFluidOutputPositions(int count) {
-            return java.util.Collections.singletonList(new com.gtnewhorizons.modularui.api.math.Pos2d(106, 24));
+        public List<Pos2d> getFluidOutputPositions(int count) {
+            return Collections.singletonList(new Pos2d(106, 24));
         }
     }
 
     /**
      * Biome Shrine ritual, seen from above: a 5x5 grid with the Token of Travel in the middle, the 8 catalysts around
-     * it
-     * (they float around the token on the shrine) and the 5x5 ring of the biome's two blocks on the outside, half of
+     * it (they float around the token on the shrine) and the 5x5 ring of the biome's two blocks on the outside, half of
      * each. The shrine block is drawn large beside it. The recipe holds token, catalysts, block, block; NEI shows the
-     * 25 stacks of {@link #ritual}. (The Biome Changer, without Thaumcraft, shows only its catalyst.)
+     * 25 stacks of {@link #ritual}.
      */
     public static class ShrineFrontend extends HandFrontend {
 
@@ -138,10 +177,10 @@ public final class SkyRecipeMaps {
         private static final int[][] CELLS = cells();
 
         private static int[][] cells() {
-            java.util.List<int[]> l = new java.util.ArrayList<>();
+            List<int[]> l = new ArrayList<>();
             l.add(new int[] { 2, 2 });
             int[][] inner = { { 1, 1 }, { 2, 1 }, { 3, 1 }, { 3, 2 }, { 3, 3 }, { 2, 3 }, { 1, 3 }, { 1, 2 } };
-            java.util.Collections.addAll(l, inner);
+            Collections.addAll(l, inner);
             for (int x = 0; x < 4; x++) l.add(new int[] { x, 0 });
             for (int y = 0; y < 4; y++) l.add(new int[] { 4, y });
             for (int x = 4; x > 0; x--) l.add(new int[] { x, 4 });
@@ -153,8 +192,7 @@ public final class SkyRecipeMaps {
          * The 25 stacks NEI shows for a ritual (token, catalyst, block A, block B): one catalyst a cell, A and B in
          * turn.
          */
-        public static ItemStack[] ritual(gregtech.api.util.GTRecipe r) {
-            if (r.mInputs == null || r.mInputs.length < 4) return r.mInputs;
+        public static ItemStack[] ritual(GTRecipe r) {
             ItemStack[] out = new ItemStack[SLOTS];
             out[0] = r.mInputs[0];
             for (int i = 1; i <= 8; i++) {
@@ -169,35 +207,28 @@ public final class SkyRecipeMaps {
         }
 
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getItemInputPositions(int count) {
-            java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> l = new java.util.ArrayList<>();
-            if (count < 4) { // Biome Changer: the catalyst alone, in the middle of where the grid would be
-                l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(GRID_X + 1 + 36, GRID_Y + 1 + 36));
-                return l;
-            }
-            for (int i = 0; i < Math.min(count, CELLS.length); i++) l.add(
-                new com.gtnewhorizons.modularui.api.math.Pos2d(
-                    GRID_X + 1 + 18 * CELLS[i][0],
-                    GRID_Y + 1 + 18 * CELLS[i][1]));
+        public List<Pos2d> getItemInputPositions(int count) {
+            List<Pos2d> l = new ArrayList<>();
+            for (int i = 0; i < Math.min(count, CELLS.length); i++)
+                l.add(new Pos2d(GRID_X + 1 + 18 * CELLS[i][0], GRID_Y + 1 + 18 * CELLS[i][1]));
             return l;
         }
 
         @Override
-        public void drawNEIOverlays(gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe r) {
+        public void drawNEIOverlays(CachedDefaultRecipe r) {
             super.drawNEIOverlays(r);
-            if (r.mRecipe.mInputs.length < 4 || com.skyth.gtnhnihilo.living.SkyLiving.shrine == null) return;
-            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
-            ItemStack shrine = new ItemStack(com.skyth.gtnhnihilo.living.SkyLiving.shrine);
-            org.lwjgl.opengl.GL11.glPushMatrix();
-            org.lwjgl.opengl.GL11.glTranslatef(SHRINE_X, SHRINE_Y, 0);
-            org.lwjgl.opengl.GL11.glScalef(3f, 3f, 1f);
-            net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
-            org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL12.GL_RESCALE_NORMAL);
-            new net.minecraft.client.renderer.entity.RenderItem()
+            Minecraft mc = Minecraft.getMinecraft();
+            ItemStack shrine = new ItemStack(SkyLiving.shrine);
+            GL11.glPushMatrix();
+            GL11.glTranslatef(SHRINE_X, SHRINE_Y, 0);
+            GL11.glScalef(3f, 3f, 1f);
+            RenderHelper.enableGUIStandardItemLighting();
+            GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+            RenderItem.getInstance()
                 .renderItemAndEffectIntoGUI(mc.fontRenderer, mc.getTextureManager(), shrine, 0, 0);
-            net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
-            org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL12.GL_RESCALE_NORMAL);
-            org.lwjgl.opengl.GL11.glPopMatrix();
+            RenderHelper.disableStandardItemLighting();
+            GL11.glDisable(GL12.GL_RESCALE_NORMAL);
+            GL11.glPopMatrix();
             // the name under it, centred; one word a line when it would run past the page's edge (x 166)
             String name = shrine.getDisplayName();
             int centre = SHRINE_X + 24, y = SHRINE_Y + 54;
@@ -229,29 +260,23 @@ public final class SkyRecipeMaps {
         }
 
         @Override
-        public void addGregTechLogo(com.gtnewhorizons.modularui.api.screen.ModularWindow.Builder builder,
-            com.gtnewhorizons.modularui.api.math.Pos2d pos) {}
+        public void addGregTechLogo(ModularWindow.Builder builder, Pos2d pos) {}
 
         /** Block and mesh side by side above the arrow (GT's version only has room for one). */
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getItemInputPositions(int count) {
-            java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> l = new java.util.ArrayList<>();
-            int x = count >= 2 ? 58 : 76;
-            for (int i = 0; i < count; i++) l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(x + 18 * i, 8));
-            return l;
+        public List<Pos2d> getItemInputPositions(int count) {
+            return row(count >= 2 ? 58 : 76, 8, count);
         }
 
         /** The washing fluid, right of the inputs. */
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getFluidInputPositions(int count) {
-            java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> l = new java.util.ArrayList<>();
-            for (int i = 0; i < count; i++) l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(112 + 18 * i, 8));
-            return l;
+        public List<Pos2d> getFluidInputPositions(int count) {
+            return row(112, 8, count);
         }
 
         /** Slot backgrounds for the visible rows only; the rest of a long pool scrolls. */
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getItemOutputPositions(int count) {
+        public List<Pos2d> getItemOutputPositions(int count) {
             return super.getItemOutputPositions(Math.min(count, rows * ITEM_COLUMNS));
         }
 
@@ -269,16 +294,14 @@ public final class SkyRecipeMaps {
         public void drawDescription(RecipeDisplayInfo recipeInfo) {}
 
         @Override
-        public java.util.List<String> handleNEIItemTooltip(ItemStack stack, java.util.List<String> tooltip,
-            gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe recipe) {
+        public List<String> handleNEIItemTooltip(ItemStack stack, List<String> tooltip, CachedDefaultRecipe recipe) {
             tooltip = super.handleNEIItemTooltip(stack, tooltip, recipe);
-            String[] desc = recipe == null || recipe.mRecipe == null ? null : recipe.mRecipe.getNeiDesc();
-            if (desc == null || stack == null || recipe.mRecipe.mInputs == null) return tooltip;
+            String[] desc = recipe == null ? null : recipe.mRecipe.getNeiDesc();
+            if (desc == null || stack == null) return tooltip;
             for (ItemStack in : recipe.mRecipe.mInputs)
                 if (in != null && in.getItem() == stack.getItem() && in.getItemDamage() == stack.getItemDamage()) {
-                    for (String line : desc) tooltip.add(net.minecraft.util.EnumChatFormatting.YELLOW + line);
-                    String[] n = NOTES.get(recipe.mRecipe);
-                    if (n != null) for (String line : n) tooltip.add(net.minecraft.util.EnumChatFormatting.GRAY + line);
+                    for (String line : desc) tooltip.add(EnumChatFormatting.YELLOW + line);
+                    addNotes(tooltip, recipe.mRecipe);
                     break;
                 }
             return tooltip;
@@ -290,12 +313,35 @@ public final class SkyRecipeMaps {
      * slot given at (x, y) with its item at (x - 4, y - 10) (its window offset is -5, -11, plus the slot border), and
      * overlays straight at NEI coordinates, so the label is placed from the item's position.
      */
-    public static final class DimensionRow {
+    private static final class DimensionRow {
 
         private DimensionRow() {}
 
         /** Centre of GT's 170-wide background in NEI coordinates. */
         private static final int CENTRE = 80, GAP = 4;
+        /** NEI y of the world's icon on the stone pages: under the fluids, inside GT's 82-high background. */
+        private static final int STONE_Y = 44;
+
+        /** The icon of the one world a stone recipe works in, or null if it works in more. */
+        private static ItemStack world(GTRecipe r) {
+            String where = r.getMetadata(SkySteam.WHERE);
+            if (where == null) return null;
+            if (StoneGenTable.NETHER.equals(where)) return dimension("Ne");
+            if (StoneGenTable.END.equals(where)) return dimension("ED");
+            PlanetStones.Body b = PlanetStones.byName(where);
+            return b == null ? null : VoidTables.display(b.dimName);
+        }
+
+        /** Puts the world's icon on a stone page. */
+        static void prepareStone(CachedDefaultRecipe r) {
+            ItemStack w = world(r.mRecipe);
+            if (w != null) r.mInputs.add(new FixedPositionedStack(r, w, false, itemX(), STONE_Y));
+        }
+
+        /** Draws the label on a stone page that has an icon. */
+        static void drawStone(CachedDefaultRecipe r) {
+            if (world(r.mRecipe) != null) draw(STONE_Y);
+        }
 
         static String label() {
             return StatCollector.translateToLocal("gtnhnihilo.nei.required_dimension")
@@ -304,26 +350,26 @@ public final class SkyRecipeMaps {
 
         static int labelWidth() {
             try {
-                return net.minecraft.client.Minecraft.getMinecraft().fontRenderer.getStringWidth(label());
+                return Minecraft.getMinecraft().fontRenderer.getStringWidth(label());
             } catch (Throwable t) {
                 return 100;
             }
         }
 
         /** NEI x of the world's item. */
-        public static int itemX() {
+        static int itemX() {
             int w = labelWidth();
             return CENTRE - (w + GAP + 16) / 2 + w + GAP;
         }
 
         /** GT slot position that puts the item at {@link #itemX()}, NEI y {@code itemY}. */
-        public static com.gtnewhorizons.modularui.api.math.Pos2d slot(int itemY) {
-            return new com.gtnewhorizons.modularui.api.math.Pos2d(itemX() + 4, itemY + 10);
+        static Pos2d slot(int itemY) {
+            return new Pos2d(itemX() + 4, itemY + 10);
         }
 
         /** The label, level with an item drawn at NEI y {@code itemY}. */
-        public static void draw(int itemY) {
-            net.minecraft.client.Minecraft.getMinecraft().fontRenderer
+        static void draw(int itemY) {
+            Minecraft.getMinecraft().fontRenderer
                 .drawString(label(), itemX() - GAP - labelWidth(), itemY + 4, 0x404040);
         }
     }
@@ -335,71 +381,47 @@ public final class SkyRecipeMaps {
     @ParametersAreNonnullByDefault
     public static class StoneFrontend extends NoLogoFrontend {
 
-        /** NEI y of the world's icon: under the fluids, inside GT's 82-high background. */
-        private static final int DIM_ITEM_Y = 44;
-
         public StoneFrontend(BasicUIPropertiesBuilder ui, NEIRecipePropertiesBuilder nei) {
             super(ui, nei);
         }
 
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getItemInputPositions(int count) {
-            java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> l = new java.util.ArrayList<>();
-            for (int i = 0; i < count; i++) l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(40 + 18 * i, 8));
-            return l;
+        public List<Pos2d> getItemInputPositions(int count) {
+            return row(40, 8, count);
         }
 
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getFluidInputPositions(int count) {
-            java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> l = new java.util.ArrayList<>();
-            for (int i = 0; i < count; i++) l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(40 + 18 * i, 26));
-            return l;
+        public List<Pos2d> getFluidInputPositions(int count) {
+            return row(40, 26, count);
         }
 
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getItemOutputPositions(int count) {
-            java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> l = new java.util.ArrayList<>();
-            for (int i = 0; i < count; i++) l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(112 + 18 * i, 17));
-            return l;
-        }
-
-        private static ItemStack world(gregtech.api.util.GTRecipe r) {
-            String where = r.getMetadata(com.skyth.gtnhnihilo.steam.SkySteam.WHERE);
-            if (StoneGenTable.NETHER.equals(where)) return dimension("Ne");
-            if (StoneGenTable.END.equals(where)) return dimension("ED");
-            return null;
+        public List<Pos2d> getItemOutputPositions(int count) {
+            return row(112, 17, count);
         }
 
         @Override
-        public void prepareRecipe(gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe r) {
+        public void prepareRecipe(CachedDefaultRecipe r) {
             super.prepareRecipe(r);
             // kept fluids: NEI's own "NC" mark, plus how much the hatches must hold where the amount usually goes
-            for (codechicken.nei.PositionedStack ps : r.mInputs)
-                if (ps instanceof gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack f && f.isFluid()
-                    && f.isNotConsumed()) {
-                        java.util.List<codechicken.nei.recipe.Badge> badges = new java.util.ArrayList<>();
-                        badges.add(codechicken.nei.recipe.Badge.notConsumed());
-                        badges.add(
-                            new codechicken.nei.recipe.Badge(
-                                com.skyth.gtnhnihilo.steam.SkySteam.KEPT_FLUID + "L",
-                                "The input hatches must hold this much. None of it is used up.")
-                                    .setAlignment(codechicken.nei.NEIClientUtils.Alignment.BottomLeft));
-                        f.customBadge = badges;
-                    }
-            ItemStack w = world(r.mRecipe);
-            if (w != null) r.mInputs.add(
-                new gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack(
-                    r,
-                    w,
-                    false,
-                    DimensionRow.itemX(),
-                    DIM_ITEM_Y));
+            for (PositionedStack ps : r.mInputs)
+                if (ps instanceof FixedPositionedStack f && f.isFluid() && f.isNotConsumed()) {
+                    List<Badge> badges = new ArrayList<>();
+                    badges.add(Badge.notConsumed());
+                    badges.add(
+                        new Badge(
+                            SkySteam.KEPT_FLUID + "L",
+                            "The input hatches must hold this much. None of it is used up.")
+                                .setAlignment(NEIClientUtils.Alignment.BottomLeft));
+                    f.customBadge = badges;
+                }
+            DimensionRow.prepareStone(r);
         }
 
         @Override
-        public void drawNEIOverlays(gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe r) {
+        public void drawNEIOverlays(CachedDefaultRecipe r) {
             super.drawNEIOverlays(r);
-            if (world(r.mRecipe) != null) DimensionRow.draw(DIM_ITEM_Y);
+            DimensionRow.drawStone(r);
         }
     }
 
@@ -410,56 +432,30 @@ public final class SkyRecipeMaps {
     @ParametersAreNonnullByDefault
     public static class InWorldFrontend extends HandFrontend {
 
-        private static final int DIM_ITEM_Y = 44;
-
         public InWorldFrontend(BasicUIPropertiesBuilder ui, NEIRecipePropertiesBuilder nei) {
             super(ui, nei);
         }
 
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getFluidInputPositions(int count) {
-            java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> l = new java.util.ArrayList<>();
-            for (int i = 0; i < count; i++)
-                l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(52 - 18 * (count - 1 - i), 24));
-            return l;
+        public List<Pos2d> getFluidInputPositions(int count) {
+            return row(52 - 18 * (count - 1), 24, count);
         }
 
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getItemOutputPositions(int count) {
-            return java.util.Collections.singletonList(new com.gtnewhorizons.modularui.api.math.Pos2d(106, 24));
-        }
-
-        /** True when the stone forms in one dimension only, shown by its icon instead of in words. */
-        static boolean oneWorld(StoneGenTable.Row r) {
-            return StoneGenTable.NETHER.equals(r.where) || StoneGenTable.END.equals(r.where) || r.body() != null;
-        }
-
-        static ItemStack world(gregtech.api.util.GTRecipe r) {
-            String where = r.getMetadata(com.skyth.gtnhnihilo.steam.SkySteam.WHERE);
-            if (where == null) return null;
-            if (StoneGenTable.NETHER.equals(where)) return dimension("Ne");
-            if (StoneGenTable.END.equals(where)) return dimension("ED");
-            com.skyth.gtnhnihilo.world.PlanetStones.Body b = com.skyth.gtnhnihilo.world.PlanetStones.byName(where);
-            return b == null ? null : com.skyth.gtnhnihilo.voidmine.VoidTables.display(b.dimName);
+        public List<Pos2d> getItemOutputPositions(int count) {
+            return Collections.singletonList(new Pos2d(106, 24));
         }
 
         @Override
-        public void prepareRecipe(gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe r) {
+        public void prepareRecipe(CachedDefaultRecipe r) {
             super.prepareRecipe(r);
-            ItemStack w = world(r.mRecipe);
-            if (w != null) r.mInputs.add(
-                new gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack(
-                    r,
-                    w,
-                    false,
-                    DimensionRow.itemX(),
-                    DIM_ITEM_Y));
+            DimensionRow.prepareStone(r);
         }
 
         @Override
-        public void drawNEIOverlays(gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe r) {
+        public void drawNEIOverlays(CachedDefaultRecipe r) {
             super.drawNEIOverlays(r);
-            if (world(r.mRecipe) != null) DimensionRow.draw(DIM_ITEM_Y);
+            DimensionRow.drawStone(r);
         }
     }
 
@@ -472,8 +468,8 @@ public final class SkyRecipeMaps {
 
         /** Output rows: one fewer than the sluice's, for the "Required dimension" line under them. */
         public static final int ROWS = SieveFrontend.ROWS - 1;
-        /** Output grid origin (GT's scrolling grid) and where the dimension line goes. */
-        private static final int GRID_X = 13, GRID_Y = 44, DIM_Y = GRID_Y + ROWS * 18 + 6;
+        /** Top of the output grid (GT's scrolling grid) and NEI y of the world's icon under it. */
+        private static final int GRID_Y = 44, DIM_Y = GRID_Y + ROWS * 18 - 4;
 
         public ReclamationFrontend(BasicUIPropertiesBuilder ui, NEIRecipePropertiesBuilder nei) {
             super(ui, nei, ROWS);
@@ -481,32 +477,28 @@ public final class SkyRecipeMaps {
 
         /** Bone meal and soils centred on top; the world (the third input) on the bottom line. */
         @Override
-        public java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> getItemInputPositions(int count) {
-            java.util.List<com.gtnewhorizons.modularui.api.math.Pos2d> l = new java.util.ArrayList<>();
+        public List<Pos2d> getItemInputPositions(int count) {
             int top = Math.min(count, 2);
-            for (int i = 0; i < top; i++)
-                l.add(new com.gtnewhorizons.modularui.api.math.Pos2d(85 - 9 * top + 18 * i, 8));
-            for (int i = top; i < count; i++) l.add(DimensionRow.slot(DIM_Y - 10));
+            List<Pos2d> l = row(85 - 9 * top, 8, top);
+            for (int i = top; i < count; i++) l.add(DimensionRow.slot(DIM_Y));
             return l;
         }
 
         @Override
-        public void drawNEIOverlays(gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe r) {
+        public void drawNEIOverlays(CachedDefaultRecipe r) {
             super.drawNEIOverlays(r);
-            if (r.mRecipe.mInputs.length >= 3) DimensionRow.draw(DIM_Y - 10);
+            if (r.mRecipe.mInputs.length >= 3) DimensionRow.draw(DIM_Y);
         }
 
         @Override
-        public void prepareRecipe(gregtech.nei.GTNEIDefaultHandler.CachedDefaultRecipe r) {
+        public void prepareRecipe(CachedDefaultRecipe r) {
             super.prepareRecipe(r);
             List<ItemStack> soils = SOILS.get(r.mRecipe);
-            if (soils == null || soils.size() < 2) return;
+            if (soils.size() < 2) return;
             for (int i = 0; i < r.mInputs.size(); i++) {
-                codechicken.nei.PositionedStack ps = r.mInputs.get(i);
+                PositionedStack ps = r.mInputs.get(i);
                 if (ps.item == null || !ItemStack.areItemStacksEqual(ps.item, soils.get(0))) continue;
-                r.mInputs.set(
-                    i,
-                    new gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack(r, soils, true, ps.relx, ps.rely));
+                r.mInputs.set(i, new FixedPositionedStack(r, soils, true, ps.relx, ps.rely));
                 break;
             }
         }
@@ -523,15 +515,14 @@ public final class SkyRecipeMaps {
      * NEI order of the Sluice and Barrel pages: the order they were added in. GT sorts by EU/t, then duration; all of
      * these are 0 EU/t, so the finest meshes (shortest times) came first. Declared above the maps that read it.
      */
-    private static final java.util.Map<gregtech.api.util.GTRecipe, Integer> NEI_ORDER = new java.util.IdentityHashMap<>();
+    private static final Map<GTRecipe, Integer> NEI_ORDER = new IdentityHashMap<>();
 
-    private static final java.util.Comparator<gregtech.api.util.GTRecipe> BY_ORDER = java.util.Comparator
+    private static final Comparator<GTRecipe> BY_ORDER = Comparator
         .comparingInt(r -> NEI_ORDER.getOrDefault(r, Integer.MAX_VALUE));
 
     /** Records the NEI order of the recipes just added; returns them. */
-    private static java.util.Collection<gregtech.api.util.GTRecipe> ordered(
-        java.util.Collection<gregtech.api.util.GTRecipe> added) {
-        for (gregtech.api.util.GTRecipe r : added) NEI_ORDER.putIfAbsent(r, NEI_ORDER.size());
+    private static Collection<GTRecipe> ordered(Collection<GTRecipe> added) {
+        for (GTRecipe r : added) NEI_ORDER.putIfAbsent(r, NEI_ORDER.size());
         return added;
     }
 
@@ -579,8 +570,8 @@ public final class SkyRecipeMaps {
 
     /** Biomes O' Plenty's globe (its creative tab icon), or a grass block without it. */
     private static ItemStack worldIcon() {
-        net.minecraft.item.Item earth = cpw.mods.fml.common.registry.GameRegistry.findItem("BiomesOPlenty", "food");
-        return earth != null ? new ItemStack(earth, 1, 7) : new ItemStack(net.minecraft.init.Blocks.grass);
+        Item earth = GameRegistry.findItem("BiomesOPlenty", "food");
+        return earth != null ? new ItemStack(earth, 1, 7) : new ItemStack(Blocks.grass);
     }
 
     public static final RecipeMap<RecipeMapBackend> CRUCIBLE = RecipeMapBuilder.of("gtnhnihilo.recipe.crucible")
@@ -609,10 +600,7 @@ public final class SkyRecipeMaps {
         .progressBar(GTUITextures.PROGRESSBAR_ARROW, ProgressBar.Direction.RIGHT)
         .progressBarPos(78, 24)
         .frontend(HeatFrontend::new)
-        .neiHandlerInfo(
-            b -> b.setDisplayStack(
-                net.minecraft.item.Item.getItemFromBlock(Blocks.fire) != null ? new ItemStack(Blocks.fire)
-                    : new ItemStack(Items.flint_and_steel)))
+        .neiHandlerInfo(b -> b.setDisplayStack(fireIcon()))
         .build();
 
     public static final RecipeMap<RecipeMapBackend> IN_WATER = RecipeMapBuilder.of("gtnhnihilo.recipe.inwater")
@@ -624,71 +612,79 @@ public final class SkyRecipeMaps {
 
     /** Fills the NEI maps from the registries. Call after the registries' init(). */
     public static void populate() {
-        addPool(PEBBLING, PebblingHandler.GRASS, "Sneak + right-click grass with an empty hand");
-        addPool(PEBBLING, PebblingHandler.DIRT, "Sneak + right-click dirt with an empty hand");
+        addPebbling(PebblingHandler.GRASS, "Sneak + right-click grass with an empty hand");
+        addPebbling(PebblingHandler.DIRT, "Sneak + right-click dirt with an empty hand");
+        addInWater();
+        for (DropTable t : SieveRegistry.all()) if (!SieveRegistry.filledLate(t)) addSluice(t);
+        addReclamation();
+        addBarrel();
+        if (Config.stoneGeneration) addStoneGen();
+        addCrucible();
+    }
 
-        if (!InWaterCrafting.RECLAMATION.isEmpty()) {
-            ItemStack[] ins = new ItemStack[InWaterCrafting.RECLAMATION.size()];
-            for (int i = 0; i < ins.length; i++) ins[i] = InWaterCrafting.RECLAMATION.get(i).display.copy();
-            GTValues.RA.stdBuilder()
-                .itemInputs(ins)
-                .itemOutputs(new ItemStack(SkyContent.reclamationBoneMeal))
-                .fluidInputs(
-                    new net.minecraftforge.fluids.FluidStack(net.minecraftforge.fluids.FluidRegistry.WATER, 1000))
-                .duration(20)
-                .eut(0)
-                .setNEIDesc("Drop one of each into water")
-                .fake()
-                .ignoreCollision()
-                .addTo(IN_WATER);
+    /** loadComplete: the sluice pools that get their ores from GT's worldgen, which is empty before. */
+    public static void populateOrePools() {
+        for (DropTable t : SieveRegistry.addOreTables()) addSluice(t);
+    }
+
+    private static void addPebbling(DropTable t, String desc) {
+        List<DropTable.Drop> drops = t.getDrops();
+        ItemStack[] outs = new ItemStack[drops.size()];
+        int[] chances = new int[outs.length];
+        for (int i = 0; i < outs.length; i++) {
+            outs[i] = drops.get(i).stack;
+            chances[i] = gtChance(drops.get(i).chance);
         }
+        for (ItemStack in : t.getInputs()) GTValues.RA.stdBuilder()
+            .itemInputs(in)
+            .itemOutputs(outs)
+            .outputChances(chances)
+            .duration(20)
+            .eut(0)
+            .setNEIDesc(desc)
+            .fake()
+            .ignoreCollision()
+            .addTo(PEBBLING);
+    }
 
-        for (DropTable t : SieveRegistry.all()) if (!SieveRegistry.filledLate(t)) addSluice(t); // the rest:
-                                                                                                // loadComplete
+    private static void addInWater() {
+        ItemStack[] ins = new ItemStack[InWaterCrafting.RECLAMATION.size()];
+        for (int i = 0; i < ins.length; i++) ins[i] = InWaterCrafting.RECLAMATION.get(i).display.copy();
+        GTValues.RA.stdBuilder()
+            .itemInputs(ins)
+            .itemOutputs(new ItemStack(SkyContent.reclamationBoneMeal))
+            .fluidInputs(new FluidStack(FluidRegistry.WATER, 1000))
+            .duration(20)
+            .eut(0)
+            .setNEIDesc("Drop one of each into water")
+            .fake()
+            .ignoreCollision()
+            .addTo(IN_WATER);
+    }
 
-        DropTable reclamation = new DropTable("reclamation", new ItemStack(SkyContent.reclamationBoneMeal));
-        for (ReclamationPool.Entry e : ReclamationPool.entries()) reclamation.add(e.stack, ReclamationPool.chance(e));
+    /** The Reclamation Bone Meal pages. They all tie in GT's sort, so NEI shows them in this order. */
+    private static void addReclamation() {
+        String plants = "Use on one of the soils: 1-2 plants.";
         List<ItemStack> grass = soils(Blocks.grass, Blocks.mycelium);
-        reclamation(reclamation, grass, dimension("Ow"), "Use on one of the soils: 1-2 plants.");
-        DropTable twilight = new DropTable("reclamation_twilight", new ItemStack(SkyContent.reclamationBoneMeal));
-        for (ReclamationPool.Entry e : ReclamationPool.twilightEntries())
-            twilight.add(e.stack, ReclamationPool.chance(e));
-        reclamation(twilight, grass, dimension("TF"), "Use on one of the soils: 1-2 plants.");
-        if (!ReclamationPool.netherEntries()
-            .isEmpty()) {
-            DropTable nether = new DropTable("reclamation_nether", new ItemStack(SkyContent.reclamationBoneMeal));
-            for (ReclamationPool.Entry e : ReclamationPool.netherEntries())
-                nether.add(e.stack, ReclamationPool.chance(e));
-            reclamation(
-                nether,
-                soils(Blocks.netherrack, Blocks.soul_sand),
-                dimension("Ne"),
-                "Use on one of the soils: 1-2 plants.");
-        }
-        for (ReclamationPool.SoilPool sp : ReclamationPool.soilPools()) {
-            DropTable t = new DropTable("reclamation_" + sp.key, new ItemStack(SkyContent.reclamationBoneMeal));
-            for (ReclamationPool.Entry e : sp.entries) t.add(e.stack, ReclamationPool.chance(e));
-            List<ItemStack> l = new ArrayList<>();
-            for (net.minecraft.block.Block bl : sp.soils) l.add(new ItemStack(bl));
-            reclamation(t, l, dimension("Ow"), "Use on one of the soils: a plant on it.");
-        }
-        // the End before the far planets (all Reclamation pages tie in GT's sort, so they keep this order)
-        if (com.skyth.gtnhnihilo.Config.stoneGeneration) addEndReclamation();
-        for (ReclamationPool.PlanetPool p : ReclamationPool.planetPools()) {
-            if (p.entries()
-                .isEmpty()) continue;
-            DropTable t = new DropTable("reclamation_" + p.key, new ItemStack(SkyContent.reclamationBoneMeal));
-            for (ReclamationPool.Entry e : p.entries()) t.add(e.stack, ReclamationPool.chance(e));
-            reclamation(
-                t,
-                soils(p.ground, Blocks.grass, Blocks.dirt),
-                dimension(p.dim),
-                "Use on one of the soils: the saplings",
-                "of its own trees.");
-        }
+        reclamation(ReclamationPool.OVERWORLD, grass, dimension("Ow"), plants);
+        reclamation(ReclamationPool.TWILIGHT, grass, dimension("TF"), plants);
+        reclamation(ReclamationPool.NETHER, soils(Blocks.netherrack, Blocks.soul_sand), dimension("Ne"), plants);
+        for (ReclamationPool.SoilPool p : ReclamationPool.soilPools())
+            reclamation(p, soils(p.soils.toArray()), dimension("Ow"), "Use on one of the soils: a plant on it.");
+        if (Config.stoneGeneration) addEndReclamation();
+        for (ReclamationPool.PlanetPool p : ReclamationPool.planetPools()) reclamation(
+            p,
+            soils(p.ground, Blocks.grass, Blocks.dirt),
+            dimension(p.dim),
+            "Use on one of the soils: the saplings",
+            "of its own trees.");
+    }
 
-        // Barrel pages in NEI order: the first-day Wooden Barrel uses (rain, shown so players find it, then compost),
-        // then the mixes, then stone generation
+    /**
+     * Barrel pages in NEI order: the first-day Wooden Barrel uses (rain, shown so players find it, then compost), then
+     * the mixes. The stone generation pages follow ({@link #addStoneGen}).
+     */
+    private static void addBarrel() {
         ordered(
             GTValues.RA.stdBuilder()
                 .itemInputs(new ItemStack(SkyContent.barrel))
@@ -698,58 +694,48 @@ public final class SkyRecipeMaps {
                 .setNEIDesc("Rain fills a Wooden Barrel", "that can see the sky.")
                 .fake()
                 .addTo(BARREL));
-        ItemStack[] compostExamples = { new ItemStack(Blocks.leaves, 8), new ItemStack(Blocks.sapling, 8),
-            new ItemStack(Items.wheat_seeds, 13), new ItemStack(Items.apple, 10),
-            new ItemStack(Items.rotten_flesh, 13) };
+        List<ItemStack> compost = new ArrayList<>(
+            Arrays.asList(
+                new ItemStack(Blocks.leaves, 8),
+                new ItemStack(Blocks.sapling, 8),
+                new ItemStack(Items.wheat_seeds, 13),
+                new ItemStack(Items.apple, 10),
+                new ItemStack(Items.rotten_flesh, 13)));
         ItemStack meat = Stacks.resolve("miscutils:item.BasicMetaFood@0", 12);
-        if (meat != null) {
-            compostExamples = java.util.Arrays.copyOf(compostExamples, compostExamples.length + 1);
-            compostExamples[compostExamples.length - 1] = meat;
-        }
-        for (ItemStack ex : compostExamples) {
-            ordered(
-                GTValues.RA.stdBuilder()
-                    .itemInputs(ex)
-                    .itemOutputs(new ItemStack(Blocks.dirt))
-                    .duration(BarrelRegistry.COMPOST_TICKS * (BarrelRegistry.compostSlow(ex) ? 2 : 1))
-                    .eut(0)
-                    .setNEIDesc("Compost: any leaves, saplings,", "seeds, crops or food.", "Wooden Barrel only")
-                    .fake()
-                    .ignoreCollision()
-                    .addTo(BARREL));
-        }
-        for (BarrelRegistry.Mix m : BarrelRegistry.mixes()) {
-            ordered(
-                GTValues.RA.stdBuilder()
-                    .itemInputs(m.input)
-                    .fluidInputs(new FluidStack(m.fluid, m.amount))
-                    .itemOutputs(m.output)
-                    .duration(m.ticks)
-                    .eut(0)
-                    .setNEIDesc(m.stoneOnly ? "Stone Barrel only" : "Wooden or Stone Barrel")
-                    .fake()
-                    .addTo(BARREL));
-        }
-        if (com.skyth.gtnhnihilo.Config.stoneGeneration) addStoneGen();
+        if (meat != null) compost.add(meat);
+        for (ItemStack ex : compost) ordered(
+            GTValues.RA.stdBuilder()
+                .itemInputs(ex)
+                .itemOutputs(new ItemStack(Blocks.dirt))
+                .duration(BarrelRegistry.COMPOST_TICKS * (BarrelRegistry.compostSlow(ex) ? 2 : 1))
+                .eut(0)
+                .setNEIDesc("Compost: any leaves, saplings,", "seeds, crops or food.", "Wooden Barrel only")
+                .fake()
+                .ignoreCollision()
+                .addTo(BARREL));
+        for (BarrelRegistry.Mix m : BarrelRegistry.mixes()) ordered(
+            GTValues.RA.stdBuilder()
+                .itemInputs(m.input)
+                .fluidInputs(new FluidStack(m.fluid, m.amount))
+                .itemOutputs(m.output)
+                .duration(m.ticks)
+                .eut(0)
+                .setNEIDesc(m.stoneOnly ? "Stone Barrel only" : "Wooden or Stone Barrel")
+                .fake()
+                .addTo(BARREL));
+    }
 
-        for (CrucibleRegistry.Melt m : CrucibleRegistry.all()) {
-            if (m.fired) GTValues.RA.stdBuilder()
-                .itemInputs(m.input)
-                .fluidOutputs(new FluidStack(m.fluid, m.amount))
-                .duration(m.amount * CrucibleRegistry.FIRE_TICKS / 1000) // time shown: over fire
-                .eut(0)
-                .setNEIDesc(nei("Needs fire or a torch below.", "Time is with fire. A torch is 6x slower."))
-                .fake()
-                .addTo(CRUCIBLE_FIRED);
-            else GTValues.RA.stdBuilder()
-                .itemInputs(m.input)
-                .fluidOutputs(new FluidStack(m.fluid, m.amount))
-                .duration(m.amount / 2)
-                .eut(0)
-                .setNEIDesc(nei("No heat needed."))
-                .fake()
-                .addTo(CRUCIBLE);
-        }
+    private static void addCrucible() {
+        for (CrucibleRegistry.Melt m : CrucibleRegistry.all()) GTValues.RA.stdBuilder()
+            .itemInputs(m.input)
+            .fluidOutputs(new FluidStack(m.fluid, m.amount))
+            .duration(m.fired ? m.amount * CrucibleRegistry.FIRE_TICKS / 1000 : m.amount / 2)
+            .eut(0)
+            .setNEIDesc(
+                m.fired ? nei("Needs fire or a torch below.", "Time is with fire. A torch is 6x slower.")
+                    : nei("No heat needed."))
+            .fake()
+            .addTo(m.fired ? CRUCIBLE_FIRED : CRUCIBLE);
         addCrucibleHeat();
     }
 
@@ -761,10 +747,15 @@ public final class SkyRecipeMaps {
             "Torch under a Fired Crucible: a bucket in 6 minutes.",
             "Burns out after " + CrucibleRegistry.TORCH_BUDGET / 1000 + " buckets.");
         addHeat(
-            net.minecraft.item.Item.getItemFromBlock(Blocks.fire) != null ? new ItemStack(Blocks.fire)
-                : new ItemStack(Items.flint_and_steel),
+            fireIcon(),
             CrucibleRegistry.FIRE_TICKS,
             "Fire under a Fired Crucible (lit netherrack): a bucket a minute, then it goes out.");
+    }
+
+    /** The fire block, or flint and steel if it has no item. */
+    private static ItemStack fireIcon() {
+        return Item.getItemFromBlock(Blocks.fire) != null ? new ItemStack(Blocks.fire)
+            : new ItemStack(Items.flint_and_steel);
     }
 
     private static void addHeat(ItemStack icon, int ticksPerBucket, String... desc) {
@@ -797,13 +788,13 @@ public final class SkyRecipeMaps {
     }
 
     /** "a" or "an" before this word. */
-    public static String article(String word) {
+    private static String article(String word) {
         return !word.isEmpty() && "AEIOUaeiou".indexOf(word.charAt(0)) >= 0 ? "an" : "a";
     }
 
     /** Word-wraps the text to NEI's recipe panel; each argument starts a new line. */
     public static String[] nei(String... paragraphs) {
-        java.util.List<String> out = new java.util.ArrayList<>();
+        List<String> out = new ArrayList<>();
         for (String p : paragraphs) {
             StringBuilder line = new StringBuilder();
             for (String w : p.split(" ")) {
@@ -826,8 +817,8 @@ public final class SkyRecipeMaps {
     private static void addStoneGen() {
         for (StoneGenTable.Row r : StoneGenTable.rows()) {
             ItemStack out = r.output();
-            java.util.List<net.minecraftforge.fluids.Fluid> cats = r.catalystFluids();
-            net.minecraftforge.fluids.Fluid hot = r.hotFluid();
+            List<Fluid> cats = r.catalystFluids();
+            Fluid hot = r.hotFluid();
             if (out == null || cats.isEmpty() || hot == null || !r.formsInWorld() && !r.inBarrel()) continue;
             String catName = cats.get(0)
                 .getLocalizedName(new FluidStack(cats.get(0), 1000));
@@ -838,10 +829,10 @@ public final class SkyRecipeMaps {
                     .itemOutputs(out)
                     .duration(20)
                     .eut(0)
-                    .metadata(com.skyth.gtnhnihilo.steam.SkySteam.WHERE, r.where)
+                    .metadata(SkySteam.WHERE, r.where)
                     .setNEIDesc(
                         nei(
-                            (InWorldFrontend.oneWorld(r) ? "Flowing " : capital(r.place()) + ": flowing ") + hotName
+                            (oneWorld(r) ? "Flowing " : capital(r.place()) + ": flowing ") + hotName
                                 + " touching "
                                 + article(catName)
                                 + " "
@@ -852,7 +843,7 @@ public final class SkyRecipeMaps {
                     .addTo(STONE_GEN),
                 r.cheap() ? "The source block stays." : "A bucket makes ~" + r.perBucket + ".",
                 r.sourceText() + ".");
-            if (r.inBarrel()) for (net.minecraftforge.fluids.Fluid c : cats) notes(
+            if (r.inBarrel()) for (Fluid c : cats) notes(
                 ordered(
                     GTValues.RA.stdBuilder()
                         .fluidInputs(
@@ -865,21 +856,20 @@ public final class SkyRecipeMaps {
                         .fake()
                         .ignoreCollision()
                         .addTo(BARREL)),
-                "The barrel holds " + hotName
-                    + "; pour "
-                    + c.getLocalizedName(new FluidStack(c, 1000))
-                    + " on top"
-                    + (r.gas() ? " from cells or a pipe (a gas: no bucket)." : "."),
+                "The barrel holds " + hotName + "; pour " + c.getLocalizedName(new FluidStack(c, 1000)) + " on top.",
                 r.sourceText() + ".");
         }
     }
 
+    /** True when the stone forms in one dimension only, shown by its icon instead of in words. */
+    private static boolean oneWorld(StoneGenTable.Row r) {
+        return StoneGenTable.NETHER.equals(r.where) || StoneGenTable.END.equals(r.where) || r.body() != null;
+    }
+
     /** The Reclamation Bone Meal's End page: a chorus flower (stone generation) or one time in four an Enderlotus. */
     private static void addEndReclamation() {
-        ItemStack flower = com.skyth.gtnhnihilo.Config.stoneGeneration
-            ? com.skyth.gtnhnihilo.content.ItemReclamationBoneMeal.chorusFlower()
-            : null;
-        ItemStack lotus = com.skyth.gtnhnihilo.content.ItemReclamationBoneMeal.enderlotus();
+        ItemStack flower = ItemReclamationBoneMeal.chorusFlower();
+        ItemStack lotus = ItemReclamationBoneMeal.enderlotus();
         List<ItemStack> endOuts = new ArrayList<>();
         List<Integer> endChances = new ArrayList<>();
         if (flower != null) {
@@ -892,9 +882,7 @@ public final class SkyRecipeMaps {
         }
         if (!endOuts.isEmpty()) reclamation(
             endOuts.toArray(new ItemStack[0]),
-            endChances.stream()
-                .mapToInt(Integer::intValue)
-                .toArray(),
+            ints(endChances),
             soils(Blocks.end_stone),
             dimension("ED"),
             flower != null && lotus != null ? "Use on one of the soils: a chorus flower or an Enderlotus."
@@ -902,121 +890,106 @@ public final class SkyRecipeMaps {
                     : "Use on one of the soils: an Enderlotus.");
     }
 
-    /** One page per mesh tier that finds anything: block + mesh (not used up) + fluid. */
+    /** One page per mesh that finds anything: block + mesh (not used up) + fluid. */
     private static void addSluice(DropTable t) {
-        boolean lava = t.fluid == FluidRegistry.LAVA;
-        for (int tier = t.minTier(); tier <= ItemMesh.MAX_TIER; tier++) {
-            if (ItemMesh.retired(tier)) continue;
+        for (int mesh : ItemMesh.TIERS) {
             List<ItemStack> outs = new ArrayList<>();
             List<Integer> chances = new ArrayList<>();
             for (DropTable.Drop d : t.getDrops()) {
-                float c = d.chanceAt(tier);
+                float c = d.chanceAt(mesh);
                 if (c <= 0) continue;
                 outs.add(d.stack);
-                chances.add(Math.max(1, Math.min(10000, Math.round(c * 10000))));
+                chances.add(gtChance(c));
             }
             if (outs.isEmpty()) continue;
-            int[] ch = new int[chances.size()];
-            for (int i = 0; i < ch.length; i++) ch[i] = chances.get(i);
-            ItemStack meshStack = new ItemStack(SkyContent.mesh, 0, tier);
-            // the lowest sluice this mesh fits in (lava: Bronze and up); one short line, the page is narrow
+            // the lowest sluice this mesh fits in (wood burns in lava); one short line, the page is narrow
             SluiceTier st = SluiceTier
-                .get(Math.max(SluiceTier.forMesh(tier), lava ? SluiceTier.BRONZE : SluiceTier.WOOD));
+                .get(t.fluid == FluidRegistry.LAVA ? SluiceTier.BRONZE : SluiceTier.forMesh(mesh));
             String need = StatCollector.translateToLocal("tile.gtnhnihilo.sluice." + st.name + ".name");
-            List<ItemStack[]> po = pages(outs.toArray(new ItemStack[0]));
-            List<int[]> pc = pages(ch);
-            for (ItemStack in : t.getInputs()) for (int pg = 0; pg < po.size(); pg++) {
+            List<ItemStack[]> outPages = pages(outs.toArray(new ItemStack[0]));
+            List<int[]> chancePages = pages(ints(chances));
+            for (ItemStack in : t.getInputs()) for (int pg = 0; pg < outPages.size(); pg++) ordered(
                 GTValues.RA.stdBuilder()
-                    .itemInputs(in, meshStack)
+                    .itemInputs(in, new ItemStack(SkyContent.mesh, 0, mesh))
                     .fluidInputs(new FluidStack(t.fluid, SieveRegistry.FLUID_PER_BLOCK))
-                    .itemOutputs(po.get(pg))
-                    .outputChances(pc.get(pg))
-                    .duration(ItemMesh.ticks(st.ticks, tier))
+                    .itemOutputs(outPages.get(pg))
+                    .outputChances(chancePages.get(pg))
+                    .duration(ItemMesh.ticks(st.ticks, mesh))
                     .eut(0)
-                    .setNEIDesc(
-                        t.dimensionBound()
-                            ? new String[] { st.tier == SluiceTier.MAX ? need : need + "+",
-                                StatCollector.translateToLocalFormatted(
-                                    "gtnhnihilo.sluice.only_in",
-                                    StatCollector.translateToLocal(t.dimensionKey)) }
-                            : new String[] { st.tier == SluiceTier.MAX ? need : need + "+" })
+                    .setNEIDesc(st.tier == SluiceTier.BRONZE ? need : need + "+")
                     .fake()
                     .ignoreCollision()
-                    .addTo(SLUICE)
-                    .forEach(r -> NEI_ORDER.putIfAbsent(r, NEI_ORDER.size()));
-            }
+                    .addTo(SLUICE));
         }
     }
 
-    /**
-     * loadComplete: the pools filled from GT's ore tables (planet stone dusts, end stone dust) once bartworks built
-     * them.
-     */
-    public static void populateOrePools() {
-        for (DropTable t : SieveRegistry.addOreTables()) addSluice(t);
+    /** A 0..1 chance in GT's units (10000 = 100%). */
+    private static int gtChance(float c) {
+        return Math.max(1, Math.min(10000, Math.round(c * 10000)));
     }
 
-    private static void addPool(RecipeMap<?> map, DropTable t, String... desc) {
-        addPool(map, t, null, desc);
+    private static int[] ints(List<Integer> l) {
+        return l.stream()
+            .mapToInt(Integer::intValue)
+            .toArray();
     }
 
     /** Outputs one NEI page shows; a longer list goes on more pages with the same inputs. */
-    public static final int PAGE = SieveFrontend.ROWS * 8;
+    private static final int PAGE = SieveFrontend.ROWS * 8;
 
-    /** {@code outs} cut into pages of {@link #PAGE}. */
+    /** {@code outs} cut into pages. */
     public static List<ItemStack[]> pages(ItemStack[] outs) {
+        return pages(outs, PAGE);
+    }
+
+    /** The chances that go with {@link #pages(ItemStack[])}. */
+    public static List<int[]> pages(int[] chances) {
+        return pages(chances, PAGE);
+    }
+
+    private static List<ItemStack[]> pages(ItemStack[] outs, int size) {
         List<ItemStack[]> l = new ArrayList<>();
-        for (int from = 0; from < outs.length; from += PAGE)
-            l.add(java.util.Arrays.copyOfRange(outs, from, Math.min(outs.length, from + PAGE)));
+        for (int from = 0; from < outs.length; from += size)
+            l.add(Arrays.copyOfRange(outs, from, Math.min(outs.length, from + size)));
         return l;
     }
 
-    /** The chances that go with {@link #pages}. */
-    public static List<int[]> pages(int[] chances) {
+    private static List<int[]> pages(int[] chances, int size) {
         List<int[]> l = new ArrayList<>();
-        for (int from = 0; from < chances.length; from += PAGE)
-            l.add(java.util.Arrays.copyOfRange(chances, from, Math.min(chances.length, from + PAGE)));
+        for (int from = 0; from < chances.length; from += size)
+            l.add(Arrays.copyOfRange(chances, from, Math.min(chances.length, from + size)));
         return l;
     }
 
     /** The soils each Reclamation Bone Meal page's soil slot cycles through. */
-    static final java.util.Map<gregtech.api.util.GTRecipe, List<ItemStack>> SOILS = new java.util.IdentityHashMap<>();
+    private static final Map<GTRecipe, List<ItemStack>> SOILS = new IdentityHashMap<>();
 
-    /** A Reclamation Bone Meal page: the bone meal, the soils it's used on (one slot), the world. */
-    private static void reclamation(DropTable t, List<ItemStack> soils, ItemStack world, String... desc) {
-        List<DropTable.Drop> drops = t.getDrops();
-        if (drops.isEmpty() || soils.isEmpty()) return;
-        ItemStack[] outs = new ItemStack[drops.size()];
-        int[] chances = new int[drops.size()];
+    /** A pool's Reclamation Bone Meal pages; none if the pool is empty. */
+    private static void reclamation(ReclamationPool.Pool pool, List<ItemStack> soils, ItemStack world, String... desc) {
+        List<ReclamationPool.Entry> entries = pool.entries();
+        ItemStack[] outs = new ItemStack[entries.size()];
+        int[] chances = new int[outs.length];
         for (int i = 0; i < outs.length; i++) {
-            outs[i] = drops.get(i).stack;
-            chances[i] = Math.max(1, Math.min(10000, Math.round(drops.get(i).chance * 10000)));
+            outs[i] = entries.get(i).stack.copy();
+            chances[i] = gtChance(pool.chance(entries.get(i)));
         }
         reclamation(outs, chances, soils, world, desc);
     }
 
+    /** Reclamation Bone Meal pages: the bone meal, the soils it's used on (one slot), the world. */
     private static void reclamation(ItemStack[] outs, int[] chances, List<ItemStack> soils, ItemStack world,
         String... desc) {
-        int page = ReclamationFrontend.ROWS * 8;
-        if (outs.length > page) {
-            List<ItemStack[]> po = new ArrayList<>();
-            List<int[]> pc = new ArrayList<>();
-            for (int from = 0; from < outs.length; from += page) {
-                int to = Math.min(outs.length, from + page);
-                po.add(java.util.Arrays.copyOfRange(outs, from, to));
-                pc.add(chances == null ? null : java.util.Arrays.copyOfRange(chances, from, to));
-            }
-            for (int i = 0; i < po.size(); i++) reclamation(po.get(i), pc.get(i), soils, world, desc);
-            return;
-        }
-        ItemStack rbm = new ItemStack(SkyContent.reclamationBoneMeal);
-        ItemStack[] ins = world == null ? new ItemStack[] { rbm, soils.get(0) }
-            : new ItemStack[] { rbm, soils.get(0), world };
-        gregtech.api.util.GTRecipeBuilder b = GTValues.RA.stdBuilder()
+        ItemStack meal = new ItemStack(SkyContent.reclamationBoneMeal);
+        ItemStack[] ins = world == null ? new ItemStack[] { meal, soils.get(0) }
+            : new ItemStack[] { meal, soils.get(0), world };
+        int size = ReclamationFrontend.ROWS * 8;
+        List<ItemStack[]> outPages = pages(outs, size);
+        List<int[]> chancePages = pages(chances, size);
+        for (int i = 0; i < outPages.size(); i++) for (GTRecipe r : GTValues.RA.stdBuilder()
             .itemInputs(ins)
-            .itemOutputs(outs);
-        if (chances != null) b.outputChances(chances);
-        for (gregtech.api.util.GTRecipe r : b.duration(20)
+            .itemOutputs(outPages.get(i))
+            .outputChances(chancePages.get(i))
+            .duration(20)
             .eut(0)
             .setNEIDesc(desc)
             .fake()
@@ -1024,40 +997,14 @@ public final class SkyRecipeMaps {
             .addTo(RECLAMATION)) SOILS.put(r, soils);
     }
 
-    /** Soil lists for the pages; null entries (a mod that isn't there) are skipped. */
+    /** Soil list of a page, from blocks and item specs; ones whose mod isn't there are skipped. */
     private static List<ItemStack> soils(Object... blocksOrSpecs) {
         List<ItemStack> l = new ArrayList<>();
         for (Object o : blocksOrSpecs) {
-            ItemStack s = o instanceof net.minecraft.block.Block b ? new ItemStack(b)
-                : o instanceof ItemStack st ? st : o instanceof String spec ? Stacks.resolve(spec, 1) : null;
-            if (s != null && s.getItem() != null) l.add(s);
+            ItemStack s = o instanceof Block b ? new ItemStack(b) : Stacks.resolve((String) o, 1);
+            if (s != null) l.add(s);
         }
         return l;
-    }
-
-    /** {@code world}: shown next to the input (the world it works in), or null. */
-    private static void addPool(RecipeMap<?> map, DropTable t, ItemStack world, String... desc) {
-        List<DropTable.Drop> drops = t.getDrops();
-        if (drops.isEmpty() || t.getInputs()
-            .isEmpty()) return;
-        ItemStack[] outs = new ItemStack[drops.size()];
-        int[] chances = new int[drops.size()];
-        for (int i = 0; i < outs.length; i++) {
-            outs[i] = drops.get(i).stack;
-            chances[i] = Math.max(1, Math.min(10000, Math.round(drops.get(i).chance * 10000)));
-        }
-        for (ItemStack in : t.getInputs()) {
-            GTValues.RA.stdBuilder()
-                .itemInputs(world == null ? new ItemStack[] { in } : new ItemStack[] { in, world })
-                .itemOutputs(outs)
-                .outputChances(chances)
-                .duration(20)
-                .eut(0)
-                .setNEIDesc(desc)
-                .fake()
-                .ignoreCollision()
-                .addTo(map);
-        }
     }
 
     private static String capital(String s) {

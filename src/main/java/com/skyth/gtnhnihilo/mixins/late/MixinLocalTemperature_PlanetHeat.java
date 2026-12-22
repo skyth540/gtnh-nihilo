@@ -1,6 +1,10 @@
 package com.skyth.gtnhnihilo.mixins.late;
 
+import java.util.Locale;
+
 import net.minecraft.client.Minecraft;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,13 +27,13 @@ public abstract class MixinLocalTemperature_PlanetHeat {
     private void gtnhnihilo$planetHeat(CallbackInfoReturnable<String> cir) {
         Minecraft mc = Minecraft.getMinecraft();
         World w = mc.theWorld;
-        if (w == null || mc.thePlayer == null) return;
+        EntityPlayer p = mc.thePlayer;
+        if (w == null || p == null) return;
         // only where the machines differ from the biome: a set heat, or a planet's own added heat
         if (!PeltierHeat.overrides()
             .containsKey(w.provider.getDimensionName()) && PeltierHeat.planet(w.provider) == 0) return;
-        int x = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posX),
-            y = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posY),
-            z = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posZ);
-        cir.setReturnValue(String.format(java.util.Locale.ENGLISH, "%.2f", (float) PeltierHeat.at(w, x, y, z)));
+        int heat = PeltierHeat
+            .at(w, MathHelper.floor_double(p.posX), MathHelper.floor_double(p.posY), MathHelper.floor_double(p.posZ));
+        cir.setReturnValue(String.format(Locale.ENGLISH, "%d.00", heat));
     }
 }

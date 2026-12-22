@@ -8,6 +8,4 @@ navigation:
 
 # Bosses and Endgame
 
-How to get boss rooms, dungeons and the materials that normally come from structures.
-
 <SubPages />

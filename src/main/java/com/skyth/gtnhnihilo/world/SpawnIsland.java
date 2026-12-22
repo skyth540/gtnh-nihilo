@@ -18,7 +18,7 @@ public class SpawnIsland {
     @SubscribeEvent
     public void onCreateSpawn(WorldEvent.CreateSpawnPosition event) {
         World world = event.world;
-        if (world.isRemote || world.provider.dimensionId != 0 || !VoidWorlds.isVoid(world)) {
+        if (world.provider.dimensionId != 0 || !VoidWorlds.isVoid(world)) {
             return;
         }
         event.setCanceled(true); // skip vanilla's search for a grass block (there is none)
@@ -56,7 +56,7 @@ public class SpawnIsland {
     }
 
     /** Height of the starting dirt block: in an ocean world it takes the sea's top layer, level with the water. */
-    public static int spawnY(World world) {
+    private static int spawnY(World world) {
         return VoidWorlds.isOceanOverworld(world.provider) ? Config.oceanWaterTop : Config.spawnIslandHeight;
     }
 }

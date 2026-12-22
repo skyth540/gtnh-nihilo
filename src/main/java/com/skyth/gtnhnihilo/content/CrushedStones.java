@@ -14,22 +14,20 @@ import gregtech.api.util.GTUtility;
 
 /**
  * loadComplete, after GTNH's own Macerator recipes: a planet stone macerates to its crushed stone, and crushed stone
- * to what the stone gave before (one dust and GTNH's byproduct), so dust is never more than one per stone. Crushed
- * netherrack and end stone macerate to one dust; netherrack and end stone themselves keep GTNH's recipe. The Forge
- * Hammer recipes are in SkyContent.
+ * to what GTNH's recipe gives for the stone (one dust and a byproduct), so dust is never more than one per stone.
+ * Crushed netherrack and end stone macerate to one dust; netherrack and end stone themselves keep GTNH's recipe. The
+ * Forge Hammer recipes are in SkyContent.
  */
 public final class CrushedStones {
-
-    public static int swapped;
 
     private CrushedStones() {}
 
     public static void init() {
-        swapped = 0;
+        int swapped = 0;
         for (BlockCrushed.Entry e : BlockCrushed.ENTRIES) {
             ItemStack stone = e.stone(), crushed = e.stack(1);
             if (stone == null || crushed == null) continue;
-            boolean planet = e.meta != BlockCrushed.NETHERRACK && e.meta != BlockCrushed.END_STONE;
+            boolean planet = e.body != null;
             List<GTRecipe> stock = new ArrayList<>();
             if (planet) for (GTRecipe r : RecipeMaps.maceratorRecipes.getAllRecipes())
                 if (r.mInputs != null && r.mInputs.length == 1 && GTUtility.areStacksEqual(r.mInputs[0], stone))
@@ -69,7 +67,7 @@ public final class CrushedStones {
                 .eut(2)
                 .addTo(RecipeMaps.maceratorRecipes);
         }
-        GTNHNihilo.LOG.info("Crushed stone: {} planet stones now macerate to crushed stone", swapped);
+        GTNHNihilo.LOG.info("Crushed stone: {} planet stones macerate to crushed stone", swapped);
     }
 
     private static int[] chances(GTRecipe r) {

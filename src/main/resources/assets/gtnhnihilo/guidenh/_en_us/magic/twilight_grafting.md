@@ -20,8 +20,6 @@ categories:
   <ItemImage id="TwilightForest:tile.TFSapling:8" scale="2" />
 </Row>
 
-The Twilight Forest's four magic trees never generate in a void world. <ResearchLink id="NIHILO_TWILIGHT">Twilight Grafting</ResearchLink> infuses their saplings.
+<ResearchLink id="NIHILO_TWILIGHT">Twilight Grafting</ResearchLink> infuses saplings of the Twilight Forest's four magic trees.
 
-Every one starts from a **Robust Twilight Oak sapling**, from Thaumic Tinkerer's Herba infused seeds.
-
-The Thaumonomicon and NEI show each infusion.
+The **Robust Twilight Oak sapling** comes from Thaumic Tinkerer's Herba infused seeds.

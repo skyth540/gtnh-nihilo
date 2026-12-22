@@ -4,11 +4,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.Config;
-import com.skyth.gtnhnihilo.living.LivingSelfTest.Check;
 
 import cpw.mods.fml.common.Loader;
 import gregtech.api.enums.TierEU;
@@ -35,7 +36,7 @@ public final class AE2SelfTest {
         List<String> bad = new ArrayList<>();
         for (int i = 0; i < AE2Presses.PRESS_METAS.length; i++) {
             ItemStack press = AE2Presses.press(i), lens = AE2Presses.lens(i);
-            GTRecipe r = AE2Presses.find(RecipeMaps.laserEngraverRecipes.getAllRecipes(), press, stone);
+            GTRecipe r = find(RecipeMaps.laserEngraverRecipes.getAllRecipes(), press, stone);
             if (r == null || r.mOutputs[0].getItemDamage() != AE2Presses.PRESS_METAS[i]
                 || r.mOutputs[0].stackSize != 1
                 || r.mEUt != TierEU.RECIPE_HV) {
@@ -101,8 +102,7 @@ public final class AE2SelfTest {
     private static boolean gtnhRoutes() {
         int ev = 0;
         for (int i = 0; i < AE2Presses.PRESS_METAS.length; i++)
-            if (AE2Presses.find(RecipeMaps.laserEngraverRecipes.getAllRecipes(), AE2Presses.press(i), ironBlock())
-                != null) ev++;
+            if (find(RecipeMaps.laserEngraverRecipes.getAllRecipes(), AE2Presses.press(i), ironBlock()) != null) ev++;
         return ev == 4 && inscriberCopies() == 4;
     }
 
@@ -111,11 +111,11 @@ public final class AE2SelfTest {
     }
 
     private static ItemStack ironBlock() {
-        return new ItemStack(net.minecraft.init.Blocks.iron_block);
+        return new ItemStack(Blocks.iron_block);
     }
 
     /** AE2 Inscriber recipes press + something -> the same press. */
-    static int inscriberCopies() {
+    private static int inscriberCopies() {
         int n = 0;
         try {
             Object api = Class.forName("appeng.api.AEApi")
@@ -139,5 +139,20 @@ public final class AE2SelfTest {
             }
         } catch (Throwable ignored) {}
         return n;
+    }
+
+    /** The recipe making {@code out} (from {@code in}, if given). */
+    private static GTRecipe find(Iterable<GTRecipe> recipes, ItemStack out, ItemStack... in) {
+        for (GTRecipe r : recipes) {
+            if (r.mOutputs == null || r.mOutputs.length == 0 || !GTUtility.areStacksEqual(r.mOutputs[0], out)) continue;
+            boolean all = true;
+            for (ItemStack want : in) {
+                boolean has = false;
+                if (r.mInputs != null) for (ItemStack i : r.mInputs) if (GTUtility.areStacksEqual(i, want)) has = true;
+                all &= has;
+            }
+            if (all) return r;
+        }
+        return null;
     }
 }

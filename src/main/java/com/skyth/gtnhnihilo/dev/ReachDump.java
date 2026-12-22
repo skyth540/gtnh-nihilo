@@ -10,17 +10,24 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.EnumCreatureType;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
@@ -33,6 +40,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.common.DimensionManager;
+import net.minecraftforge.common.IPlantable;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidContainerRegistry;
 import net.minecraftforge.fluids.FluidStack;
@@ -42,6 +50,10 @@ import net.minecraftforge.oredict.ShapelessOreRecipe;
 
 import com.google.gson.Gson;
 import com.skyth.gtnhnihilo.GTNHNihilo;
+import com.skyth.gtnhnihilo.living.BiomeShrine;
+import com.skyth.gtnhnihilo.living.ItemBiomeCatalyst;
+import com.skyth.gtnhnihilo.living.SkyLiving;
+import com.skyth.gtnhnihilo.voidmine.VoidTables;
 
 import cpw.mods.fml.common.registry.GameData;
 import gregtech.api.GregTechAPI;
@@ -62,6 +74,15 @@ import gregtech.api.util.GTRecipe;
 public final class ReachDump {
 
     private static final Gson GSON = new Gson();
+    /** Reads of each biome's spawn list: a Twilight Forest biome gives its real monster list only once in 20 calls. */
+    private static final int SPAWN_READS = 400;
+    /** Drops are random, and so is a slime's kind of drop when it is created: this many of each mob, 64 kills each. */
+    private static final int MOB_COPIES = 32;
+    /**
+     * Biomes are read on a grid of this many blocks. Biome maps are built from power-of-two cells, so a step like 256
+     * always lands on the same part of a cell and never sees narrow biomes such as the Thornlands; a prime does.
+     */
+    private static final int BIOME_STEP = 251, BIOME_RANGE = 16384;
     private static BufferedWriter out;
     private static final Map<String, String> names = new LinkedHashMap<>();
     private static final Map<String, Integer> counts = new LinkedHashMap<>();
@@ -566,9 +587,6 @@ public final class ReachDump {
                         r.nums = new LinkedHashMap<>();
                         r.nums.put("value", val);
                     }
-                    if (r.out.isEmpty() && r.nums != null) {
-                        // keep value maps (e.g. compost values) as zero-output records: skipped by emit
-                    }
                 }
                 emit(r);
             }
@@ -603,7 +621,6 @@ public final class ReachDump {
     private static void generic(Object o, Rec r, boolean top) {
         if (top) r.cls = o.getClass()
             .getName();
-        Set<String> outFields = new LinkedHashSet<>();
         if (top) {
             Object res = null;
             for (String m : new String[] { "getRecipeOutput", "getOutput", "getResult", "getOutputs", "getProducts" }) {
@@ -633,7 +650,6 @@ public final class ReachDump {
                     if (v instanceof String && !OreDictionary.doesOreNameExist((String) v)) continue;
                     if (isOut) {
                         if (r.out.isEmpty()) r.outputAny(v);
-                        outFields.add(f.getName());
                         continue;
                     }
                     if (v instanceof Map) {
@@ -652,7 +668,7 @@ public final class ReachDump {
                                     .isPrimitive())
                                 continue;
                             Collection<?> col = v instanceof Collection ? (Collection<?>) v
-                                : java.util.Arrays.asList((Object[]) v);
+                                : Arrays.asList((Object[]) v);
                             for (Object e : col) r.slot(e);
                         } else if (isRecipeObject(v) && top
                             && !(v instanceof Item)
@@ -666,7 +682,6 @@ public final class ReachDump {
     }
 
     private static void tinkers() throws Exception {
-        Object reg = staticField("tconstruct.library.TConstructRegistry", "instance");
         Class<?> tr = Class.forName("tconstruct.library.TConstructRegistry");
         for (String m : new String[] { "getTableCasting", "getBasinCasting" }) {
             Object casting = tr.getMethod(m)
@@ -691,7 +706,6 @@ public final class ReachDump {
             if (f != null && f.getFluid() != null) r.fout.add(new Object[] { fkey(f.getFluid()), f.amount });
             emit(r);
         }
-        if (reg == null) GTNHNihilo.LOG.debug("[reachdump] no TConstructRegistry instance");
     }
 
     private static void ae2() throws Exception {
@@ -763,7 +777,7 @@ public final class ReachDump {
     private static void mobs() throws Exception {
         WorldServer ws = DimensionManager.getWorld(0);
         Method few = null, rare = null, equip = null;
-        for (Method m : net.minecraft.entity.EntityLivingBase.class.getDeclaredMethods()) {
+        for (Method m : EntityLivingBase.class.getDeclaredMethods()) {
             Class<?>[] p = m.getParameterTypes();
             String n = m.getName();
             if ((n.equals("dropFewItems") || n.equals("func_70628_a")) && p.length == 2) few = m;
@@ -774,24 +788,27 @@ public final class ReachDump {
         Field hit = null;
         for (String n : new String[] { "recentlyHit", "field_70718_bc" }) {
             try {
-                hit = net.minecraft.entity.EntityLivingBase.class.getDeclaredField(n);
+                hit = EntityLivingBase.class.getDeclaredField(n);
                 hit.setAccessible(true);
             } catch (Throwable ignored) {}
         }
         for (Object o : EntityList.stringToClassMapping.keySet()) {
             String name = String.valueOf(o);
-            net.minecraft.entity.Entity e;
-            try {
-                e = EntityList.createEntityByName(name, ws);
-            } catch (Throwable t) {
-                continue;
-            }
-            if (!(e instanceof net.minecraft.entity.EntityLivingBase)) continue;
-            net.minecraft.entity.EntityLivingBase l = (net.minecraft.entity.EntityLivingBase) e;
             Rec r = new Rec("mobsim");
             r.m = name;
             Set<String> got = new LinkedHashSet<>();
-            for (int i = 0; i < 64; i++) {
+            EntityLivingBase l = null;
+            for (int i = 0; i < 64 * MOB_COPIES; i++) {
+                if (i % 64 == 0) {
+                    Entity e;
+                    try {
+                        e = EntityList.createEntityByName(name, ws);
+                    } catch (Throwable t) {
+                        break;
+                    }
+                    if (!(e instanceof EntityLivingBase)) break;
+                    l = (EntityLivingBase) e;
+                }
                 try {
                     l.captureDrops = true;
                     l.capturedDrops.clear();
@@ -799,15 +816,16 @@ public final class ReachDump {
                     if (few != null) few.invoke(l, true, 3);
                     if (rare != null && i % 4 == 0) rare.invoke(l, 3);
                     if (equip != null) equip.invoke(l, true, 3);
-                    for (net.minecraft.entity.item.EntityItem ei : l.capturedDrops) {
+                    for (EntityItem ei : l.capturedDrops) {
                         ItemStack s = ei.getEntityItem();
+                        // worn gear drops with random damage: one entry for all of it
+                        if (s.isItemStackDamageable() && s.getItemDamage() > 0) s.setItemDamage(1);
                         String k = key(s);
                         if (k != null && got.add(k)) r.output(s, 10000);
                     }
                 } catch (Throwable ignored) {}
             }
-            l.captureDrops = false;
-            emit(r);
+            if (l != null) emit(r);
         }
     }
 
@@ -817,12 +835,12 @@ public final class ReachDump {
         for (Object o : Item.itemRegistry) {
             Item it = (Item) o;
             Block plant = null;
-            if (it instanceof net.minecraftforge.common.IPlantable) {
+            if (it instanceof IPlantable) {
                 try {
-                    plant = ((net.minecraftforge.common.IPlantable) it).getPlant(ws, 0, 64, 0);
+                    plant = ((IPlantable) it).getPlant(ws, 0, 64, 0);
                 } catch (Throwable ignored) {}
             }
-            if (plant == null || plant == net.minecraft.init.Blocks.air) continue;
+            if (plant == null || plant == Blocks.air) continue;
             Rec r = new Rec("plant");
             r.slot(new ItemStack(it, 1, 0));
             Set<String> got = new LinkedHashSet<>();
@@ -849,9 +867,9 @@ public final class ReachDump {
             Map<String, Object> e = new LinkedHashMap<>();
             e.put("name", b.biomeName);
             for (EnumCreatureType t : EnumCreatureType.values()) {
-                List<String> l = new ArrayList<>();
+                Set<String> l = new TreeSet<>();
                 try {
-                    for (Object s : b.getSpawnableList(t)) {
+                    for (int i = 0; i < SPAWN_READS; i++) for (Object s : b.getSpawnableList(t)) {
                         Class<?> c = ((BiomeGenBase.SpawnListEntry) s).entityClass;
                         Object n = EntityList.classToStringMapping.get(c);
                         l.add(n != null ? n.toString() : c.getName());
@@ -877,15 +895,19 @@ public final class ReachDump {
                     "provider",
                     ws.provider.getClass()
                         .getName());
-                Set<Integer> seen = new java.util.TreeSet<>();
-                for (int x = -4096; x <= 4096; x += 256) for (int z = -4096; z <= 4096; z += 256) {
-                    BiomeGenBase b = ws.getWorldChunkManager()
-                        .getBiomeGenAt(x, z);
-                    if (b != null) seen.add(b.biomeID);
+                Set<Integer> seen = new TreeSet<>();
+                for (int x = -BIOME_RANGE; x <= BIOME_RANGE; x += BIOME_STEP) {
+                    for (int z = -BIOME_RANGE; z <= BIOME_RANGE; z += BIOME_STEP) {
+                        BiomeGenBase b = ws.getWorldChunkManager()
+                            .getBiomeGenAt(x, z);
+                        if (b != null) seen.add(b.biomeID);
+                    }
+                    ws.getWorldChunkManager()
+                        .cleanupCache();
                 }
                 e.put("biomes", seen);
-                e.put("rocketTier", com.skyth.gtnhnihilo.voidmine.VoidTables.rocketTier(ws));
-                e.put("uoName", com.skyth.gtnhnihilo.voidmine.VoidTables.dimName(ws));
+                e.put("rocketTier", VoidTables.rocketTier(ws));
+                e.put("uoName", VoidTables.dimName(ws));
             } catch (Throwable t) {
                 e.put("error", t.toString());
             }
@@ -905,6 +927,27 @@ public final class ReachDump {
             if (n != null) ids.put(String.valueOf(en.getKey()), n.toString());
         }
         w.put("entityIds", ids);
+        w.put("shrine", shrine());
         return w;
+    }
+
+    /** The Biome Shrine's biomes: which catalyst each takes and the two blocks its ring is built from. */
+    private static List<Object> shrine() {
+        List<Object> out = new ArrayList<>();
+        for (int t = 0; t < ItemBiomeCatalyst.NAMES.length; t++) {
+            if (!ItemBiomeCatalyst.exists(t)) continue;
+            List<Object> ring = new ArrayList<>();
+            for (BiomeShrine.Kind k : BiomeShrine.ring(t)) {
+                String id = k.block == Blocks.water ? "F:water"
+                    : Block.blockRegistry.getNameForObject(k.block) + ":" + (k.meta < 0 ? "*" : k.meta);
+                ring.add(Collections.singletonList(id));
+            }
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("biome", ItemBiomeCatalyst.biome(new ItemStack(SkyLiving.biomeCatalyst, 1, t)).biomeID);
+            e.put("catalyst", "gtnhnihilo:biome_catalyst:" + t);
+            e.put("ring", ring);
+            out.add(e);
+        }
+        return out;
     }
 }

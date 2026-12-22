@@ -1,8 +1,11 @@
 package com.skyth.gtnhnihilo.recipe;
 
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.Map;
+import java.util.List;
+import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
@@ -46,25 +49,23 @@ public final class RockBreakerStones {
     /** 96 ticks (4.8 s) a stone at LV: 12 s an ore against the Miner's 8. */
     public static final int TICKS = Math.round(MINER_TICKS_PER_ORE * SLOWER * ORES_PER_STONE);
 
-    /** Output item key ("id:meta") -> the body whose stone it is, for the Rock Breaker's dimension check. */
-    private static final Map<String, PlanetStones.Body> BY_STONE = new HashMap<>();
-    /** The Boldarnator recipes -> their body. */
-    private static final Map<GTRecipe, PlanetStones.Body> BY_RECIPE = new IdentityHashMap<>();
-    /** How many stones each machine got (self-test). */
-    public static int breakerStones, boldarnatorStones;
+    /** The stones with a recipe here. Kept as items: item ids are only final once a world is loaded. */
+    private static final List<ItemStack> STONES = new ArrayList<>();
+    /** The Boldarnator recipes. */
+    private static final Set<GTRecipe> RECIPES = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private RockBreakerStones() {}
 
-    private static String key(ItemStack s) {
-        return s == null || s.getItem() == null ? ""
-            : net.minecraft.item.Item.getIdFromItem(s.getItem()) + ":" + s.getItemDamage();
+    private static boolean isPlanetStone(ItemStack s) {
+        for (ItemStack stone : STONES) if (Stacks.matches(stone, s)) return true;
+        return false;
     }
 
     public static void init() {
+        int breaker = 0, boldarnator = 0;
         for (StoneGenTable.Row r : StoneGenTable.rows()) {
-            PlanetStones.Body b = r.body();
             ItemStack stone = r.output();
-            if (b == null || stone == null) continue;
+            if (r.body() == null || stone == null) continue;
             Fluid hot = r.hotFluid();
             Fluid sig = null, placeable = null;
             for (Fluid f : r.catalystFluids()) {
@@ -73,8 +74,8 @@ public final class RockBreakerStones {
             }
             if (hot == null || sig == null) continue;
             // Anubis and Maahes share a stone: one recipe, either world
-            if (BY_STONE.containsKey(key(stone))) continue;
-            BY_STONE.put(key(stone), b);
+            if (isPlanetStone(stone)) continue;
+            STONES.add(stone);
             // a gas comes here as its liquid (LiquefiedGases), which has a block like any other
             Block sigBlock = placeable != null ? placeable.getBlock() : null;
             Block hotBlock = hot.getBlock();
@@ -85,35 +86,34 @@ public final class RockBreakerStones {
                         .circuit(CIRCUIT)
                         .outputItem(out)
                         .duration(TICKS));
-                breakerStones++;
+                breaker++;
             }
-            java.util.Collection<GTRecipe> added = GTValues.RA.stdBuilder()
+            Collection<GTRecipe> added = GTValues.RA.stdBuilder()
                 .itemInputs(GTUtility.getIntegratedCircuit(CIRCUIT))
                 .fluidInputs(new FluidStack(sig, 1), new FluidStack(hot, 1))
                 .itemOutputs(stone.copy())
                 .duration(TICKS)
                 .eut(TierEU.RECIPE_LV)
                 .addTo(RecipeMaps.multiblockRockBreakerRecipes);
-            for (GTRecipe g : added) BY_RECIPE.put(g, b);
-            if (!added.isEmpty()) boldarnatorStones++;
+            RECIPES.addAll(added);
+            if (!added.isEmpty()) boldarnator++;
         }
-        GTNHNihilo.LOG
-            .info("Planet stones: {} in the Rock Breaker, {} in the Boldarnator", breakerStones, boldarnatorStones);
+        GTNHNihilo.LOG.info("Planet stones: {} in the Rock Breaker, {} in the Boldarnator", breaker, boldarnator);
     }
 
     /** Rock Breaker: a planet stone only on its own planet (Anubis and Maahes share theirs); other stones anywhere. */
     public static boolean allowed(ItemStack output, World w) {
-        if (!BY_STONE.containsKey(key(output))) return true;
-        PlanetStones.Body here = w == null ? null : PlanetStones.body(w);
-        return here != null && key(here.stack(1)).equals(key(output));
+        if (!isPlanetStone(output)) return true;
+        PlanetStones.Body here = PlanetStones.body(w);
+        return here != null && Stacks.matches(here.stack(1), output);
     }
 
     /** Boldarnator: false for one of these recipes away from its planet. */
     public static boolean allowed(GTRecipe r, World w) {
-        return !BY_RECIPE.containsKey(r) || allowed(r.mOutputs[0], w);
+        return !planetRecipe(r) || allowed(r.mOutputs[0], w);
     }
 
     public static boolean planetRecipe(GTRecipe r) {
-        return BY_RECIPE.containsKey(r);
+        return RECIPES.contains(r);
     }
 }

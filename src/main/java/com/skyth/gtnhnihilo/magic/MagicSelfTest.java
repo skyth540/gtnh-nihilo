@@ -7,29 +7,38 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.content.ItemMesh;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.TileSluice;
+import com.skyth.gtnhnihilo.living.SkyLiving;
+
+import thaumcraft.api.ThaumcraftApi;
+import thaumcraft.api.aspects.Aspect;
+import thaumcraft.api.aspects.AspectList;
+import thaumcraft.api.crafting.CrucibleRecipe;
+import thaumcraft.api.crafting.InfusionRecipe;
+import thaumcraft.api.research.ResearchCategories;
+import thaumcraft.api.research.ResearchPage;
+import vazkii.botania.api.BotaniaAPI;
+import vazkii.botania.api.recipe.RecipeManaInfusion;
 
 /** Headless checks for the magic integration, called from SelfTest. Each mod's part only when that mod is loaded. */
 public final class MagicSelfTest {
-
-    @FunctionalInterface
-    public interface Check {
-
-        void check(String name, boolean ok, String detail);
-    }
 
     private MagicSelfTest() {}
 
@@ -79,18 +88,16 @@ public final class MagicSelfTest {
         static void run(Check c, Set<String> lang) {
             c.check(
                 "magic/tc: Thaumonomicon tab",
-                thaumcraft.api.research.ResearchCategories.researchCategories.containsKey(ThaumicIntegration.CATEGORY),
+                ResearchCategories.researchCategories.containsKey(ThaumicIntegration.CATEGORY),
                 "");
             List<String> research = new ArrayList<>();
             for (String k : new String[] { ThaumicIntegration.VOID, ThaumicIntegration.SOILS, ThaumicIntegration.TAINT,
-                ThaumicIntegration.TWILIGHT })
-                if (thaumcraft.api.research.ResearchCategories.getResearch(k) != null) research.add(k);
+                ThaumicIntegration.TWILIGHT }) if (ResearchCategories.getResearch(k) != null) research.add(k);
             boolean twilight = ThaumicIntegration.tfSapling(4) != null;
             c.check("magic/tc: research registered", research.size() == (twilight ? 4 : 3), research.toString());
             boolean parents = true;
             for (String k : new String[] { ThaumicIntegration.TC_CRUCIBLE, ThaumicIntegration.TC_THAUMIUM,
-                ThaumicIntegration.TC_INFUSION })
-                parents &= thaumcraft.api.research.ResearchCategories.getResearch(k) != null;
+                ThaumicIntegration.TC_INFUSION }) parents &= ResearchCategories.getResearch(k) != null;
             c.check("magic/tc: Thaumcraft parent research exists (else ours could never unlock)", parents, "");
 
             boolean bop = SkyMagic.quicksand(1) != null;
@@ -100,7 +107,7 @@ public final class MagicSelfTest {
                 ThaumicIntegration.CRUCIBLE.keySet()
                     .toString());
             int inBook = 0;
-            for (Object r : thaumcraft.api.ThaumcraftApi.getCraftingRecipes())
+            for (Object r : ThaumcraftApi.getCraftingRecipes())
                 if (ThaumicIntegration.CRUCIBLE.containsValue(r) || ThaumicIntegration.INFUSION.containsValue(r))
                     inBook++;
             c.check(
@@ -109,11 +116,10 @@ public final class MagicSelfTest {
                 inBook + "");
 
             // behaviour: a crucible holding Praecantatio 4, Perditio 4, Limus 2 turns a slime ball into goo
-            thaumcraft.api.crafting.CrucibleRecipe goo = ThaumicIntegration.CRUCIBLE.get("tainted_goo");
-            thaumcraft.api.aspects.AspectList pot = new thaumcraft.api.aspects.AspectList()
-                .add(thaumcraft.api.aspects.Aspect.MAGIC, 5)
-                .add(thaumcraft.api.aspects.Aspect.ENTROPY, 4)
-                .add(thaumcraft.api.aspects.Aspect.SLIME, 2);
+            CrucibleRecipe goo = ThaumicIntegration.CRUCIBLE.get("tainted_goo");
+            AspectList pot = new AspectList().add(Aspect.MAGIC, 5)
+                .add(Aspect.ENTROPY, 4)
+                .add(Aspect.SLIME, 2);
             c.check(
                 "magic/tc: slime ball in a Praecantatio/Perditio/Limus crucible makes tainted goo",
                 goo != null && goo.matches(pot, new ItemStack(Items.slime_ball))
@@ -121,24 +127,21 @@ public final class MagicSelfTest {
                     && goo.getRecipeOutput()
                         .isItemEqual(ThaumicIntegration.taintedGoo()),
                 "");
-            thaumcraft.api.crafting.CrucibleRecipe myc = ThaumicIntegration.CRUCIBLE.get("mycelium");
+            CrucibleRecipe myc = ThaumicIntegration.CRUCIBLE.get("mycelium");
             c.check(
                 "magic/tc: dirt + Herba/Tenebrae/Perditio makes mycelium, not without the aspects",
-                myc != null
-                    && myc.matches(
-                        new thaumcraft.api.aspects.AspectList().add(thaumcraft.api.aspects.Aspect.PLANT, 2)
-                            .add(thaumcraft.api.aspects.Aspect.DARKNESS, 2)
-                            .add(thaumcraft.api.aspects.Aspect.ENTROPY, 2),
-                        new ItemStack(Blocks.dirt))
-                    && !myc.matches(
-                        new thaumcraft.api.aspects.AspectList().add(thaumcraft.api.aspects.Aspect.PLANT, 2),
-                        new ItemStack(Blocks.dirt)),
+                myc != null && myc.matches(
+                    new AspectList().add(Aspect.PLANT, 2)
+                        .add(Aspect.DARKNESS, 2)
+                        .add(Aspect.ENTROPY, 2),
+                    new ItemStack(Blocks.dirt))
+                    && !myc.matches(new AspectList().add(Aspect.PLANT, 2), new ItemStack(Blocks.dirt)),
                 "");
             if (twilight) {
                 String[] trees = { "tree_of_time", "tree_of_transformation", "miners_tree", "sorting_tree" };
                 boolean outs = true;
                 for (String k : trees) {
-                    thaumcraft.api.crafting.InfusionRecipe r = ThaumicIntegration.INFUSION.get(k);
+                    InfusionRecipe r = ThaumicIntegration.INFUSION.get(k);
                     outs &= r != null && r.getRecipeInput()
                         .isItemEqual(ThaumicIntegration.tfSapling(4)) && r.getRecipeOutput() instanceof ItemStack;
                 }
@@ -148,16 +151,13 @@ public final class MagicSelfTest {
                     ThaumicIntegration.INFUSION.keySet()
                         .toString());
             }
-            thaumcraft.api.crafting.InfusionRecipe sr = ThaumicIntegration.INFUSION.get("biome_shrine");
+            InfusionRecipe sr = ThaumicIntegration.INFUSION.get("biome_shrine");
             c.check(
                 "magic/tc: Biome Shrine infuses from an Arcane Pedestal",
-                com.skyth.gtnhnihilo.living.SkyLiving.shrine == null
-                    || sr != null && sr.getRecipeOutput() instanceof ItemStack o
-                        && net.minecraft.block.Block.getBlockFromItem(o.getItem())
-                            == com.skyth.gtnhnihilo.living.SkyLiving.shrine,
+                SkyLiving.shrine == null || sr != null && sr.getRecipeOutput() instanceof ItemStack o
+                    && Block.getBlockFromItem(o.getItem()) == SkyLiving.shrine,
                 "");
-            boolean tagged = SkyContent.dust == null
-                || thaumcraft.api.ThaumcraftApi.exists(net.minecraft.item.Item.getItemFromBlock(SkyContent.dust), 0);
+            boolean tagged = SkyContent.dust == null || ThaumcraftApi.exists(Item.getItemFromBlock(SkyContent.dust), 0);
             c.check(
                 "magic/tc: GTNH Nihilo items carry aspects",
                 tagged && ThaumicIntegration.taggedItems > 0,
@@ -167,13 +167,13 @@ public final class MagicSelfTest {
             keys.add("tc.research_category." + ThaumicIntegration.CATEGORY);
             List<String> translated = new ArrayList<>(research);
             // (the Node Seed's text is NodeSeedSelfTest's)
-            if (thaumcraft.api.research.ResearchCategories.getResearch(ThaumicIntegration.SHRINE) != null)
+            if (ResearchCategories.getResearch(ThaumicIntegration.SHRINE) != null)
                 translated.add(ThaumicIntegration.SHRINE);
             for (String k : translated) {
                 keys.add("tc.research_name." + k);
                 keys.add("tc.research_text." + k);
-                for (thaumcraft.api.research.ResearchPage pg : thaumcraft.api.research.ResearchCategories.getResearch(k)
-                    .getPages()) if (pg.type == thaumcraft.api.research.ResearchPage.PageType.TEXT) keys.add(pg.text);
+                for (ResearchPage pg : ResearchCategories.getResearch(k)
+                    .getPages()) if (pg.type == ResearchPage.PageType.TEXT) keys.add(pg.text);
             }
             List<String> missing = new ArrayList<>();
             c.check("magic/tc: every research text is translated", all(lang, keys, missing), missing.toString());
@@ -186,18 +186,18 @@ public final class MagicSelfTest {
 
         static void run(Check c, Set<String> lang) {
             int alchemy = 0;
-            for (vazkii.botania.api.recipe.RecipeManaInfusion r : vazkii.botania.api.BotaniaAPI.manaInfusionRecipes)
+            for (RecipeManaInfusion r : BotaniaAPI.manaInfusionRecipes)
                 if (BotanicIntegration.ALCHEMY.contains(r) && r.isAlchemy()) alchemy++;
             boolean bop = SkyMagic.quicksand(1) != null;
             c.check("magic/botania: mana alchemy recipes", alchemy == (bop ? 3 : 2), alchemy + "");
             boolean dirtToPodzol = false;
-            for (vazkii.botania.api.recipe.RecipeManaInfusion r : BotanicIntegration.ALCHEMY)
+            for (RecipeManaInfusion r : BotanicIntegration.ALCHEMY)
                 if (r.matches(new ItemStack(Blocks.dirt)) && r.getOutput()
                     .isItemEqual(SkyMagic.podzol(1))) dirtToPodzol = true;
             c.check("magic/botania: alchemy turns dirt into podzol", dirtToPodzol, "");
             c.check(
                 "magic/botania: Lexica Botania entry",
-                BotanicIntegration.entry != null && vazkii.botania.api.BotaniaAPI.getAllEntries()
+                BotanicIntegration.entry != null && BotaniaAPI.getAllEntries()
                     .contains(BotanicIntegration.entry) && BotanicIntegration.entry.pages.size() == 5,
                 "");
             List<String> keys = new ArrayList<>();
@@ -245,12 +245,12 @@ public final class MagicSelfTest {
 
                 // seeded: one draw per block, a roll exactly when it is under ROLL_CHANCE
                 long seed = 42L;
-                java.util.Random replay = new java.util.Random(seed);
+                Random replay = new Random(seed);
                 int want = 0;
                 for (int k = 0; k < 10; k++) if (replay.nextFloat() < SiftingTide.ROLL_CHANCE) want++;
                 in.input = new ItemStack(Blocks.gravel, 10);
                 out.input = new ItemStack(Blocks.gravel, 10);
-                SiftingTide.chance = new java.util.Random(seed);
+                SiftingTide.chance = new Random(seed);
                 int[] r3 = wash(w, x, y, z, in, out, true);
                 c.check(
                     "magic/bm: " + (int) (SiftingTide.ROLL_CHANCE * 100) + "% of the blocks washed get a paid roll",
@@ -288,7 +288,7 @@ public final class MagicSelfTest {
         }
 
         /** A random whose nextFloat is always the same. */
-        private static final class FixedRandom extends java.util.Random {
+        private static final class FixedRandom extends Random {
 
             private final float value;
 

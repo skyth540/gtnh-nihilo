@@ -1,14 +1,18 @@
 package com.skyth.gtnhnihilo.client;
 
 import java.util.Collections;
+import java.util.Random;
 import java.util.Set;
 import java.util.WeakHashMap;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
+import net.minecraftforge.client.event.EntityViewRenderEvent;
 
 import com.skyth.gtnhnihilo.living.TileBiomeShrine;
+
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /**
  * While a Biome Shrine ritual runs near the player, daylight fades out (sun, sky, clouds and fog; see
@@ -28,8 +32,8 @@ public final class RitualSky {
     /** The horizon fog darkens with the sky. */
     public static final class Fog {
 
-        @cpw.mods.fml.common.eventhandler.SubscribeEvent
-        public void fog(net.minecraftforge.client.event.EntityViewRenderEvent.FogColors e) {
+        @SubscribeEvent
+        public void fog(EntityViewRenderEvent.FogColors e) {
             if (dark <= 0) return;
             float k = 1F - DIM * dark;
             e.red *= k;
@@ -53,7 +57,7 @@ public final class RitualSky {
             && p.getDistanceSq(t.xCoord, t.yCoord, t.zCoord) < 256 * 256) near = t;
         dark = near != null ? Math.min(1F, dark + 0.04F) : Math.max(0F, dark - 0.02F);
         if (near == null || mc.isGamePaused()) return;
-        java.util.Random r = w.rand;
+        Random r = w.rand;
         if (dark < 0.5F || r.nextFloat() > 0.3F) return;
         // a strike somewhere on the edge of what the player can see
         double a = r.nextDouble() * Math.PI * 2;

@@ -1,25 +1,29 @@
 package com.skyth.gtnhnihilo.peltier;
 
 import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagIntArray;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.util.GTUtility;
 
 /**
- * Pairs the two ends of a Dimensional Peltier by name, from a Tesseract-style screen: make a link name or join one of
- * yours. Two ends of the same kind on the same link, owned by the same player, are a pair (in two dimensions, or in
- * two places of one). The names live in one save-wide registry ({@link Registry}, kept with the Overworld). Both ends
- * must be loaded
+ * Pairs the two ends of a Dimensional Peltier by name. Two ends of the same kind and owner on the same link are a pair,
+ * in two dimensions or in two places of one. The links live in one save-wide {@link Registry}. Both ends must be loaded
  * to run.
  */
 public final class PeltierLink {
@@ -34,73 +38,22 @@ public final class PeltierLink {
 
         PeltierLink link();
 
-        /** Built and ready (a multiblock's structure formed). */
+        /** Built and able to run. */
         boolean ready();
+
+        /** Just loaded, not yet known whether it is built. */
+        default boolean starting() {
+            return false;
+        }
 
         /** Heat of this end (see {@link PeltierHeat}). */
         int heat();
 
-        /** Biggest difference this end can use. */
-        int cap();
-
-        /** Slices this end counts (1 for a generator). */
-        int slices();
-
-        /** Efficiency in percent (100 for a generator). */
-        int efficiency();
-
-        /** Most EU/t the pair may make through this end (no limit for a generator). */
-        default long ceiling() {
-            return Long.MAX_VALUE;
-        }
-
-        /** This end has somewhere to put power out. */
-        boolean outputs();
-
-        /** Blocks this end takes up: min x, min z, max x, max z (one block for a generator). */
+        /** Blocks this end takes up: min x, min z, max x, max z. */
         default int[] footprint() {
             IGregTechTileEntity b = base();
             return new int[] { b.getXCoord(), b.getZCoord(), b.getXCoord(), b.getZCoord() };
         }
-    }
-
-    /** Chunks that must lie between two Peltier machines in one dimension for full power. */
-    public static final int SPACING_CHUNKS = 2;
-
-    /**
-     * True when another Peltier machine in this dimension has any part within {@link #SPACING_CHUNKS} chunks of any
-     * part of this one: both then run at half power. Only machines on a link (the ones that can run) count.
-     */
-    public static boolean tooClose(End self) {
-        Registry r = Registry.get();
-        if (r == null) return false;
-        int[] me = pos(self.base());
-        int[] a = chunks(self.footprint());
-        for (int[] p : r.all()) {
-            if (p[0] != me[0] || java.util.Arrays.equals(p, me)) continue;
-            End o = find(p);
-            if (o == null) continue;
-            int[] b = chunks(o.footprint());
-            int dx = Math.max(0, Math.max(a[0] - b[2], b[0] - a[2]));
-            int dz = Math.max(0, Math.max(a[1] - b[3], b[1] - a[3]));
-            if (Math.max(dx, dz) <= SPACING_CHUNKS) return true;
-        }
-        return false;
-    }
-
-    private static int[] chunks(int[] f) {
-        return new int[] { f[0] >> 4, f[1] >> 4, f[2] >> 4, f[3] >> 4 };
-    }
-
-    /** This end's name, "" until named. */
-    public String name = "";
-
-    public void save(NBTTagCompound n) {
-        n.setString("pName", name);
-    }
-
-    public void load(NBTTagCompound n) {
-        name = n.getString("pName");
     }
 
     /** Why a pair is not running; {@link #OK} when it is. */
@@ -113,184 +66,199 @@ public final class PeltierLink {
         NOT_READY
     }
 
-    /** Result of looking up the other end. */
+    /** Result of looking up the other end; {@link #other} is set only when the state is OK. */
     public static final class Pair {
 
         public final State state;
         public final End other;
-        /** Where the other end is, when known. */
-        public final int[] where;
 
-        Pair(State state, End other, int[] where) {
+        Pair(State state, End other) {
             this.state = state;
             this.other = other;
-            this.where = where;
         }
     }
 
-    static String key(End e) {
-        return e.kind() + "|"
-            + e.base()
-                .getOwnerName()
-            + "|"
-            + e.link().name;
+    /** Chunks that must lie between two Peltier machines in one dimension for full power. */
+    public static final int SPACING_CHUNKS = 2;
+    /** Most links one owner can make per kind of machine. */
+    private static final int MAX_LINKS = 256;
+
+    /** The link this end is on, "" for none. */
+    public String name = "";
+
+    public void save(NBTTagCompound n) {
+        n.setString("pName", name);
     }
 
-    static int[] pos(IGregTechTileEntity b) {
+    public void load(NBTTagCompound n) {
+        name = n.getString("pName");
+    }
+
+    // ---- one end ----
+
+    /** Links are the machine owner's: only they, or an operator, can change what a machine is linked to. */
+    public static boolean mayChange(End e, EntityPlayer p) {
+        return p.getUniqueID()
+            .equals(ownerId(e)) || p.canCommandSenderUseCommand(2, "");
+    }
+
+    private static UUID ownerId(End e) {
+        UUID id = e.base()
+            .getOwnerUuid();
+        return id == null ? GTUtility.defaultUuid : id;
+    }
+
+    /** The owner's links for this kind of machine are filed under this. */
+    private static String group(End e) {
+        return e.kind() + "|" + ownerId(e);
+    }
+
+    /** Dimension, x, y, z. */
+    private static int[] pos(End e) {
+        IGregTechTileEntity b = e.base();
         return new int[] { b.getWorld().provider.dimensionId, b.getXCoord(), b.getYCoord(), b.getZCoord() };
     }
 
-    /** Puts this end in the registry under its name (again); called on load and on naming. */
+    /** Files this end under its link; called when it loads and when its link changes. */
     public static void register(End self) {
         Registry r = Registry.get();
-        if (r == null) return;
-        r.remove(pos(self.base()));
-        if (!self.link().name.isEmpty()) r.add(key(self), pos(self.base()));
+        if (r != null) r.place(group(self), self.link().name, pos(self));
     }
 
-    /** Takes this end out of the registry (it was broken). */
+    /** Takes this end off the registry (it was broken). */
     public static void unregister(End self) {
         Registry r = Registry.get();
-        if (r != null) r.remove(pos(self.base()));
+        if (r != null) r.place("", "", pos(self));
     }
 
-    /** The other end: the one other end of the same name, loaded and ready. */
-    public static Pair other(End self) {
-        if (self.link().name.isEmpty()) return new Pair(State.UNNAMED, null, null);
-        Registry r = Registry.get();
-        if (r == null) return new Pair(State.ALONE, null, null);
-        int[] me = pos(self.base());
-        List<int[]> ends = r.ends(key(self));
-        int[] there = null;
-        int count = 0;
-        for (int[] p : ends) {
-            if (java.util.Arrays.equals(p, me)) continue;
-            count++;
-            there = p;
-        }
-        if (count == 0) return new Pair(State.ALONE, null, null);
-        if (count > 1) return new Pair(State.CROWDED, null, there);
-        End o = find(there);
-        if (o == null || o.kind() != self.kind()) return new Pair(State.UNLOADED, null, there);
-        if (!o.ready()) return new Pair(State.NOT_READY, o, there);
-        return new Pair(State.OK, o, there);
-    }
-
-    /** The end at a place, only if its chunk is loaded (never loads one). */
-    static End find(int[] p) {
-        WorldServer w = DimensionManager.getWorld(p[0]);
-        if (w == null || !w.getChunkProvider()
-            .chunkExists(p[1] >> 4, p[3] >> 4)) return null;
-        TileEntity te = w.getTileEntity(p[1], p[2], p[3]);
-        if (!(te instanceof IGregTechTileEntity)) return null;
-        Object m = ((IGregTechTileEntity) te).getMetaTileEntity();
-        return m instanceof End ? (End) m : null;
-    }
-
-    /** Sets this end's link ("" clears it). */
-    public static void setLink(End self, String n) {
-        self.link().name = n == null ? "" : n.trim();
+    /** Puts this end on a link, making the link if there is none; "" takes it off. */
+    public static void setLink(End self, String name) {
+        self.link().name = name;
         register(self);
         self.base()
             .markDirty();
     }
 
-    /** The links this end's owner has made for this kind of end, each with where it is used. */
-    public static List<String[]> links(End self) {
-        List<String[]> out = new ArrayList<>();
+    /** The one other end on this end's link, if it is loaded and ready. */
+    public static Pair other(End self) {
+        String name = self.link().name;
+        if (name.isEmpty()) return new Pair(State.UNNAMED, null);
         Registry r = Registry.get();
-        if (r == null) return out;
-        String owner = self.kind() + "|"
-            + self.base()
-                .getOwnerName()
-            + "|";
-        int[] me = pos(self.base());
-        for (String f : r.links(owner)) {
-            StringBuilder where = new StringBuilder();
-            for (int[] p : r.ends(owner + f)) {
-                if (java.util.Arrays.equals(p, me)) continue;
-                if (where.length() > 0) where.append(", ");
-                where.append(dimName(p[0]));
-            }
-            out.add(new String[] { f, where.toString() });
+        if (r == null) return new Pair(State.ALONE, null);
+        int[] me = pos(self), there = null;
+        for (int[] p : r.ends(group(self), name)) {
+            if (Arrays.equals(p, me)) continue;
+            if (there != null) return new Pair(State.CROWDED, null);
+            there = p;
         }
-        return out;
+        if (there == null) return new Pair(State.ALONE, null);
+        End o = find(there);
+        if (o == null || o.kind() != self.kind() || o.starting()) return new Pair(State.UNLOADED, null);
+        return o.ready() ? new Pair(State.OK, o) : new Pair(State.NOT_READY, null);
     }
 
-    /** Makes a link for this end's owner. */
-    public static void create(End self, String f) {
-        Registry r = Registry.get();
-        if (r != null && !f.trim()
-            .isEmpty()) r.create(
-                self.kind() + "|"
-                    + self.base()
-                        .getOwnerName()
-                    + "|",
-                f.trim());
-    }
-
-    /** Deletes a link of this end's owner if no end uses it. */
-    public static boolean delete(End self, String f) {
-        Registry r = Registry.get();
-        String owner = self.kind() + "|"
-            + self.base()
-                .getOwnerName()
-            + "|";
-        if (r == null || !r.ends(owner + f)
-            .isEmpty()) return false;
-        r.delete(owner, f);
-        return true;
-    }
-
-    static String dimName(int dim) {
-        WorldServer w = DimensionManager.getWorld(dim);
-        return w == null ? String.valueOf(dim) : w.provider.getDimensionName();
-    }
-
-    /**
-     * EU/t this end puts out: the pair's output split between the ends that can put power out, halved when another
-     * Peltier machine is too close ({@link #tooClose}).
-     */
-    public static long share(End self, End other, long pairOutput) {
-        if (!self.outputs()) return 0;
-        long mine = other.outputs() ? pairOutput / 2 : pairOutput;
-        return tooClose(self) ? mine / 2 : mine;
+    /** The end at a place, only if its chunk is loaded (never loads one). */
+    private static End find(int[] p) {
+        WorldServer w = DimensionManager.getWorld(p[0]);
+        if (w == null || !w.blockExists(p[1], p[2], p[3])) return null;
+        return w.getTileEntity(p[1], p[2], p[3]) instanceof IGregTechTileEntity te
+            && te.getMetaTileEntity() instanceof End e ? e : null;
     }
 
     /** The Heat Difference the pair counts: the gap in heat, more the further apart in space the ends are. */
     public static int difference(End a, End b) {
-        return PeltierHeat.difference(a.heat(), b.heat(), PeltierSpace.bonus(dim(a), dim(b)));
+        return PeltierHeat.difference(a.heat(), b.heat(), PeltierSpace.bonus(pos(a)[0], pos(b)[0]));
     }
 
-    private static int dim(End e) {
-        return e.base() == null ? 0
-            : e.base()
-                .getWorld().provider.dimensionId;
+    /**
+     * True when another Peltier machine in this dimension has any part within {@link #SPACING_CHUNKS} chunks of any
+     * part of this one: both then run at half power. Only machines on a link (the ones that can run) count.
+     */
+    public static boolean tooClose(End self) {
+        Registry r = Registry.get();
+        if (r == null) return false;
+        int[] me = pos(self), a = self.footprint();
+        for (Map<String, List<int[]>> links : r.groups.values())
+            for (List<int[]> ends : links.values()) for (int[] p : ends) {
+                if (p[0] != me[0] || Arrays.equals(p, me)) continue;
+                End o = find(p);
+                if (o == null) continue;
+                int[] b = o.footprint();
+                if (chunkGap(a[0], a[2], b[0], b[2]) <= SPACING_CHUNKS
+                    && chunkGap(a[1], a[3], b[1], b[3]) <= SPACING_CHUNKS) return true;
+            }
+        return false;
     }
 
-    /** The pair's output: the weaker end sets the limit, slices, efficiency and ceiling. */
-    public static long pairOutput(End a, End b) {
-        int diff = difference(a, b);
-        int cap = Math.min(a.cap(), b.cap());
-        long out = PeltierHeat
-            .arrayOutput(diff, cap, Math.min(a.slices(), b.slices()), Math.min(a.efficiency(), b.efficiency()));
-        return Math.min(out, Math.min(a.ceiling(), b.ceiling()));
+    /** Chunks from one block range to another along one axis, 0 when they share a chunk. */
+    private static int chunkGap(int minA, int maxA, int minB, int maxB) {
+        return Math.max(0, Math.max((minA >> 4) - (maxB >> 4), (minB >> 4) - (maxA >> 4)));
     }
 
-    /** Save-wide registry of named ends: name key to the ends' places (dimension, x, y, z). */
+    // ---- the owner's links ----
+
+    /** The links this end's owner has made for this kind of end: name, and the dimensions of the other ends on it. */
+    public static List<String[]> links(End self) {
+        List<String[]> out = new ArrayList<>();
+        Registry r = Registry.get();
+        if (r == null) return out;
+        int[] me = pos(self);
+        for (Map.Entry<String, List<int[]>> link : r.links(group(self))
+            .entrySet()) {
+            List<String> where = new ArrayList<>();
+            for (int[] p : link.getValue()) if (!Arrays.equals(p, me)) where.add(dimName(p[0]));
+            out.add(new String[] { link.getKey(), String.join(", ", where) });
+        }
+        return out;
+    }
+
+    public static boolean exists(End self, String name) {
+        Registry r = Registry.get();
+        return r != null && r.links(group(self))
+            .containsKey(name);
+    }
+
+    /** Makes a link for this end's owner. False when they have too many. */
+    public static boolean create(End self, String name) {
+        if (exists(self, name)) return true;
+        Registry r = Registry.get();
+        if (r == null || r.links(group(self))
+            .size() >= MAX_LINKS) return false;
+        r.create(group(self), name);
+        return true;
+    }
+
+    /** Deletes a link of this end's owner if no end uses it. */
+    public static boolean delete(End self, String name) {
+        Registry r = Registry.get();
+        return r != null && r.delete(group(self), name);
+    }
+
+    private static String dimName(int dim) {
+        WorldServer w = DimensionManager.getWorld(dim);
+        try {
+            return (w != null ? w.provider : DimensionManager.createProviderFor(dim)).getDimensionName();
+        } catch (RuntimeException e) { // a dimension that no longer exists
+            return String.valueOf(dim);
+        }
+    }
+
+    /** Save-wide list of links: owner group, link name, the places (dimension, x, y, z) of the ends on it. */
     public static final class Registry extends WorldSavedData {
 
-        public static final String ID = "gtnhnihilo_peltier";
-        private final Map<String, List<int[]>> names = new LinkedHashMap<>();
-        /** Links made, by owner key (kind|owner|). */
-        private final Map<String, java.util.Set<String>> made = new LinkedHashMap<>();
+        private static final String ID = "gtnhnihilo_peltier";
+        /** "base" and "Base" are two links, listed next to each other. */
+        private static final Comparator<String> BY_NAME = String.CASE_INSENSITIVE_ORDER
+            .thenComparing(Comparator.naturalOrder());
+
+        private final Map<String, Map<String, List<int[]>>> groups = new HashMap<>();
 
         public Registry(String id) {
             super(id);
         }
 
         /** The registry, kept with the Overworld; null before the server has worlds. */
-        public static Registry get() {
+        static Registry get() {
             WorldServer ow = DimensionManager.getWorld(0);
             if (ow == null) return null;
             Registry r = (Registry) ow.mapStorage.loadData(Registry.class, ID);
@@ -301,88 +269,70 @@ public final class PeltierLink {
             return r;
         }
 
-        /** Every registered end's place. */
-        List<int[]> all() {
-            List<int[]> l = new ArrayList<>();
-            for (List<int[]> v : names.values()) l.addAll(v);
-            return l;
+        Map<String, List<int[]>> links(String group) {
+            return groups.getOrDefault(group, Collections.emptyMap());
         }
 
-        List<int[]> ends(String key) {
-            List<int[]> l = names.get(key);
-            return l == null ? new ArrayList<>() : l;
+        List<int[]> ends(String group, String name) {
+            return links(group).getOrDefault(name, Collections.emptyList());
         }
 
-        java.util.Set<String> links(String owner) {
-            java.util.Set<String> s = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-            java.util.Set<String> m = made.get(owner);
-            if (m != null) s.addAll(m);
-            for (String k : names.keySet()) if (k.startsWith(owner)) s.add(k.substring(owner.length()));
-            return s;
+        List<int[]> create(String group, String name) {
+            return groups.computeIfAbsent(group, k -> new TreeMap<>(BY_NAME))
+                .computeIfAbsent(name, k -> {
+                    markDirty();
+                    return new ArrayList<>();
+                });
         }
 
-        void create(String owner, String f) {
-            if (made.computeIfAbsent(owner, k -> new java.util.LinkedHashSet<>())
-                .add(f)) markDirty();
-        }
-
-        void delete(String owner, String f) {
-            java.util.Set<String> m = made.get(owner);
-            if (m != null && m.remove(f)) markDirty();
-        }
-
-        void add(String key, int[] p) {
-            names.computeIfAbsent(key, k -> new ArrayList<>())
-                .add(p);
+        boolean delete(String group, String name) {
+            List<int[]> ends = links(group).get(name);
+            if (ends == null || !ends.isEmpty()) return false;
+            links(group).remove(name);
             markDirty();
+            return true;
         }
 
-        void remove(int[] p) {
-            for (Iterator<Map.Entry<String, List<int[]>>> it = names.entrySet()
-                .iterator(); it.hasNext();) {
-                List<int[]> l = it.next()
-                    .getValue();
-                if (l.removeIf(q -> java.util.Arrays.equals(q, p))) markDirty();
-                if (l.isEmpty()) it.remove();
+        /** Moves the end at {@code p} to this link and off any other; name "" only takes it off. */
+        void place(String group, String name, int[] p) {
+            List<int[]> now = name.isEmpty() ? null : create(group, name);
+            boolean there = false;
+            for (Map<String, List<int[]>> links : groups.values()) for (List<int[]> ends : links.values()) {
+                if (ends == now) there = ends.stream()
+                    .anyMatch(q -> Arrays.equals(q, p));
+                else if (ends.removeIf(q -> Arrays.equals(q, p))) markDirty();
             }
+            if (now == null || there) return;
+            now.add(p);
+            markDirty();
         }
 
         @Override
         public void readFromNBT(NBTTagCompound n) {
-            names.clear();
-            made.clear();
-            NBTTagList fl = n.getTagList("made", 10);
-            for (int i = 0; i < fl.tagCount(); i++) {
-                NBTTagCompound e = fl.getCompoundTagAt(i);
-                made.computeIfAbsent(e.getString("owner"), k -> new java.util.LinkedHashSet<>())
-                    .add(e.getString("f"));
-            }
-            NBTTagList list = n.getTagList("ends", 10);
+            groups.clear();
+            NBTTagList list = n.getTagList("links", 10);
             for (int i = 0; i < list.tagCount(); i++) {
                 NBTTagCompound e = list.getCompoundTagAt(i);
-                names.computeIfAbsent(e.getString("key"), k -> new ArrayList<>())
-                    .add(e.getIntArray("pos"));
+                List<int[]> ends = create(e.getString("group"), e.getString("name"));
+                NBTTagList places = e.getTagList("ends", 11);
+                for (int k = 0; k < places.tagCount(); k++) ends.add(places.func_150306_c(k));
             }
+            setDirty(false);
         }
 
         @Override
         public void writeToNBT(NBTTagCompound n) {
             NBTTagList list = new NBTTagList();
-            for (Map.Entry<String, List<int[]>> en : names.entrySet()) for (int[] p : en.getValue()) {
+            groups.forEach((group, links) -> links.forEach((name, ends) -> {
                 NBTTagCompound e = new NBTTagCompound();
-                e.setString("key", en.getKey());
-                e.setIntArray("pos", p);
+                e.setString("group", group);
+                e.setString("name", name);
+                NBTTagList places = new NBTTagList();
+                for (int[] p : ends) places.appendTag(new NBTTagIntArray(p));
+                e.setTag("ends", places);
                 list.appendTag(e);
-            }
-            n.setTag("ends", list);
-            NBTTagList fl = new NBTTagList();
-            for (Map.Entry<String, java.util.Set<String>> en : made.entrySet()) for (String f : en.getValue()) {
-                NBTTagCompound e = new NBTTagCompound();
-                e.setString("owner", en.getKey());
-                e.setString("f", f);
-                fl.appendTag(e);
-            }
-            n.setTag("made", fl);
+            }));
+            n.setTag("links", list);
         }
     }
 }

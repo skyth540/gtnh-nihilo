@@ -1,11 +1,15 @@
 package com.skyth.gtnhnihilo.content;
 
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
+import net.minecraft.server.management.PlayerManager;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.WorldServer;
 
 /** Tile entity whose whole NBT is sent to clients so the renderer can show contents and fill levels. */
 public abstract class TileSynced extends TileEntity {
@@ -24,14 +28,13 @@ public abstract class TileSynced extends TileEntity {
      * what makes hundreds of busy machines lag).
      */
     protected void flushSync() {
-        if (!syncQueued || !(worldObj instanceof net.minecraft.world.WorldServer ws)) return;
+        if (!syncQueued || !(worldObj instanceof WorldServer ws)) return;
         syncQueued = false;
+        PlayerManager watchers = ws.getPlayerManager();
         Packet pkt = null;
-        for (Object o : ws.playerEntities) {
-            if (!(o instanceof net.minecraft.entity.player.EntityPlayerMP p) || p.playerNetServerHandler == null)
-                continue;
-            if (!ws.getPlayerManager()
-                .isPlayerWatchingChunk(p, xCoord >> 4, zCoord >> 4)) continue;
+        for (EntityPlayer o : ws.playerEntities) {
+            if (!(o instanceof EntityPlayerMP p) || p.playerNetServerHandler == null
+                || !watchers.isPlayerWatchingChunk(p, xCoord >> 4, zCoord >> 4)) continue;
             if (pkt == null) pkt = getDescriptionPacket();
             p.playerNetServerHandler.sendPacket(pkt);
         }

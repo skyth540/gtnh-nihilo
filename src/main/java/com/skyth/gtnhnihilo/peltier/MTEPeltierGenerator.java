@@ -2,12 +2,19 @@ package com.skyth.gtnhnihilo.peltier;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.FluidStack;
+
+import com.skyth.gtnhnihilo.client.PeltierSound;
 
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.Textures;
@@ -17,6 +24,8 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEBasicGenerator;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.render.TextureFactory;
+import mcp.mobius.waila.api.IWailaConfigHandler;
+import mcp.mobius.waila.api.IWailaDataAccessor;
 
 /**
  * Dimensional Peltier Generator (MV, HV, EV): one end of a single-block pair in two places. Each generator makes its
@@ -28,7 +37,11 @@ public class MTEPeltierGenerator extends MTEBasicGenerator implements PeltierLin
 
     public static final int KIND = 0;
     private static final int RECHECK = 20;
-    /** Client side: the running sound while it plays. */
+    private static final ITexture HOT = TextureFactory.of(PeltierIcon.GENERATOR_HOT),
+        COLD = TextureFactory.of(PeltierIcon.GENERATOR_COLD), HOT_GLOW = glow(PeltierIcon.GENERATOR_HOT_GLOW),
+        COLD_GLOW = glow(PeltierIcon.GENERATOR_COLD_GLOW);
+
+    /** Client side: the running sound while it plays (a client-only class, so not named here). */
     private Object sound;
 
     private final PeltierLink link = new PeltierLink();
@@ -81,27 +94,7 @@ public class MTEPeltierGenerator extends MTEBasicGenerator implements PeltierLin
         return PeltierHeat.at(b.getWorld(), b.getXCoord(), b.getYCoord(), b.getZCoord());
     }
 
-    @Override
-    public int cap() {
-        return PeltierHeat.GENERATOR_FULL;
-    }
-
-    @Override
-    public int slices() {
-        return 1;
-    }
-
-    @Override
-    public int efficiency() {
-        return 100;
-    }
-
-    @Override
-    public boolean outputs() {
-        return true;
-    }
-
-    /** EU/t this generator puts out now. */
+    /** EU/t this generator puts out once warmed up. */
     public long share() {
         return share;
     }
@@ -110,7 +103,7 @@ public class MTEPeltierGenerator extends MTEBasicGenerator implements PeltierLin
         return state;
     }
 
-    private void update() {
+    private void findPair() {
         PeltierLink.Pair p = PeltierLink.other(this);
         state = p.state;
         if (p.state != PeltierLink.State.OK) {
@@ -130,10 +123,10 @@ public class MTEPeltierGenerator extends MTEBasicGenerator implements PeltierLin
     /** The active state reached the client: start or stop the running sound now. */
     @Override
     public void onClientSoundStateChanged() {
-        sound = com.skyth.gtnhnihilo.client.PeltierSound.update(getBaseMetaTileEntity(), sound);
+        sound = PeltierSound.update(getBaseMetaTileEntity(), sound);
     }
 
-    /** GT skips client ticks unless asked: they restart the running sound if it ended. */
+    /** GT's tanks skip client ticks: this one needs them to restart the running sound if it ended. */
     @Override
     public boolean needsClientTick() {
         return true;
@@ -142,17 +135,18 @@ public class MTEPeltierGenerator extends MTEBasicGenerator implements PeltierLin
     @Override
     public void onPostTick(IGregTechTileEntity base, long tick) {
         if (!base.isServerSide()) {
-            sound = com.skyth.gtnhnihilo.client.PeltierSound.update(base, sound);
+            sound = PeltierSound.update(base, sound);
             return;
         }
         // check on the first tick too, so a freshly loaded generator doesn't read as stopped and lose its warmth
         if (!checked || tick % RECHECK == 0) {
-            update();
+            findPair();
             checked = true;
         }
         boolean on = share > 0 && base.isAllowedToWork();
         // the other end not loaded yet (a restart, a chunk loading late) keeps the warmth
-        warm = on ? PeltierHeat.warmUp(warm, 1) : state == PeltierLink.State.UNLOADED ? warm : 0;
+        if (on) warm = PeltierHeat.warmUp(warm, 1);
+        else if (state != PeltierLink.State.UNLOADED) warm = 0;
         long eu = Math.round(share * warm);
         if (on && eu > 0)
             base.increaseStoredEnergyUnits(Math.min(eu, maxEUStore() - base.getUniversalEnergyStored()), true);
@@ -162,9 +156,8 @@ public class MTEPeltierGenerator extends MTEBasicGenerator implements PeltierLin
     @Override
     public boolean onRightclick(IGregTechTileEntity base, EntityPlayer p, ForgeDirection side, float x, float y,
         float z) {
-        // no fuel and no tank: right-clicking opens the link screen (GT handles tools before this)
-        if (base.isServerSide() && p instanceof net.minecraft.entity.player.EntityPlayerMP mp)
-            PeltierNet.show(this, mp);
+        // GT handles tools before this
+        if (base.isServerSide() && p instanceof EntityPlayerMP mp) PeltierNet.show(this, mp);
         return true;
     }
 
@@ -207,7 +200,7 @@ public class MTEPeltierGenerator extends MTEBasicGenerator implements PeltierLin
         } else l.add(
             StatCollector.translateToLocal(
                 "gtnhnihilo.peltier.state." + state.name()
-                    .toLowerCase()));
+                    .toLowerCase(Locale.ROOT)));
         return l.toArray(new String[0]);
     }
 
@@ -278,73 +271,51 @@ public class MTEPeltierGenerator extends MTEBasicGenerator implements PeltierLin
     }
 
     @Override
+    public boolean isFluidInputAllowed(FluidStack fluid) {
+        return false; // GT looks in the recipe map, and there is none
+    }
+
+    @Override
     public boolean allowPutStack(IGregTechTileEntity base, int slot, ForgeDirection side, ItemStack s) {
         return false;
     }
 
-    // ---- looks: an HV casing with the teleporter's eye on top and sides, energy out at the front ----
+    // ---- looks: a plain hull of its tier, energy out at the front ----
 
     @Override
     public ITexture[] getFront(byte c) {
         return new ITexture[] { super.getFront(c)[0], Textures.BlockIcons.OVERLAYS_ENERGY_OUT[mTier] };
     }
 
-    @Override
-    public ITexture[] getFrontActive(byte c) {
-        return getFront(c);
+    private static ITexture glow(PeltierIcon icon) {
+        return TextureFactory.builder()
+            .addIcon(icon)
+            .glow()
+            .build();
     }
 
-    // no face: plain hull on top and bottom
+    /** A hot panel on the side left of the front and a cold one on the right; they glow while it runs. */
     @Override
-    public ITexture[] getTop(byte c) {
-        return new ITexture[] { super.getTop(c)[0] };
-    }
-
-    @Override
-    public ITexture[] getTopActive(byte c) {
-        return getTop(c);
-    }
-
-    /** A hot panel on the side left of the front and a cold one on the right, running or not. */
-    @Override
-    public ITexture[] getTexture(gregtech.api.interfaces.tileentity.IGregTechTileEntity base, ForgeDirection side,
-        ForgeDirection facing, int colorIndex, boolean active, boolean redstone) {
+    public ITexture[] getTexture(IGregTechTileEntity base, ForgeDirection side, ForgeDirection facing, int colorIndex,
+        boolean active, boolean redstone) {
         boolean flat = facing == ForgeDirection.UP || facing == ForgeDirection.DOWN;
         ForgeDirection hot = flat ? ForgeDirection.EAST : facing.getRotation(ForgeDirection.UP);
         if (side != hot && side != hot.getOpposite())
             return super.getTexture(base, side, facing, colorIndex, active, redstone);
         boolean isHot = side == hot;
-        ITexture hull = super.getSides((byte) colorIndex)[0];
-        ITexture panel = TextureFactory.of(isHot ? PeltierIcon.GENERATOR_HOT : PeltierIcon.GENERATOR_COLD);
-        if (!active) return new ITexture[] { hull, panel };
-        return new ITexture[] { hull, panel, TextureFactory.builder()
-            .addIcon(isHot ? PeltierIcon.GENERATOR_HOT_GLOW : PeltierIcon.GENERATOR_COLD_GLOW)
-            .glow()
-            .build() };
-    }
-
-    // any side that is not hot or cold: plain hull
-    @Override
-    public ITexture[] getSides(byte c) {
-        return new ITexture[] { super.getSides(c)[0] };
+        ITexture hull = getSides((byte) colorIndex)[0], panel = isHot ? HOT : COLD;
+        return active ? new ITexture[] { hull, panel, isHot ? HOT_GLOW : COLD_GLOW } : new ITexture[] { hull, panel };
     }
 
     @Override
-    public ITexture[] getSidesActive(byte c) {
-        return getSides(c);
-    }
-
-    @Override
-    public void getWailaNBTData(net.minecraft.entity.player.EntityPlayerMP player,
-        net.minecraft.tileentity.TileEntity te, NBTTagCompound tag, net.minecraft.world.World world, int x, int y,
+    public void getWailaNBTData(EntityPlayerMP player, TileEntity te, NBTTagCompound tag, World world, int x, int y,
         int z) {
         super.getWailaNBTData(player, te, tag, world, x, y, z);
         PeltierWaila.put(tag, getBaseMetaTileEntity().isAllowedToWork() ? Math.round(share * warm) : 0, mTier);
     }
 
     @Override
-    public void getWailaBody(ItemStack stack, List<String> tip, mcp.mobius.waila.api.IWailaDataAccessor acc,
-        mcp.mobius.waila.api.IWailaConfigHandler config) {
+    public void getWailaBody(ItemStack stack, List<String> tip, IWailaDataAccessor acc, IWailaConfigHandler config) {
         super.getWailaBody(stack, tip, acc, config);
         PeltierWaila.line(tip, acc.getNBTData());
     }

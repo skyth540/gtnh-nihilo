@@ -14,13 +14,11 @@ bindings:
 
 <BlockImage id="gtnhnihilo:twilight_gravel" scale="3" align="right" />
 
-Some ores only generate in the Twilight Forest: sapphire, green sapphire, olivine, cryolite, the infused Thaumcraft ores, amber and cinnabar. They come out of Twilight Gravel in GregTech's Sifter.
+Sift it for the Twilight Forest's ores: sapphire, green sapphire, olivine, cryolite, infused stone, amber and cinnabar. See [Sifter Veins](sifter_veins.md).
 
-There is no recipe. **Any gravel that drops as an item in the Twilight Forest turns into Twilight Gravel**: mine it, hammer cobblestone, or throw gravel on the ground. Carry it home in your inventory or a chest. If it drops as an item anywhere else it turns back into gravel.
+**Any gravel that drops as an item in the Twilight Forest turns into Twilight Gravel**: mine it, hammer cobblestone, or throw gravel on the ground. If it drops as an item anywhere else it turns back into gravel, so carry it home in your inventory or a chest.
 
-Put it in a Sifter, anywhere, with a programmed circuit for the vein. Every Twilight Forest vein has one, from LV. See [Sifter Veins](sifter_veins.md).
-
-Twilight Gravel gives these infused ores and amber. Their dusts are used in the [Biome Shrine](../living/biome_shrine.md) and every [Biome Catalyst](../living/biome_catalysts.md).
+The [Biome Shrine](../living/biome_shrine.md) and [Biome Catalysts](../living/biome_catalysts.md) use dusts of these:
 
 <Row gap="2">
   <ItemImage id="gregtech:gt.metaitem.03:5540" />

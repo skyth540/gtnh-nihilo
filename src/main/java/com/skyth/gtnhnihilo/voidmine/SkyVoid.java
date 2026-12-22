@@ -1,5 +1,9 @@
 package com.skyth.gtnhnihilo.voidmine;
 
+import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -22,11 +26,13 @@ import gregtech.api.recipe.RecipeMapBackend;
 import gregtech.api.recipe.RecipeMapBuilder;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTModHandler;
+import gregtech.api.util.GTRecipe;
+import gregtech.api.util.GTRecipeBuilder;
 import gregtech.api.util.GTUtility;
 
 /**
- * Void machines: Void Extractor (LV-EV), Void Pump (MV multiblock), Void Excavator (IV
- * multiblock). All pools are GT's own (see {@link VoidTables}); the NEI pages are GT recipe maps filled from them.
+ * Void machines: Void Extractor (LV-EV), Void Pump (MV multiblock), Void Excavator (IV multiblock). All pools are GT's
+ * own (see {@link VoidTables}); the NEI pages are GT recipe maps filled from them.
  * <p>
  * GT MetaTileEntity IDs {@link #ID_EXTRACTOR_LV}..{@link #ID_EXCAVATOR} (17420-17425): free in GT 5.09.54.277 and the
  * rest of the GTNH 2.9.2 pack; 17401/17402 are the Bricked Blast Furnace's, 17403-17419 left for other GTNHNihilo
@@ -56,7 +62,7 @@ public final class SkyVoid {
     }
 
     /** NEI order of the Void Ores pages: by rocket tier, so they follow progression. */
-    private static final java.util.Map<gregtech.api.util.GTRecipe, Integer> ORE_ORDER = new java.util.IdentityHashMap<>();
+    private static final Map<GTRecipe, Integer> ORE_ORDER = new IdentityHashMap<>();
 
     /** preInit: GT MetaTileEntities and the NEI maps (built here so their owner mod is GTNHNihilo). */
     public static void register() {
@@ -64,14 +70,14 @@ public final class SkyVoid {
             .maxIO(1, 256, 0, 0)
             .minInputs(0, 0)
             .frontend(SkyRecipeMaps.SieveFrontend::new)
-            .neiRecipeComparator(java.util.Comparator.comparingInt(r -> ORE_ORDER.getOrDefault(r, Integer.MAX_VALUE)))
+            .neiRecipeComparator(Comparator.comparingInt(r -> ORE_ORDER.getOrDefault(r, Integer.MAX_VALUE)))
             .neiHandlerInfo(b -> b.setDisplayStack(machine(ID_EXTRACTOR_LV)))
             .build();
         VOID_FLUIDS = RecipeMapBuilder.of("gtnhnihilo.recipe.voidfluids")
             .maxIO(1, 0, 0, 1)
             .minInputs(1, 0)
             .neiHandlerInfo(b -> b.setDisplayStack(machine(ID_PUMP)))
-            .frontend(com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.NoLogoFrontend::new) // a normal page: EU, usage, time
+            .frontend(SkyRecipeMaps.NoLogoFrontend::new) // a normal page: EU, usage, time
             .build();
 
         for (int t = 1; t <= 4; t++) extractors[t] = new MTEVoidExtractor(
@@ -139,8 +145,8 @@ public final class SkyVoid {
 
     /** Ticks as seconds for NEI: "20", "2.5", "1.25". */
     static String seconds(int ticks) {
-        return java.math.BigDecimal.valueOf(ticks)
-            .divide(java.math.BigDecimal.valueOf(20))
+        return BigDecimal.valueOf(ticks)
+            .divide(BigDecimal.valueOf(20))
             .stripTrailingZeros()
             .toPlainString();
     }
@@ -149,8 +155,8 @@ public final class SkyVoid {
     public static void loadComplete() {
         VoidTables.init();
         int ores = 0, fluids = 0;
-        List<VoidTables.OreTable> sorted = new java.util.ArrayList<>(VoidTables.oreTables());
-        sorted.sort(java.util.Comparator.comparingInt(t -> t.rocketTier)); // stable: same tier keeps its order
+        List<VoidTables.OreTable> sorted = VoidTables.oreTables();
+        sorted.sort(Comparator.comparingInt(t -> t.rocketTier)); // stable: same tier keeps its order
         for (VoidTables.OreTable t : sorted) {
             if (!VoidTables.ours(t)) continue;
             int n = t.stacks.size();
@@ -159,18 +165,18 @@ public final class SkyVoid {
             for (int i = 0; i < n; i++) ch[i] = Math.max(1, Math.min(10000, Math.round(t.chance(i) * 10000)));
             int v = VoidTables.arrivalVoltage(t.rocketTier);
             String who = v <= 4 ? "Void Extractor: " + GTValues.VN[v] + " or better" : "Void Extractor: no";
-            List<ItemStack[]> po = com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.pages(outs);
-            List<int[]> pc = com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.pages(ch);
+            List<ItemStack[]> po = SkyRecipeMaps.pages(outs);
+            List<int[]> pc = SkyRecipeMaps.pages(ch);
             for (int pg = 0; pg < po.size(); pg++) {
-                gregtech.api.util.GTRecipeBuilder b = GTValues.RA.stdBuilder();
+                GTRecipeBuilder b = GTValues.RA.stdBuilder();
                 // the world is the input's icon, so the text is only the two machines
                 if (t.display != null) b.itemInputs(new ItemStack(t.display));
-                java.util.Collection<gregtech.api.util.GTRecipe> added = b.itemOutputs(po.get(pg))
+                Collection<GTRecipe> added = b.itemOutputs(po.get(pg))
                     .outputChances(pc.get(pg))
                     .duration(MTEVoidExtractor.BASE_TICKS)
                     .eut(0)
                     .setNEIDesc(
-                        com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.nei(
+                        SkyRecipeMaps.nei(
                             who,
                             "Void Excavator: " + GTValues.VN[Math.max(MTEVoidExcavator.MIN_VOLTAGE, v)]
                                 + ", "
@@ -182,7 +188,7 @@ public final class SkyVoid {
                     .ignoreCollision()
                     .addTo(VOID_ORES);
                 added.forEach(r -> ORE_ORDER.put(r, ORE_ORDER.size()));
-                com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.notes(
+                SkyRecipeMaps.notes(
                     added,
                     "The Void Excavator doubles its ores per energy hatch tier above.",
                     "Chance: each Raw Ore's share of what comes up.");
@@ -198,13 +204,13 @@ public final class SkyVoid {
             String name = uoName(e.getKey());
             for (int i = 0; i < list.size(); i++) {
                 GTUOFluid f = list.get(i);
-                com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.notes(
+                SkyRecipeMaps.notes(
                     GTValues.RA.stdBuilder()
                         .itemInputs(GTUtility.getIntegratedCircuit(i + 1))
                         .fluidOutputs(new FluidStack(f.getFluid(), VoidTables.pumpAmount(f)))
                         .duration(MTEVoidPump.CYCLE_TICKS)
                         .eut(GTValues.VP[req])
-                        .setNEIDesc(com.skyth.gtnhnihilo.recipe.SkyRecipeMaps.nei("Dimension: " + name))
+                        .setNEIDesc(SkyRecipeMaps.nei("Dimension: " + name))
                         .fake()
                         .ignoreCollision()
                         .addTo(VOID_FLUIDS),

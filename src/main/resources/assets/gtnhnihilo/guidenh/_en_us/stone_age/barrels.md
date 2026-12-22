@@ -20,7 +20,7 @@ bindings:
   <ImportStructure src="/assets/scenes/barrels.snbt" />
 </GameScene>
 
-A barrel holds 1,000 L of one fluid, or compost, or one finished result. Pipes connect on every side. Hoppers put items in from the top and sides and take results out of the bottom.
+Holds 1,000 L of one fluid, or compost. Pipes connect on every side. Hoppers put items in from the top and sides and take results out of the bottom.
 
 | | <ItemLink id="gtnhnihilo:barrel:0" showIcon="left" /> | <ItemLink id="gtnhnihilo:barrel:1" showIcon="left" /> |
 | --- | --- | --- |
@@ -31,11 +31,11 @@ A barrel holds 1,000 L of one fluid, or compost, or one finished result. Pipes c
 
 ## Rain
 
-A Wooden Barrel that can see the sky fills with 20 L of water a second while it rains: a bucket in under a minute.
+A Wooden Barrel under open sky fills with 20 L a second while it rains.
 
 ## Compost
 
-Put plant matter into an empty Wooden Barrel. When it is full it turns into a dirt block after a minute.
+Fill an empty Wooden Barrel with plants or food. A minute later it is a dirt block.
 
 | Item | Items to fill it |
 | --- | --- |
@@ -62,14 +62,8 @@ Pour in a fluid, then right-click with an item. Only the fluid it needs is used.
 | 1,000 L lava | Flint | 4 black granite | Stone |
 | 1,000 L lava | Clay ball | 4 red granite | Stone |
 
-Take the result out by hand or with a hopper underneath.
-
-Barrels don't make obsidian. Pour water next to placed lava.
-
 ## Making stone in other dimensions
 
 In the Nether, the End and on planets, a Stone Barrel holding lava makes that place's own stone when you pour the right fluid on top. See [Stone Generation](../stone_generation/stone_generation.md).
-
-## Recipes
 
 &[All barrel recipes in NEI](nei:handler?handlerId=gtnhnihilo.recipe.barrel)

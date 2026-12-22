@@ -30,13 +30,11 @@ bindings:
   <ItemImage id="gtnhnihilo:biome_catalyst:8" />
 </Row>
 
-A Biome Catalyst holds one biome. The [Biome Shrine](biome_shrine.md) uses them up to turn a chunk into that biome.
-
-A chunk takes 8 catalysts.
+The [Biome Shrine](biome_shrine.md) uses 8 to turn a chunk into that biome.
 
 ## Ring blocks
 
-The ring around the [Biome Shrine](biome_shrine.md) is half one block and half the other, in any order. Click a biome for its own page with the ring in 3D, or hold <KeyBind id="key.guidenh.open_guide" /> over a catalyst.
+8 of each block, in any order.
 
 {: widths="130,90" }
 | Biome | Ring blocks |
@@ -58,5 +56,3 @@ The ring around the [Biome Shrine](biome_shrine.md) is half one block and half t
 | <ItemImage id="gtnhnihilo:biome_catalyst:16" /> [Beach](catalysts/beach.md) | <ItemImage id="minecraft:sand:0" /> <ItemImage id="minecraft:water_bucket" /> |
 | <ItemImage id="gtnhnihilo:biome_catalyst:17" /> [River](catalysts/river.md) | <ItemImage id="minecraft:water_bucket" /> <ItemImage id="minecraft:clay" /> |
 | <ItemImage id="gtnhnihilo:biome_catalyst:8" /> [Ocean](catalysts/ocean.md) | <ItemImage id="minecraft:water_bucket" /> <ItemImage id="minecraft:sand:0" /> |
-
-There is no Mushroom Island catalyst. Mooshrooms come from spawn eggs in GTNH's steam loot bags.

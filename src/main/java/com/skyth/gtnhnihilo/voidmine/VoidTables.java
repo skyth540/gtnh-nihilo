@@ -5,24 +5,34 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.TreeMap;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
+import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.oredict.OreDictionary;
 
+import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.GTNHNihilo;
 
 import bwcrossmod.galacticgreg.VoidMinerUtility;
 import galacticgreg.api.ModDimensionDef;
 import galacticgreg.api.enums.DimensionDef;
 import gregtech.GTMod;
+import gregtech.api.enums.OrePrefixes;
+import gregtech.api.interfaces.IOreMaterial;
 import gregtech.api.objects.GTUODimension;
 import gregtech.api.objects.GTUOFluid;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTUtility;
+import gregtech.common.WorldgenGTOreLayer;
+import gregtech.common.WorldgenGTOreSmallPieces;
+import gregtech.common.ores.OreManager;
+import gtneioreplugin.plugin.block.ModBlocks;
 import gtneioreplugin.util.DimensionHelper;
 
 /**
@@ -71,18 +81,22 @@ public final class VoidTables {
 
     // ---------------------------------------------------------------- dimensions
 
-    /** galacticgreg dimension name -> rocket tier; filled in {@link #init()}. */
+    /** galacticgreg dimension name -> rocket tier; this and the next two are filled in {@link #init()}. */
     private static final Map<String, Integer> ROCKET_TIER = new HashMap<>();
     /** galacticgreg dimension name -> NEI dimension icon block (GT ore plugin). */
-    private static final Map<String, Block> DISPLAY = new HashMap<>();
+    private static final Map<String, Block> DISPLAY = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    /**
+     * GT fills the asteroids of the outer End from this list, but it is not a world of its own: void machines, GT's
+     * Void Miner too, use the End's table everywhere in the End.
+     */
+    private static final String OUTER_END = DimensionDef.EndAsteroids.modDimensionDef.getDimensionName();
     /** galacticgreg dimension name -> its ore table (Raw Ore), in NEI order. */
     private static final Map<String, OreTable> ORES = new LinkedHashMap<>();
 
     /** The GT ore plugin's icon of a galacticgreg dimension (any case), or null. */
     public static ItemStack display(String dimName) {
-        for (Map.Entry<String, Block> e : DISPLAY.entrySet()) if (e.getKey()
-            .equalsIgnoreCase(dimName)) return new ItemStack(e.getValue());
-        return null;
+        Block b = DISPLAY.get(dimName);
+        return b == null ? null : new ItemStack(b);
     }
 
     public static final class OreTable {
@@ -153,24 +167,19 @@ public final class VoidTables {
         }
     }
 
-    /**
-     * After bartworks built the Void Miner drop maps (its loadComplete): read rocket tiers and ore tables. Safe to call
-     * twice.
-     */
-    public static void init() {
-        ROCKET_TIER.clear();
-        DISPLAY.clear();
-        ORES.clear();
+    /** After bartworks built the Void Miner drop maps (its loadComplete): reads rocket tiers and ore tables. */
+    static void init() {
         for (DimensionHelper.Dimension d : DimensionHelper.getAllDim()) {
             ModDimensionDef def = DimensionDef.getDefByName(d.internalName());
             if (def == null) continue;
             int tier = parseTier(d.tierKey());
             ROCKET_TIER.putIfAbsent(def.getDimensionName(), tier);
-            Block b = gtneioreplugin.plugin.block.ModBlocks.getBlock(d.abbr());
+            Block b = ModBlocks.getBlock(d.abbr());
             if (b != null) DISPLAY.putIfAbsent(def.getDimensionName(), b);
         }
         for (Map.Entry<String, Integer> e : ROCKET_TIER.entrySet()) {
             String name = e.getKey();
+            if (OUTER_END.equals(name)) continue;
             OreTable t = new OreTable(name, e.getValue(), DISPLAY.get(name));
             addDrops(t, VoidMinerUtility.dropMapsByDimName.get(name));
             addDrops(t, VoidMinerUtility.extraDropsByDimName.get(name));
@@ -193,7 +202,7 @@ public final class VoidTables {
     private static void addBeltDrops(OreTable t) {
         ModDimensionDef def = DimensionDef.getDefByName(t.dimName);
         if (def == null || def.canBeVoidMined()) return;
-        for (gregtech.common.WorldgenGTOreLayer l : gregtech.common.WorldgenGTOreLayer.sList) {
+        for (WorldgenGTOreLayer l : WorldgenGTOreLayer.sList) {
             if (!l.mEnabled || !l.getAllowedDimensions()
                 .contains(t.dimName)) continue;
             beltDrop(t, l.mPrimary, l.mWeight);
@@ -201,7 +210,7 @@ public final class VoidTables {
             beltDrop(t, l.mBetween, l.mWeight / 8f);
             beltDrop(t, l.mSporadic, l.mWeight / 8f);
         }
-        for (gregtech.common.WorldgenGTOreSmallPieces l : gregtech.common.WorldgenGTOreSmallPieces.sList) {
+        for (WorldgenGTOreSmallPieces l : WorldgenGTOreSmallPieces.sList) {
             if (!l.mEnabled || !l.getAllowedDimensions()
                 .contains(t.dimName)) continue;
             beltDrop(t, l.getMaterial(), l.mAmount);
@@ -209,12 +218,12 @@ public final class VoidTables {
         t.belt = !t.isEmpty();
     }
 
-    private static void beltDrop(OreTable t, gregtech.api.interfaces.IOreMaterial m, float w) {
+    private static void beltDrop(OreTable t, IOreMaterial m, float w) {
         if (m == null) return;
         ItemStack raw;
         try {
-            raw = m.getPart(gregtech.api.enums.OrePrefixes.rawOre, 1);
-            if (raw == null) raw = m.getPart(gregtech.api.enums.OrePrefixes.ore, 1);
+            raw = m.getPart(OrePrefixes.rawOre, 1);
+            if (raw == null) raw = m.getPart(OrePrefixes.ore, 1);
         } catch (RuntimeException e) {
             return; // a material with no ore form: nothing to add
         }
@@ -249,8 +258,8 @@ public final class VoidTables {
     public static ItemStack rawOre(ItemStack ore) {
         if (ore == null || ore.getItem() == null) return null;
         try {
-            gregtech.api.interfaces.IOreMaterial m = gregtech.common.ores.OreManager.getMaterial(ore);
-            ItemStack raw = m == null ? null : m.getPart(gregtech.api.enums.OrePrefixes.rawOre, 1);
+            IOreMaterial m = OreManager.getMaterial(ore);
+            ItemStack raw = m == null ? null : m.getPart(OrePrefixes.rawOre, 1);
             if (raw != null) return raw.copy();
         } catch (Throwable ignored) {}
         for (int id : OreDictionary.getOreIDs(ore)) {
@@ -266,32 +275,28 @@ public final class VoidTables {
 
     /** All ore tables, in a stable order (for NEI and the self-test). */
     public static List<OreTable> oreTables() {
-        return Collections.unmodifiableList(new ArrayList<>(ORES.values()));
+        return new ArrayList<>(ORES.values());
     }
 
     public static String dimName(World w) {
-        ModDimensionDef def = w == null ? null : DimensionDef.getDefForWorld(w);
+        ModDimensionDef def = DimensionDef.getDefForWorld(w);
         return def == null ? null : def.getDimensionName();
     }
 
     /** Rocket tier of the world the machine stands in; 0 if GT doesn't know it (a home-made dimension). */
     public static int rocketTier(World w) {
-        String n = dimName(w);
-        Integer t = n == null ? null : ROCKET_TIER.get(n);
-        return t == null ? 0 : t;
+        return ROCKET_TIER.getOrDefault(dimName(w), 0);
     }
 
     /** The ore table of the world, or null if GT has none for it. */
     public static OreTable oreTable(World w) {
-        String n = dimName(w);
-        return n == null ? null : ORES.get(n);
+        return ORES.get(dimName(w));
     }
 
     // ---------------------------------------------------------------- fluids (Void Pump)
 
     /** GT's underground fluid list for a world (null if it has none). */
     public static GTUODimension uoDimension(World w) {
-        if (w == null || GTMod.proxy == null || GTMod.proxy.mUndergroundOil == null) return null;
         return GTMod.proxy.mUndergroundOil.GetDimension(w.provider.dimensionId);
     }
 
@@ -299,40 +304,27 @@ public final class VoidTables {
     public static List<GTUOFluid> pumpFluids(GTUODimension dim) {
         List<GTUOFluid> l = new ArrayList<>();
         if (dim == null) return l;
-        List<String> keys = new ArrayList<>(
-            dim.getFluids()
-                .keySet());
-        Collections.sort(keys);
-        for (String k : keys) {
-            GTUOFluid f = dim.getFluids()
-                .get(k);
-            if (f != null && f.getFluid() != null) l.add(f);
-        }
+        for (GTUOFluid f : new TreeMap<>(dim.getFluids()).values()) if (f.getFluid() != null) l.add(f);
         // our own supplements go after GT's fluids, so GT's circuit numbers never move
-        if (com.skyth.gtnhnihilo.Config.voidPumpExtraFluids) {
-            List<GTUOFluid> extra = SUPPLEMENTS.get(norm(dim.Dimension));
-            if (extra != null) for (GTUOFluid f : extra) {
-                if (f.getFluid() != null && !dim.getFluids()
-                    .containsKey(f.Registry)) l.add(f);
-            }
-        }
+        if (Config.voidPumpExtraFluids)
+            for (GTUOFluid f : supplements(dim.Dimension)) if (f.getFluid() != null && !dim.getFluids()
+                .containsKey(f.Registry)) l.add(f);
         return l;
     }
 
     /**
      * Fluids the Void Pump finds that GT's underground list (a user config the mod can't ship) lacks, keyed by the
-     * list's dimension string. Bacterial Sludge on Mars: GTNH's quests send you to Mars for it (DECISIONS #11).
+     * list's dimension string. Bacterial Sludge on Mars: GTNH's quests send you to Mars for it.
      */
     private static final Map<String, List<GTUOFluid>> SUPPLEMENTS = new HashMap<>();
 
     static {
         // GT's own Mars entries: salt water and chlorobenzene, 0-400 L; sludge is the rarer one
-        SUPPLEMENTS.computeIfAbsent("mars", k -> new ArrayList<>())
-            .add(supplement("bacterialsludge", 0, 200));
+        SUPPLEMENTS.put("mars", Collections.singletonList(supplement("bacterialsludge", 0, 200)));
     }
 
     private static GTUOFluid supplement(String registry, int min, int max) {
-        GTUOFluid f = new GTUOFluid(new net.minecraftforge.common.config.ConfigCategory(registry));
+        GTUOFluid f = new GTUOFluid(new ConfigCategory(registry));
         f.Registry = registry;
         f.MinAmount = min;
         f.MaxAmount = max;
@@ -342,8 +334,7 @@ public final class VoidTables {
 
     /** Our supplements for one underground-fluid dimension string ("Mars"); for the self-test. */
     public static List<GTUOFluid> supplements(String uoDimension) {
-        List<GTUOFluid> l = SUPPLEMENTS.get(norm(uoDimension));
-        return l == null ? Collections.emptyList() : Collections.unmodifiableList(l);
+        return SUPPLEMENTS.getOrDefault(norm(uoDimension), Collections.emptyList());
     }
 
     /** Litres per second at the dimension's own voltage: the middle of GT's per-chunk range, never running dry. */
@@ -353,15 +344,13 @@ public final class VoidTables {
 
     /** Every dimension GT's underground fluid list knows, keyed by its config name. */
     public static Map<String, GTUODimension> uoDimensions() {
-        Map<String, GTUODimension> m = new LinkedHashMap<>();
-        if (GTMod.proxy == null || GTMod.proxy.mUndergroundOil == null) return m;
-        m.putAll(GTMod.proxy.mUndergroundOil.getDimensionList());
-        return m;
+        return GTMod.proxy.mUndergroundOil.getDimensionList();
     }
 
     /**
      * Rocket tier of an underground-fluid dimension by its config name/dimension string ("0", "Moon", "BarnardaC"):
-     * matched against the galacticgreg names case-insensitively; unknown -> 0.
+     * the galacticgreg name if one matches, else the class name GT's own list looks for (Io is "iojupiter" and
+     * BarnardaC "barnarda2" in galacticgreg); unknown -> 0.
      */
     public static int rocketTierOfUO(String key, GTUODimension dim) {
         if ("0".equals(dim.Dimension) || "-1".equals(dim.Dimension) || "1".equals(dim.Dimension)) return 0;
@@ -370,17 +359,17 @@ public final class VoidTables {
             String n = norm(e.getKey());
             if (n.equals(a) || n.equals(b)) return e.getValue();
         }
-        for (Map.Entry<String, Integer> e : ROCKET_TIER.entrySet()) {
-            String n = norm(e.getKey());
-            if (n.length() >= 4 && (a.length() >= 4 && (a.contains(n) || n.contains(a))
-                || b.length() >= 4 && (b.contains(n) || n.contains(b)))) return e.getValue();
+        for (DimensionDef d : DimensionDef.values()) {
+            String provider = d.modDimensionDef.getChunkProviderName();
+            if (provider != null && provider.contains(dim.Dimension))
+                return ROCKET_TIER.getOrDefault(d.modDimensionDef.getDimensionName(), 0);
         }
         return 0;
     }
 
     private static String norm(String s) {
         return s == null ? ""
-            : s.toLowerCase()
+            : s.toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9]", "");
     }
 }

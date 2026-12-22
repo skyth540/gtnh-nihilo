@@ -7,11 +7,10 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
-import net.minecraftforge.fluids.FluidContainerRegistry;
+import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTank;
 import net.minecraftforge.fluids.FluidTankInfo;
-import net.minecraftforge.fluids.IFluidContainerItem;
 import net.minecraftforge.fluids.IFluidHandler;
 
 import com.skyth.gtnhnihilo.recipe.BarrelRegistry;
@@ -21,11 +20,10 @@ import com.skyth.gtnhnihilo.recipe.StoneGenTable;
  * Wooden Barrel (meta 0) / Stone Barrel (meta 1). Holds 1000 L of one fluid, or compost, or one result.
  * <ul>
  * <li>Compost (wooden only, empty barrel): drop in leaves, saplings, seeds, food; full barrel turns to dirt.</li>
- * <li>Rain fills an open wooden barrel (1 L per tick while it rains on it).</li>
+ * <li>Rain fills an open wooden barrel (1 L per tick).</li>
  * <li>Mixes: fluid + one item, e.g. 250 L water + Dust = clay; Stone Barrel lava + glowstone = netherrack.</li>
- * <li>Stone generation: a Stone Barrel holding lava (or a body's molten metal) takes the place's
- * signature fluid poured on top into a second buffer and turns each portion into one block of the local stone
- * ({@link StoneGenTable}): blood in the Nether, chorus juice in the End, the body's Void Pump fluid on a planet.</li>
+ * <li>Stone generation: a Stone Barrel holding lava (or a body's molten metal) takes the place's signature fluid poured
+ * on top into a second tank and turns each portion into one block of the local stone ({@link StoneGenTable}).</li>
  * <li>Buckets/cells and any IFluidContainerItem fill and empty it; pipes connect on every side.</li>
  * <li>Hoppers put items in from the top/sides and take results out of the bottom.</li>
  * </ul>
@@ -66,19 +64,14 @@ public class TileBarrel extends TileSynced implements ISidedInventory, IFluidHan
             && slowTick(20)
             && worldObj.isRaining()
             && worldObj.canLightningStrikeAt(xCoord, yCoord + 1, zCoord)
-            && (tank.getFluid() == null || tank.getFluid()
-                .getFluid() == net.minecraftforge.fluids.FluidRegistry.WATER)
-            && tank.getFluidAmount() < CAPACITY) {
-            tank.fill(new FluidStack(net.minecraftforge.fluids.FluidRegistry.WATER, 20), true);
-            sync();
-        }
+            && tank.fill(new FluidStack(FluidRegistry.WATER, 20), true) > 0) sync();
         if (compost >= 1f && pending == null) {
             pending = new ItemStack(Blocks.dirt);
             pendingTicks = BarrelRegistry.COMPOST_TICKS * (slowCompost ? 2 : 1);
             timer = 0;
             sync();
         }
-        if (pending == null && output == null && isStone() && mix.getFluidAmount() > 0 && ++stoneCheck >= 10) {
+        if (mix.getFluidAmount() > 0 && !busy() && ++stoneCheck >= 10) {
             stoneCheck = 0;
             startStone();
         }
@@ -103,9 +96,9 @@ public class TileBarrel extends TileSynced implements ISidedInventory, IFluidHan
     }
 
     private void startStone() {
+        if (tank.getFluidAmount() < StoneGenTable.HOT_PER_BLOCK) return;
         StoneGenTable.Row r = stoneRow();
-        if (r == null || mix.getFluidAmount() < r.barrelCatalyst()
-            || tank.getFluidAmount() < StoneGenTable.HOT_PER_BLOCK) return;
+        if (r == null || mix.getFluidAmount() < r.barrelCatalyst()) return;
         ItemStack out = r.output();
         if (out == null) return;
         mix.drain(r.barrelCatalyst(), true);
@@ -116,17 +109,17 @@ public class TileBarrel extends TileSynced implements ISidedInventory, IFluidHan
         sync();
     }
 
-    /** Tries to use one item from a hopper or a player. Returns true if it was taken. */
+    /** Takes one of the stack (which isn't changed) to mix or compost. Returns true if it was taken. */
     public boolean insert(ItemStack stack, boolean simulate) {
         if (stack == null || output != null || pending != null) return false;
         FluidStack fluid = tank.getFluid();
         if (fluid != null) {
-            BarrelRegistry.Mix mix = BarrelRegistry.findMix(isStone(), fluid.getFluid(), fluid.amount, stack);
-            if (mix == null) return false;
+            BarrelRegistry.Mix recipe = BarrelRegistry.findMix(isStone(), fluid.getFluid(), fluid.amount, stack);
+            if (recipe == null) return false;
             if (!simulate) {
-                tank.drain(mix.amount, true);
-                pending = mix.output.copy();
-                pendingTicks = mix.ticks;
+                tank.drain(recipe.amount, true);
+                pending = recipe.output.copy();
+                pendingTicks = recipe.ticks;
                 timer = 0;
                 sync();
             }
@@ -155,10 +148,10 @@ public class TileBarrel extends TileSynced implements ISidedInventory, IFluidHan
         ItemStack held = player.getHeldItem();
         if (held == null) return false;
         // 1) pour a filled container in
-        FluidStack contained = containedFluid(held);
+        FluidStack contained = InvUtil.containedFluid(held);
         if (contained != null && !busy() && fill(ForgeDirection.UNKNOWN, contained, false) == contained.amount) {
             fill(ForgeDirection.UNKNOWN, contained, true);
-            emptyHeld(player, held);
+            InvUtil.emptyHeld(player);
             return true;
         }
         // 2) mix / compost
@@ -167,64 +160,16 @@ public class TileBarrel extends TileSynced implements ISidedInventory, IFluidHan
             return true;
         }
         // 3) fill an empty container from the barrel
-        if (tank.getFluid() != null && !busy()) return fillHeld(player, held);
-        return true;
-    }
-
-    // ---- container helpers (buckets, cells, IFluidContainerItem) ----
-
-    static FluidStack containedFluid(ItemStack s) {
-        FluidStack f = FluidContainerRegistry.getFluidForFilledItem(s);
-        if (f == null && s.getItem() instanceof IFluidContainerItem c) f = c.getFluid(s);
-        return f;
-    }
-
-    static void emptyHeld(EntityPlayer player, ItemStack held) {
-        if (player.capabilities.isCreativeMode) return;
-        if (FluidContainerRegistry.isFilledContainer(held)) {
-            ItemStack empty = FluidContainerRegistry.drainFluidContainer(held);
-            held.stackSize--;
-            if (held.stackSize <= 0) player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
-            InvUtil.give(player, empty);
-        } else if (held.getItem() instanceof IFluidContainerItem c) {
-            ItemStack one = held.splitStack(1);
-            c.drain(one, Integer.MAX_VALUE, true);
-            if (held.stackSize <= 0) player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
-            InvUtil.give(player, one);
-        }
-    }
-
-    static boolean fillHeld(EntityPlayer player, ItemStack held, FluidTank tank, TileSynced owner) {
-        FluidStack f = tank.getFluid();
-        if (f == null) return false;
-        ItemStack filled = FluidContainerRegistry.fillFluidContainer(f, held);
-        if (filled != null) {
-            int amount = FluidContainerRegistry.getFluidForFilledItem(filled).amount;
-            if (amount > f.amount) return false;
-            tank.drain(amount, true);
-        } else if (held.getItem() instanceof IFluidContainerItem c) {
-            ItemStack one = held.copy();
-            one.stackSize = 1;
-            int amount = c.fill(one, f, true);
-            if (amount <= 0) return false;
-            tank.drain(amount, true);
-            filled = one;
-        } else return false;
-        if (!player.capabilities.isCreativeMode) {
-            held.stackSize--;
-            if (held.stackSize <= 0) player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
-            InvUtil.give(player, filled);
-        }
-        owner.sync();
-        return true;
-    }
-
-    private boolean fillHeld(EntityPlayer player, ItemStack held) {
-        fillHeld(player, held, tank, this);
+        if (!busy() && InvUtil.fillHeld(player, drainable())) sync();
         return true;
     }
 
     // ---- fluids ----
+
+    /** The tank that empties: once the main fluid is gone, what is left of the mixing fluid, so it can't get stuck. */
+    private FluidTank drainable() {
+        return tank.getFluidAmount() > 0 ? tank : mix;
+    }
 
     @Override
     public int fill(ForgeDirection from, FluidStack resource, boolean doFill) {
@@ -248,19 +193,14 @@ public class TileBarrel extends TileSynced implements ISidedInventory, IFluidHan
 
     @Override
     public FluidStack drain(ForgeDirection from, FluidStack resource, boolean doDrain) {
-        if (resource == null) return null;
-        if (resource.isFluidEqual(tank.getFluid())) return drain(from, resource.amount, doDrain);
-        // the catalyst poured in for a mix comes back out once the main fluid is gone
-        if (tank.getFluidAmount() <= 0 && resource.isFluidEqual(mix.getFluid()))
-            return drain(from, resource.amount, doDrain);
-        return null;
+        return resource != null && resource.isFluidEqual(drainable().getFluid()) ? drain(from, resource.amount, doDrain)
+            : null;
     }
 
     @Override
     public FluidStack drain(ForgeDirection from, int max, boolean doDrain) {
         if (pending != null) return null;
-        // once the main fluid is gone, a leftover catalyst drains instead, so it can't get stuck
-        FluidStack r = tank.getFluidAmount() > 0 ? tank.drain(max, doDrain) : mix.drain(max, doDrain);
+        FluidStack r = drainable().drain(max, doDrain);
         if (doDrain && r != null) sync();
         return r;
     }
@@ -277,7 +217,6 @@ public class TileBarrel extends TileSynced implements ISidedInventory, IFluidHan
 
     @Override
     public FluidTankInfo[] getTankInfo(ForgeDirection from) {
-        // the mixing buffer only matters while stone generation is pouring into it: don't list an empty second tank
         if (mix.getFluidAmount() <= 0) return new FluidTankInfo[] { tank.getInfo() };
         return new FluidTankInfo[] { tank.getInfo(), mix.getInfo() };
     }
@@ -307,7 +246,7 @@ public class TileBarrel extends TileSynced implements ISidedInventory, IFluidHan
         timer = tag.getInteger("timer");
         pendingTicks = tag.getInteger("pendingTicks");
         mix.setFluid(null);
-        mix.readFromNBT(tag.getCompoundTag("mix")); // (old "mixWater", planet water poured so far, is dropped)
+        mix.readFromNBT(tag.getCompoundTag("mix"));
         pending = readStack(tag, "pending");
         output = readStack(tag, "output");
     }
@@ -344,7 +283,7 @@ public class TileBarrel extends TileSynced implements ISidedInventory, IFluidHan
     @Override
     public void setInventorySlotContents(int i, ItemStack s) {
         if (i == 0) {
-            if (s != null) insert(s, false); // hoppers move one item at a time
+            if (s != null) insert(s, false); // one item: the stack limit is 1
         } else {
             output = s;
             sync();

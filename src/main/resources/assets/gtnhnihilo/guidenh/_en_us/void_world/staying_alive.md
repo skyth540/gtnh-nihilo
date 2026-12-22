@@ -25,13 +25,13 @@ If you were starving you get half a bar of food back.
 
 ## On other difficulties
 
-You die. Everything you dropped goes into a grave at the dimension's spawn point (the landing platform on a planet). Walk back and open it. If you already have a grave there, your things go into that one instead of a new one.
+You die. Everything you dropped goes into a grave at the dimension's spawn point (the landing platform on a planet). A second death there adds to the same grave.
 
 Server owners can turn the rescue on for every difficulty with `voidRescuePeacefulOnly=false` in `config/gtnhnihilo.cfg`.
 
 ## Respawning
 
-After any respawn in a void world your food is set to half a bar, whatever the difficulty.
+You respawn with half a bar of food.
 
 ## Arriving in a new dimension
 

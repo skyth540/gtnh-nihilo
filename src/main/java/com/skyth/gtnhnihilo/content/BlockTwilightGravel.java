@@ -32,8 +32,7 @@ public class BlockTwilightGravel extends BlockGravel {
 
         @SubscribeEvent
         public void onJoin(EntityJoinWorldEvent e) {
-            if (e.world.isRemote || !(e.entity instanceof EntityItem) || SkyContent.twilightGravel == null) return;
-            EntityItem it = (EntityItem) e.entity;
+            if (e.world.isRemote || !(e.entity instanceof EntityItem it)) return;
             ItemStack s = it.getEntityItem();
             if (s == null) return;
             ItemStack to = swapped(s, e.world.provider.dimensionId == TwilightPool.twilightDimension());
@@ -42,10 +41,11 @@ public class BlockTwilightGravel extends BlockGravel {
     }
 
     /** The stack as it should be in the TF (tf) or anywhere else; the same stack if nothing changes. */
-    public static ItemStack swapped(ItemStack s, boolean tf) {
+    static ItemStack swapped(ItemStack s, boolean tf) {
         Item gravel = Item.getItemFromBlock(Blocks.gravel), twilight = Item.getItemFromBlock(SkyContent.twilightGravel);
-        if (tf && s.getItem() == gravel) return new ItemStack(twilight, s.stackSize);
-        if (!tf && s.getItem() == twilight) return new ItemStack(gravel, s.stackSize);
-        return s;
+        if (s.getItem() != (tf ? gravel : twilight)) return s;
+        ItemStack to = new ItemStack(tf ? twilight : gravel, s.stackSize);
+        to.setTagCompound(s.getTagCompound());
+        return to;
     }
 }

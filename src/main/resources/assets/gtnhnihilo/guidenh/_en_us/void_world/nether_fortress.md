@@ -13,12 +13,10 @@ bindings:
 
 # Nether Fortresses
 
-The void Nether builds no fortresses, but it keeps their bounds. Blazes and wither skeletons spawn only inside them.
+Fortresses aren't built, but blazes and wither skeletons still spawn where they would be.
 
 When you enter the Nether, chat tells you where the nearest fortress is, within 64 chunks:
 
 > The nearest Nether fortress lies around X ..., Z ... .
 
-Fly there and build dark platforms around that spot. Blazes and wither skeletons spawn on them.
-
-Spawning needs darkness. Leave the platforms unlit and stand far enough away for mobs to spawn.
+Build unlit platforms around that spot.

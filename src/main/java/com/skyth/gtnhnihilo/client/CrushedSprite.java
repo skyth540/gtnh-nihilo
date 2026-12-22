@@ -2,6 +2,7 @@ package com.skyth.gtnhnihilo.client;
 
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
+import java.util.function.Supplier;
 
 import javax.imageio.ImageIO;
 
@@ -25,9 +26,9 @@ import com.skyth.gtnhnihilo.content.BlockCrushed;
  */
 public class CrushedSprite extends TextureAtlasSprite {
 
-    private final java.util.function.Supplier<ItemStack> source;
+    private final Supplier<ItemStack> source;
 
-    private CrushedSprite(String name, java.util.function.Supplier<ItemStack> source) {
+    private CrushedSprite(String name, Supplier<ItemStack> source) {
         super(name);
         this.source = source;
     }
@@ -37,7 +38,7 @@ public class CrushedSprite extends TextureAtlasSprite {
     }
 
     /** A crushed-looking icon of any block (rubble: mossy cobblestone, cracked stone bricks). */
-    public static IIcon register(IIconRegister reg, String id, java.util.function.Supplier<ItemStack> stone) {
+    public static IIcon register(IIconRegister reg, String id, Supplier<ItemStack> stone) {
         String name = "gtnhnihilo:" + id;
         if (reg instanceof TextureMap map) {
             CrushedSprite s = new CrushedSprite(name, stone);

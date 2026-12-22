@@ -5,13 +5,18 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
+import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.IIcon;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
@@ -19,10 +24,10 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * Base for the small Stone Age machines: two variants per block id (meta 0/1), drawn as a set of boxes by
- * {@code client.ShapedBlockRenderer}, textured with vanilla icons so resource packs (Modernity) cover them.
+ * Base for the small Stone Age machines: a few variants per block id, drawn as a set of boxes by
+ * {@code client.ShapedBlockRenderer}, textured with other blocks' icons so resource packs cover them.
  */
-public abstract class BlockShaped extends BlockContainer {
+public abstract class BlockShaped extends BlockContainer implements ItemBlockVariants.Named {
 
     private final String[] names;
     private final String[] iconNames;
@@ -36,7 +41,10 @@ public abstract class BlockShaped extends BlockContainer {
         setCreativeTab(SkyContent.TAB);
     }
 
-    /** Boxes in 1/16ths: {x0,y0,z0,x1,y1,z1[,iconIndex]}. Without an icon index the box uses the meta's icon. */
+    /**
+     * Boxes in 1/16ths: {x0,y0,z0,x1,y1,z1[,iconIndex]}. Without an icon index the box uses the meta's icon. The arrays
+     * are shared: don't change them.
+     */
     public abstract int[][] boxes(int meta);
 
     /**
@@ -62,12 +70,9 @@ public abstract class BlockShaped extends BlockContainer {
         return meta;
     }
 
+    @Override
     public String variantName(int meta) {
         return names[Math.max(0, Math.min(meta, names.length - 1))];
-    }
-
-    public int variants() {
-        return names.length;
     }
 
     @Override
@@ -98,7 +103,7 @@ public abstract class BlockShaped extends BlockContainer {
 
     @Override
     @SideOnly(Side.CLIENT)
-    public void registerBlockIcons(net.minecraft.client.renderer.texture.IIconRegister reg) {
+    public void registerBlockIcons(IIconRegister reg) {
         icons = new IIcon[iconNames.length];
         for (int i = 0; i < iconNames.length; i++) icons[i] = reg.registerIcon(iconNames[i]);
         blockIcon = icons[0];
@@ -126,19 +131,19 @@ public abstract class BlockShaped extends BlockContainer {
      */
     @Override
     @SuppressWarnings({ "rawtypes", "unchecked" })
-    public void addCollisionBoxesToList(World world, int x, int y, int z, net.minecraft.util.AxisAlignedBB mask,
-        List list, net.minecraft.entity.Entity entity) {
+    public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask, List list,
+        Entity entity) {
         if (world.getClass()
             .getName()
             .startsWith("com.hfstudio.guidenh.")) {
             // GuideNH outlines the single collision box under the cursor: give its scenes one box, like the
             // in-game selection outline, instead of one wall
-            net.minecraft.util.AxisAlignedBB all = getCollisionBoundingBoxFromPool(world, x, y, z);
+            AxisAlignedBB all = getCollisionBoundingBoxFromPool(world, x, y, z);
             if (all != null && mask.intersectsWith(all)) list.add(all);
             return;
         }
         for (int[] b : boxes(world.getBlockMetadata(x, y, z))) {
-            net.minecraft.util.AxisAlignedBB bb = net.minecraft.util.AxisAlignedBB.getBoundingBox(
+            AxisAlignedBB bb = AxisAlignedBB.getBoundingBox(
                 x + b[0] / 16.0,
                 y + b[1] / 16.0,
                 z + b[2] / 16.0,
@@ -150,21 +155,20 @@ public abstract class BlockShaped extends BlockContainer {
     }
 
     @Override
-    public net.minecraft.util.AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
+    public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
         setBounds(world.getBlockMetadata(x, y, z));
         return super.getCollisionBoundingBoxFromPool(world, x, y, z);
     }
 
     @Override
     @SideOnly(Side.CLIENT)
-    public net.minecraft.util.AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+    public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
         setBounds(world.getBlockMetadata(x, y, z));
         return super.getSelectedBoundingBoxFromPool(world, x, y, z);
     }
 
     @Override
-    public net.minecraft.util.MovingObjectPosition collisionRayTrace(World world, int x, int y, int z,
-        net.minecraft.util.Vec3 from, net.minecraft.util.Vec3 to) {
+    public MovingObjectPosition collisionRayTrace(World world, int x, int y, int z, Vec3 from, Vec3 to) {
         setBounds(world.getBlockMetadata(x, y, z));
         return super.collisionRayTrace(world, x, y, z, from, to);
     }

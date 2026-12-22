@@ -16,13 +16,9 @@ bindings:
 
 # Hammers and Dust
 
-## The Flint Hammer
-
-Your first hammer is the Flint Hammer.
-
 ## Breaking blocks down
 
-Mine a placed block with any GT hammer and it drops the next block down:
+Mine a block with a GregTech hammer, starting with the Flint Hammer, and it drops the next one:
 
 <Row gap="4" alignItems="center">
   <ItemImage id="minecraft:cobblestone" scale="2" />
@@ -31,19 +27,15 @@ Mine a placed block with any GT hammer and it drops the next block down:
   <ItemImage id="gtnhnihilo:dust" scale="2" />
 </Row>
 
-The Forge Hammer does the same. Hammers wear out fast at this stage. Make more than one.
-
-Each of these washes out something different in a [sluice](../sifting/pools.md).
+The Forge Hammer does the same.
 
 ## In the crafting grid
 
-GregTech's own "hammer + cobblestone = gravel" and "mortar + gravel = flint" grid recipes are removed. Get gravel by hammering blocks, and flint from pebbling and the sluice.
+The "hammer + cobblestone = gravel" and "mortar + gravel = flint" recipes are removed. Flint comes from pebbling and the sluice.
 
 ## Dust
 
 <BlockImage id="gtnhnihilo:dust" scale="3" align="right" />
-
-Dust is the finest block. It falls like sand.
 
 - In an LV Sifter it gives Sky Stone Dust.
 - In a [barrel](barrels.md) of water it turns into a clay block.

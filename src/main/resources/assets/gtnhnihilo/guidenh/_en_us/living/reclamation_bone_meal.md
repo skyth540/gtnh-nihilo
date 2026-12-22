@@ -15,11 +15,11 @@ bindings:
 
 <ItemImage id="gtnhnihilo:reclamation_bone_meal" scale="3" align="right" />
 
-Grows the wild plants a normal world would have: flowers, ferns, berry bushes, desert plants. Right-click it on the ground. It grows one plant on the block you click, and on grass sometimes a second one nearby.
+Grows wild plants. On grass, and in the Nether, half the time a second one grows nearby.
 
 ## Making it
 
-There is no crafting or machine recipe. **Drop one of each of these into water, close together:**
+**Drop one of each of these into water, close together:**
 
 <Row gap="4" alignItems="center">
   <ItemImage id="minecraft:dye:15" scale="2" />
@@ -33,7 +33,7 @@ Each must be a single item, not a stack, and within a block and a half of the bo
 
 &[Made in Water, in NEI](nei:handler?handlerId=gtnhnihilo.recipe.inwater)
 
-Droppers or AE2 formation planes can drop the items into the water for you.
+Droppers and AE2 formation planes work too.
 
 ## What it grows
 
@@ -44,11 +44,9 @@ Droppers or AE2 formation planes can drop the items into the water for you.
 | Overworld | Stone | Miner's Delight |
 | Twilight Forest | Grass | Sickly, canopy, mangrove, darkwood and rainbow oak saplings |
 | Nether | Netherrack, soul sand | Burning Blossoms, Natura Nether berry bushes |
-| End | End stone | Chorus flowers, and sometimes an Enderlotus |
-| Barnarda C, T Ceti E, Amun-Ra worlds | Their ground | Their native plants |
+| End | End stone | A chorus flower to pick up, or one time in four an Enderlotus |
+| Barnarda C, T Ceti E, Amun-Ra's planets | Grass or dirt | Their native plants |
 
-On anything else nothing happens and it isn't used up.
-
-It never grows what you can breed or buy: crops, saplings and flowers from crop breeding, Pam's gardens, and Thaumcraft trees (those come from the Vending Machine).
+It doesn't grow plants you can get from crop breeding. The Vending Machine sells Pam's gardens and Thaumcraft trees.
 
 &[Everything it grows, in NEI](nei:handler?handlerId=gtnhnihilo.recipe.reclamation)

@@ -7,6 +7,9 @@ import net.minecraft.world.World;
 /** Wooden Barrel (0) and Stone Barrel (1). */
 public class BlockBarrel extends BlockShaped {
 
+    private static final int[][] BOXES = { { 1, 0, 1, 15, 1, 15 }, { 1, 1, 1, 15, 16, 2 }, { 1, 1, 14, 15, 16, 15 },
+        { 1, 1, 2, 2, 16, 14 }, { 14, 1, 2, 15, 16, 14 } };
+
     public BlockBarrel() {
         super(Material.wood, new String[] { "wood", "stone" }, new String[] { "planks_oak", "stone" });
         setHardness(2f);
@@ -23,8 +26,7 @@ public class BlockBarrel extends BlockShaped {
 
     @Override
     public int[][] boxes(int meta) {
-        return new int[][] { { 1, 0, 1, 15, 1, 15 }, { 1, 1, 1, 15, 16, 2 }, { 1, 1, 14, 15, 16, 15 },
-            { 1, 1, 2, 2, 16, 14 }, { 14, 1, 2, 15, 16, 14 } };
+        return BOXES;
     }
 
     @Override

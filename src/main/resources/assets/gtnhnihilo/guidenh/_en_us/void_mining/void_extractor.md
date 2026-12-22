@@ -24,7 +24,7 @@ bindings:
   <BlockImage id="gregtech:gt.blockmachines" meta="17423" scale="2" />
 </Row>
 
-A single-block machine, LV to EV, that pulls one Raw Ore out of the void at a time. It uses the same ore table as GregTech's Void Miner for the dimension it stands in.
+Gives Raw Ores of the dimension it stands in, one at a time.
 
 | Tier | Time per ore | Works in |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ A single-block machine, LV to EV, that pulls one Raw Ore out of the void at a ti
 | HV | 2.5 s | Same, and the Moon |
 | EV | 1.25 s | Same, and Mars, Phobos, Deimos |
 
-It runs at 16 EU/t at LV. Each tier up uses about four times the power for twice the speed. Further out than Mars you need the [Void Excavator](void_excavator.md).
+It runs at 16 EU/t at LV. Each tier up uses four times the power for twice the speed. Further out than Mars you need the [Void Excavator](void_excavator.md).
 
 Look at it with a GT scanner to see how many ores its dimension has, or why it won't run.
 

@@ -1,5 +1,11 @@
 package com.skyth.gtnhnihilo.recipe;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.TreeMap;
+
+import com.skyth.gtnhnihilo.Check;
+
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapFrontend;
 import gregtech.api.util.GTRecipe;
@@ -17,14 +23,9 @@ public final class NeiLayoutSelfTest {
     public static final int MAX_LINES = 4;
     private static final int STANDARD_HEIGHT = 82, LINE = 10;
 
-    public interface Check {
-
-        void check(String name, boolean ok, String detail);
-    }
-
     public static void run(Check c) {
-        java.util.Map<String, int[]> bad = new java.util.TreeMap<>(); // map -> {pages too long, most lines, room}
-        java.util.Map<String, String> example = new java.util.HashMap<>();
+        Map<String, int[]> bad = new TreeMap<>(); // map -> {pages too long, most lines, room}
+        Map<String, String> example = new HashMap<>();
         int pages = 0;
         for (RecipeMap<?> map : RecipeMap.ALL_RECIPE_MAPS.values()) {
             if (!map.unlocalizedName.startsWith("gtnhnihilo.")) continue;
@@ -38,8 +39,7 @@ public final class NeiLayoutSelfTest {
                 pages++;
                 int lines = r.getNeiDesc() == null ? 0 : r.getNeiDesc().length;
                 if (!(f instanceof SkyRecipeMaps.HandFrontend) && r.mDuration > 0) lines++; // "Time:"
-                if (!(f instanceof SkyRecipeMaps.PrimitiveFrontend) && r.mEUt > 0) lines += 2; // "Total:", "Usage:
-                                                                                               // (MV)"
+                if (!(f instanceof SkyRecipeMaps.PrimitiveFrontend) && r.mEUt > 0) lines += 2; // "Total:", "Usage:"
                 if (lines <= room) continue;
                 int[] b = bad.computeIfAbsent(map.unlocalizedName, k -> new int[] { 0, 0, room });
                 b[0]++;
@@ -54,7 +54,7 @@ public final class NeiLayoutSelfTest {
         }
         StringBuilder d = new StringBuilder();
         int total = 0;
-        for (java.util.Map.Entry<String, int[]> e : bad.entrySet()) {
+        for (Map.Entry<String, int[]> e : bad.entrySet()) {
             int[] b = e.getValue();
             total += b[0];
             d.append(e.getKey())

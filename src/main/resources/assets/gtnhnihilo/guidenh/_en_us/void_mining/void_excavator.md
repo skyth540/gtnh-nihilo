@@ -16,11 +16,11 @@ bindings:
   <ImportStructureLib controller="gregtech:gt.blockmachines:17425" />
 </GameScene>
 
-An IV multiblock that mines **32 Raw Ores every 20 seconds** from the dimension it stands in, at 7,680 EU/t. Each energy hatch tier above IV makes it twice as fast for 4x the EU/t (10 seconds at LuV, 5 at ZPM).
+Mines **32 Raw Ores every 20 seconds** from the dimension it stands in, at 7,680 EU/t. Each energy hatch tier above IV makes it twice as fast for 4x the EU/t (10 seconds at LuV, 5 at ZPM).
 
 ## Building it
 
-A hollow 3x3x3 cube of **Robust Tungstensteel Machine Casings** (at least 14), with the controller in the middle of the front. An Energy Hatch, an Output Bus and a Maintenance Hatch go on any casing. The output bus must have room for all 32 ores or it waits.
+At least 14 **Robust Tungstensteel Machine Casings**. An Energy Hatch, an Output Bus and a Maintenance Hatch go on any casing. The output bus needs room for all 32 ores.
 
 ## Where it works
 
@@ -33,4 +33,3 @@ A hollow 3x3x3 cube of **Robust Tungstensteel Machine Casings** (at least 14), w
 The Kuiper and Mehen belts also work, with the hatch tier those belts need.
 
 &[Every dimension's ore table in NEI](nei:handler?handlerId=gtnhnihilo.recipe.voidores)
-

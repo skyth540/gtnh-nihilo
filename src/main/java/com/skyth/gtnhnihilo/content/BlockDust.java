@@ -6,7 +6,6 @@ import net.minecraft.block.BlockFalling;
 public class BlockDust extends BlockFalling {
 
     public BlockDust() {
-        super();
         setHardness(0.4f);
         setStepSound(soundTypeSand);
         setBlockName("gtnhnihilo.dust");

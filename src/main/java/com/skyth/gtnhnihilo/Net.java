@@ -1,8 +1,12 @@
 package com.skyth.gtnhnihilo;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.WorldServer;
 
+import com.skyth.gtnhnihilo.peltier.PeltierNet;
+
+import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -23,48 +27,39 @@ public final class Net {
         CHANNEL.registerMessage(Bolt.Handler.class, Bolt.class, 0, Side.CLIENT);
         CHANNEL.registerMessage(Biome.Handler.class, Biome.class, 1, Side.CLIENT);
         CHANNEL.registerMessage(Burst.Handler.class, Burst.class, 2, Side.CLIENT);
-        CHANNEL.registerMessage(
-            com.skyth.gtnhnihilo.peltier.PeltierNet.Screen.Handler.class,
-            com.skyth.gtnhnihilo.peltier.PeltierNet.Screen.class,
-            3,
-            Side.CLIENT);
-        CHANNEL.registerMessage(
-            com.skyth.gtnhnihilo.peltier.PeltierNet.Action.Handler.class,
-            com.skyth.gtnhnihilo.peltier.PeltierNet.Action.class,
-            4,
-            Side.SERVER);
+        CHANNEL.registerMessage(PeltierNet.Screen.Handler.class, PeltierNet.Screen.class, 3, Side.CLIENT);
+        CHANNEL.registerMessage(PeltierNet.Action.Handler.class, PeltierNet.Action.class, 4, Side.SERVER);
     }
 
     /** Shows a lightning bolt in the given colour to players within 160 blocks. Only for show. */
     public static void bolt(WorldServer w, double x, double y, double z, int colour) {
-        bolt(w, x, y, z, colour, 160);
-    }
-
-    /** A coloured bolt for players within range blocks. */
-    public static void bolt(WorldServer w, double x, double y, double z, int colour, int range) {
-        bolt(w, x, y, z, colour, range, 0);
+        bolt(w, x, y, z, colour, 160, 0);
     }
 
     /** A coloured bolt for players within range blocks that stays lit for linger ticks, crackling. */
     public static void bolt(WorldServer w, double x, double y, double z, int colour, int range, int linger) {
-        for (Object o : w.playerEntities) if (o instanceof EntityPlayerMP p && p.playerNetServerHandler != null
-            && p.getDistanceSq(x, y, z) < (double) range * range) CHANNEL.sendTo(new Bolt(x, y, z, colour, linger), p);
+        sendNear(w, x, y, z, range, new Bolt(x, y, z, colour, linger));
     }
 
     /** A firework burst in the air with no rocket (no launch sound, no trail), for players within 160 blocks. */
-    public static void burst(WorldServer w, double x, double y, double z, net.minecraft.nbt.NBTTagCompound fireworks) {
+    public static void burst(WorldServer w, double x, double y, double z, NBTTagCompound fireworks) {
+        sendNear(w, x, y, z, 160, new Burst(x, y, z, fireworks));
+    }
+
+    /** Like sendToAllAround, but skips fake players, which have no connection. */
+    private static void sendNear(WorldServer w, double x, double y, double z, double range, IMessage m) {
         for (Object o : w.playerEntities) if (o instanceof EntityPlayerMP p && p.playerNetServerHandler != null
-            && p.getDistanceSq(x, y, z) < 160 * 160) CHANNEL.sendTo(new Burst(x, y, z, fireworks), p);
+            && p.getDistanceSq(x, y, z) < range * range) CHANNEL.sendTo(m, p);
     }
 
     public static class Burst implements IMessage {
 
         double x, y, z;
-        net.minecraft.nbt.NBTTagCompound tag;
+        NBTTagCompound tag;
 
         public Burst() {}
 
-        Burst(double x, double y, double z, net.minecraft.nbt.NBTTagCompound tag) {
+        Burst(double x, double y, double z, NBTTagCompound tag) {
             this.x = x;
             this.y = y;
             this.z = z;
@@ -76,7 +71,7 @@ public final class Net {
             x = buf.readDouble();
             y = buf.readDouble();
             z = buf.readDouble();
-            tag = cpw.mods.fml.common.network.ByteBufUtils.readTag(buf);
+            tag = ByteBufUtils.readTag(buf);
         }
 
         @Override
@@ -84,7 +79,7 @@ public final class Net {
             buf.writeDouble(x);
             buf.writeDouble(y);
             buf.writeDouble(z);
-            cpw.mods.fml.common.network.ByteBufUtils.writeTag(buf, tag);
+            ByteBufUtils.writeTag(buf, tag);
         }
 
         public static class Handler implements IMessageHandler<Burst, IMessage> {
