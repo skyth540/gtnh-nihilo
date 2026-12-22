@@ -18,7 +18,8 @@ import com.skyth.gtnhnihilo.recipe.StoneGenTable;
 /**
  * In-world stone generators, called from the liquid block updates (mixins on BlockLiquid's lava/water
  * mixing check and on Forge fluid blocks' added/neighbour-changed hooks), so nothing scans or ticks. A flowing block
- * of a row's hot fluid next to (or on top of) its signature fluid turns into the row's stone. Cheap rows keep the
+ * of a row's hot fluid next to (or on top of) its signature fluid turns into the row's stone (on a
+ * planet only on top of it; beside it, the surface block). Cheap rows keep the
  * signature fluid, valuable ones need a source block and use it up on 1 formation in {@code perBucket}. A hot source
  * block next to a valuable signature source (or a cheap one vanilla doesn't mix, like chorus juice) makes obsidian, as
  * lava does with water; next to blood vanilla decides.
@@ -60,7 +61,7 @@ public final class StoneGenWorld {
                     if (hot != FluidRegistry.LAVA) return false; // molten metal source: none
                     out = Blocks.obsidian;
                 } else {
-                    ItemStack s = r.output();
+                    ItemStack s = d == ForgeDirection.DOWN ? r.output() : r.beside();
                     out = s == null ? null : Block.getBlockFromItem(s.getItem());
                     if (out == null || out == Blocks.air) return false;
                     meta = s.getItemDamage();

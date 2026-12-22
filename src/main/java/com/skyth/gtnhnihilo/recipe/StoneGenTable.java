@@ -23,7 +23,8 @@ import com.skyth.gtnhnihilo.world.PlanetStones;
  * table drives all three routes:
  * <ul>
  * <li><b>In the world</b> (main route): flowing hot fluid touching a source block of the signature fluid turns into
- * the stone, which is mined like a vanilla cobble generator ({@code world.StoneGenWorld}, from the liquid block
+ * the stone (a planet's as lava and water do: falling on it the stone, beside it the surface block, which smelts into
+ * the stone), which is mined like a vanilla cobble generator ({@code world.StoneGenWorld}, from the liquid block
  * updates). Cheap stones keep the source, like water does; valuable ones (End stone, planet stones: their dusts sluice
  * into ores) use the source up on 1 formation in {@link Row#perBucket}, so a bucket makes about that many blocks.</li>
  * <li><b>Stone Barrel</b>: hot fluid in the barrel, signature fluid poured on top; same price per block.</li>
@@ -139,6 +140,13 @@ public final class StoneGenTable {
                 return b == null ? null : b.stack(1);
             }
             return Stacks.resolve(output, 1);
+        }
+
+        /** What forms beside the signature fluid, the way cobblestone does: a planet's surface block, or the stone. */
+        public ItemStack beside() {
+            PlanetStones.Body b = output == null ? body() : null;
+            ItemStack surface = b == null ? null : b.surface();
+            return surface != null ? surface : output();
         }
 
         /** Where it works, for NEI: "the Nether", "Mars". */

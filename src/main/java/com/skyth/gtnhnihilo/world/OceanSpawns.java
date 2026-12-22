@@ -28,7 +28,7 @@ public class OceanSpawns {
     public void load(WorldEvent.Load e) {
         if (e.world.isRemote || e.world.provider.dimensionId != 0) return;
         BiomeGenBase ocean = BiomeGenBase.getBiome(Config.oceanBiomeId);
-        if (ocean == BiomeGenBase.plains) return;
+        if (ocean == null || ocean == BiomeGenBase.plains) return; // null: oceanBiomeId is no biome
         List<SpawnListEntry> spawns = ocean.getSpawnableList(EnumCreatureType.creature);
         spawns.removeAll(added);
         added.clear();

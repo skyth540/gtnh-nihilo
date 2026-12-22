@@ -44,7 +44,8 @@ public class GTNHNihilo {
             "gtnhnihilo:sluice_aluminium",
             "gtnhnihilo:sluice_stainless",
             "gtnhnihilo:sluice_titanium",
-            "gtnhnihilo:sluice_tungstensteel"));
+            "gtnhnihilo:sluice_tungstensteel",
+            "gtnhnihilo:tool_table"));
 
     @SidedProxy(clientSide = "com.skyth.gtnhnihilo.ClientProxy", serverSide = "com.skyth.gtnhnihilo.CommonProxy")
     public static CommonProxy proxy;

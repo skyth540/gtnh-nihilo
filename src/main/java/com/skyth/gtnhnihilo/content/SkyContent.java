@@ -22,6 +22,7 @@ import net.minecraftforge.oredict.ShapelessOreRecipe;
 
 import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.recipe.Stacks;
+import com.skyth.gtnhnihilo.world.PlanetStones;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -187,6 +188,17 @@ public final class SkyContent {
                 .duration(10)
                 .eut(16)
                 .addTo(RecipeMaps.hammerRecipes);
+            // the blocks over it too, like cobblestone to gravel
+            PlanetStones.Body body = PlanetStones.byName(e.body);
+            if (body != null) for (String spec : body.layers()) {
+                ItemStack layer = Stacks.resolve(spec, 1);
+                if (layer != null) GTValues.RA.stdBuilder()
+                    .itemInputs(layer)
+                    .itemOutputs(e.stack(1))
+                    .duration(10)
+                    .eut(16)
+                    .addTo(RecipeMaps.hammerRecipes);
+            }
         }
 
         // ---- Rubble: old structures' stone, hammered (Forge Hammer, or GT's hammer in the world); no grid recipe ----

@@ -12,6 +12,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.item.crafting.IRecipe;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
@@ -53,6 +54,15 @@ public final class SluiceSelfTest {
                 + "string drop 50% -> 52.5%",
             ms.ticksPerBatch() == 2880 && Math.abs(probe.chanceAt(ItemMesh.FLINT) - 0.525f) < 1e-4,
             ms.ticksPerBatch() + " ticks, " + probe.chanceAt(ItemMesh.FLINT));
+        NBTTagCompound old = new NBTTagCompound(), loaded = new NBTTagCompound();
+        ms.writeToNBT(old);
+        old.removeTag("startMesh"); // as saved by 1.0.7
+        ms.readFromNBT(old);
+        ms.writeToNBT(loaded);
+        c.check(
+            "a sluice saved mid-wash by 1.0.7 keeps its mesh tier for that block",
+            loaded.getInteger("startMesh") == ItemMesh.tier(ms.mesh),
+            loaded.toString());
         meshCap(w, p, x, y + 4, z, c);
         unwashable(w, x + 8, y + 8, z, c);
         leftoverFluid(w, p, x + 16, y + 8, z, c);

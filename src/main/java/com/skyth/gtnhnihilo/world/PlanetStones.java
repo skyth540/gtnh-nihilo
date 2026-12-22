@@ -1,6 +1,9 @@
 package com.skyth.gtnhnihilo.world;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -13,6 +16,7 @@ import net.minecraft.world.WorldProvider;
 import net.minecraftforge.common.DimensionManager;
 
 import com.gtnewhorizon.gtnhlib.util.data.ImmutableBlockMeta;
+import com.skyth.gtnhnihilo.recipe.Stacks;
 
 import galacticgreg.api.enums.DimensionDef;
 import gregtech.api.enums.StoneType;
@@ -40,6 +44,18 @@ public final class PlanetStones {
             this.display = display;
             this.stone = stone;
             this.tier = tier;
+        }
+
+        /** Blocks lying over the stone, top one first (item specs); empty if the stone is the surface. */
+        public List<String> layers() {
+            for (String[] r : LAYERS) if (r[0].equals(dimName)) return Arrays.asList(r)
+                .subList(1, r.length);
+            return Collections.emptyList();
+        }
+
+        /** The surface block: what cobblestone is to stone. Null if it has none. */
+        public ItemStack surface() {
+            return layers().isEmpty() ? null : Stacks.resolve(layers().get(0), 1);
         }
 
         /** The stone block, or null if its mod is missing. */
@@ -88,6 +104,37 @@ public final class PlanetStones {
         { "horus", "Horus", StoneType.Horus, 9 },
         { "anubis", "Anubis", StoneType.AnubisAndMaahes, 9 },
         { "maahes", "Maahes", StoneType.AnubisAndMaahes, 9 },
+    };
+
+    /** Body name, then the blocks over its stone from the top down ({@link Body#layers}). */
+    private static final String[][] LAYERS = {
+        { "moon", "GalacticraftCore:tile.moonBlock@5", "GalacticraftCore:tile.moonBlock@3" },
+        { "mars", "GalacticraftMars:tile.mars@5", "GalacticraftMars:tile.mars@6" },
+        { "phobos", "GalaxySpace:phobosblocks@0", "GalaxySpace:phobosblocks@1" },
+        { "deimos", "GalaxySpace:deimosblocks@0" },
+        { "asteroids", "GalacticraftMars:tile.asteroidsBlock@0", "GalacticraftMars:tile.asteroidsBlock@2" },
+        { "ceres", "GalaxySpace:ceresblocks@0" },
+        { "europa", "GalaxySpace:europagrunt@0" },
+        { "ganymed", "GalaxySpace:ganymedeblocks@0" },
+        { "callisto", "GalaxySpace:callistoblocks@0" },
+        { "iojupiter", "GalaxySpace:ioblocks@1", "GalaxySpace:ioblocks@0" },
+        { "venus", "GalaxySpace:venusblocks@0" },
+        { "mercury", "GalaxySpace:mercuryblocks@0", "GalaxySpace:mercuryblocks@1" },
+        { "enceladus", "GalaxySpace:enceladusblocks@0", "GalaxySpace:enceladusblocks@3" },
+        { "titan", "GalaxySpace:titanblocks@0", "GalaxySpace:titanblocks@1" },
+        { "miranda", "GalaxySpace:mirandablocks@0", "GalaxySpace:mirandablocks@1" },
+        { "oberon", "GalaxySpace:oberonblocks@0", "GalaxySpace:oberonblocks@1" },
+        { "proteus", "GalaxySpace:proteusblocks@0", "GalaxySpace:proteusblocks@1" },
+        { "triton", "GalaxySpace:tritonblocks@0", "GalaxySpace:tritonblocks@1" },
+        { "pluto", "GalaxySpace:plutoblocks@0", "GalaxySpace:plutoblocks@4" },
+        { "makemake", "GalaxySpace:makemakegrunt@0" },
+        { "centauribb", "GalaxySpace:acentauribbgrunt@0" },
+        { "tcetie", "GalaxySpace:tcetieblocks@0", "GalaxySpace:tcetieblocks@1" },
+        { "vega1", "GalaxySpace:vegabgrunt@0" },
+        { "barnarda4", "GalaxySpace:barnardaEgrunt@0" },
+        { "barnarda5", "GalaxySpace:barnardaFgrunt@0" },
+        { "horus", "GalacticraftAmunRa:tile.baseFalling@0" },
+        { "anubis", "GalacticraftAmunRa:tile.baseBlockGround@1" },
     };
     // spotless:on
 

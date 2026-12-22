@@ -84,13 +84,9 @@ public class LandingPlatforms {
 
     // ---------------------------------------------------------------- which dimensions
 
-    /** A void planet, moon or asteroid field of Galacticraft and its addons (not a space station). */
+    /** A void planet, moon or asteroid field of Galacticraft and its addons, never a space station. */
     public static boolean isSpace(World w) {
-        return SPACE_PROVIDER != null && SPACE_PROVIDER.isInstance(w.provider) && !w.isRemote && VoidWorlds.isVoid(w); // never
-                                                                                                                       // true
-                                                                                                                       // of
-                                                                                                                       // a
-                                                                                                                       // station
+        return SPACE_PROVIDER != null && SPACE_PROVIDER.isInstance(w.provider) && !w.isRemote && VoidWorlds.isVoid(w);
     }
 
     private static boolean isCarrier(Entity e) {
@@ -119,7 +115,8 @@ public class LandingPlatforms {
             x = t.getInteger("x");
             y = t.getInteger("y");
             z = t.getInteger("z");
-            extra = t.getCompoundTag("extra");
+            // up to 1.0.7 the listeners' flags lay beside our own keys
+            extra = t.hasKey("extra") ? t.getCompoundTag("extra") : (NBTTagCompound) t.copy();
         }
 
         @Override

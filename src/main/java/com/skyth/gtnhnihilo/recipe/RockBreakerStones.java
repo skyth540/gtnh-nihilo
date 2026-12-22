@@ -31,7 +31,8 @@ import gregtech.common.tileentities.machines.basic.MTERockBreaker;
  * <ul>
  * <li>Speed: {@link #TICKS} at 30 EU/t, set against a GT Miner on a vein with the sifting counted.</li>
  * <li>Rock Breaker: the two fluids as blocks touching its sides (a gas as its liquid from the Vacuum Freezer),
- * circuit {@link #CIRCUIT} so these don't clash with GT's own; on a planet only its own stone
+ * circuit {@link #CIRCUIT} for the stone, {@link #SURFACE_CIRCUIT} for the surface block, so these don't clash with
+ * GT's own; on a planet only its own stone
  * matches.</li>
  * <li>Boldarnator: the two fluids in its input hatches, 1 L of each a stone (it doesn't use up its own water and lava
  * either), circuit {@link #CIRCUIT} (GT's own use 1 to 7), the same time; its parallels make it the bulk route.</li>
@@ -39,7 +40,7 @@ import gregtech.common.tileentities.machines.basic.MTERockBreaker;
  */
 public final class RockBreakerStones {
 
-    public static final int CIRCUIT = 8;
+    public static final int CIRCUIT = 8, SURFACE_CIRCUIT = 9;
     /** GT's LV Miner: 160 ticks an ore block, halving each tier like an overclock. */
     private static final int MINER_TICKS_PER_ORE = 160;
     /** Raw Ores one planet stone sifts to in GT's Sifter (one stone hammers to one crushed stone). */
@@ -75,28 +76,34 @@ public final class RockBreakerStones {
             if (hot == null || sig == null) continue;
             // Anubis and Maahes share a stone: one recipe, either world
             if (isPlanetStone(stone)) continue;
-            STONES.add(stone);
             // a gas comes here as its liquid (LiquefiedGases), which has a block like any other
             Block sigBlock = placeable != null ? placeable.getBlock() : null;
             Block hotBlock = hot.getBlock();
-            if (sigBlock != null && hotBlock != null) {
-                ItemStack out = stone.copy();
-                MTERockBreaker.addRockBreakerRecipe(
-                    x -> x.sideBlocks(sigBlock, hotBlock)
-                        .circuit(CIRCUIT)
-                        .outputItem(out)
-                        .duration(TICKS));
-                breaker++;
+            for (int circuit = CIRCUIT; circuit <= SURFACE_CIRCUIT; circuit++) {
+                ItemStack out = circuit == CIRCUIT ? stone.copy()
+                    : r.body()
+                        .surface();
+                if (out == null) continue;
+                int number = circuit;
+                STONES.add(out);
+                if (sigBlock != null && hotBlock != null) {
+                    MTERockBreaker.addRockBreakerRecipe(
+                        x -> x.sideBlocks(sigBlock, hotBlock)
+                            .circuit(number)
+                            .outputItem(out)
+                            .duration(TICKS));
+                    breaker++;
+                }
+                Collection<GTRecipe> added = GTValues.RA.stdBuilder()
+                    .itemInputs(GTUtility.getIntegratedCircuit(circuit))
+                    .fluidInputs(new FluidStack(sig, 1), new FluidStack(hot, 1))
+                    .itemOutputs(out.copy())
+                    .duration(TICKS)
+                    .eut(TierEU.RECIPE_LV)
+                    .addTo(RecipeMaps.multiblockRockBreakerRecipes);
+                RECIPES.addAll(added);
+                if (!added.isEmpty()) boldarnator++;
             }
-            Collection<GTRecipe> added = GTValues.RA.stdBuilder()
-                .itemInputs(GTUtility.getIntegratedCircuit(CIRCUIT))
-                .fluidInputs(new FluidStack(sig, 1), new FluidStack(hot, 1))
-                .itemOutputs(stone.copy())
-                .duration(TICKS)
-                .eut(TierEU.RECIPE_LV)
-                .addTo(RecipeMaps.multiblockRockBreakerRecipes);
-            RECIPES.addAll(added);
-            if (!added.isEmpty()) boldarnator++;
         }
         GTNHNihilo.LOG.info("Planet stones: {} in the Rock Breaker, {} in the Boldarnator", breaker, boldarnator);
     }
@@ -105,7 +112,9 @@ public final class RockBreakerStones {
     public static boolean allowed(ItemStack output, World w) {
         if (!isPlanetStone(output)) return true;
         PlanetStones.Body here = PlanetStones.body(w);
-        return here != null && Stacks.matches(here.stack(1), output);
+        if (here == null) return false;
+        ItemStack surface = here.surface();
+        return Stacks.matches(here.stack(1), output) || surface != null && Stacks.matches(surface, output);
     }
 
     /** Boldarnator: false for one of these recipes away from its planet. */

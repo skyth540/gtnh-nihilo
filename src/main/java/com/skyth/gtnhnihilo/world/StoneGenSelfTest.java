@@ -112,34 +112,48 @@ public final class StoneGenSelfTest {
         int multiStones = 0, singleStones = 0;
         World overworld = MinecraftServer.getServer()
             .worldServerForDimension(0);
-        for (PlanetStones.Body b : PlanetStones.BODIES) {
-            ItemStack stone = b.stack(1);
-            if (stone == null) continue;
-            boolean multi = false, single = false, fluids = false;
-            for (GTRecipe r : RecipeMaps.multiblockRockBreakerRecipes.getAllRecipes())
-                if (r.mOutputs.length > 0 && GTUtility.areStacksEqual(r.mOutputs[0], stone)) {
-                    multi = true;
-                    fluids = r.mFluidInputs.length == 2 && !RockBreakerStones.allowed(r, overworld);
-                }
-            for (GTRecipe r : RecipeMaps.rockBreakerFakeRecipes.getAllRecipes())
-                if (r.mOutputs.length > 0 && GTUtility.areStacksEqual(r.mOutputs[0], stone)) single = true;
-            if (multi && fluids) multiStones++;
-            else noBreaker.append(b.display)
-                .append(!multi ? " (no Boldarnator)" : " (Boldarnator works off its planet)")
-                .append("; ");
-            if (single) singleStones++;
-            if (single && RockBreakerStones.allowed(stone, overworld)) noBreaker.append(b.display)
-                .append(" (Rock Breaker works off its planet); ");
-        }
+        for (PlanetStones.Body b : PlanetStones.BODIES)
+            for (ItemStack stone : new ItemStack[] { b.stack(1), b.surface() }) {
+                if (stone == null) continue;
+                boolean multi = false, single = false, fluids = false;
+                for (GTRecipe r : RecipeMaps.multiblockRockBreakerRecipes.getAllRecipes())
+                    if (r.mOutputs.length > 0 && GTUtility.areStacksEqual(r.mOutputs[0], stone)) {
+                        multi = true;
+                        fluids = r.mFluidInputs.length == 2 && !RockBreakerStones.allowed(r, overworld);
+                    }
+                for (GTRecipe r : RecipeMaps.rockBreakerFakeRecipes.getAllRecipes())
+                    if (r.mOutputs.length > 0 && GTUtility.areStacksEqual(r.mOutputs[0], stone)) single = true;
+                if (multi && fluids) multiStones++;
+                else noBreaker.append(b.display)
+                    .append(!multi ? " (no Boldarnator)" : " (Boldarnator works off its planet)")
+                    .append("; ");
+                if (single) singleStones++;
+                if (single && RockBreakerStones.allowed(stone, overworld)) noBreaker.append(b.display)
+                    .append(" (Rock Breaker works off its planet); ");
+            }
         c.check(
-            "every planet stone from the Boldarnator and most from the Rock Breaker, only on its planet (" + multiStones
+            "every planet stone and surface block from the Boldarnator and most from the Rock Breaker, only on its planet ("
+                + multiStones
                 + " / "
                 + singleStones
                 + ")",
-            noBreaker.length() == 0 && multiStones > 20
-                && singleStones > 10
+            noBreaker.length() == 0 && multiStones > 45
+                && singleStones > 25
                 && RockBreakerStones.allowed(new ItemStack(Blocks.cobblestone), overworld),
             noBreaker.toString());
+        // the surface blocks drop themselves when mined, or a generator would be no use (Anubis' breaks into dust,
+        // which the Compressor presses back: PlanetSurfaces)
+        StringBuilder noDrop = new StringBuilder();
+        for (PlanetStones.Body b : PlanetStones.BODIES) {
+            ItemStack surface = b.surface();
+            if (surface == null || "anubis".equals(b.dimName)) continue;
+            boolean self = false;
+            for (ItemStack d : Block.getBlockFromItem(surface.getItem())
+                .getDrops(overworld, x, y, z, surface.getItemDamage(), 0)) self |= Stacks.matches(surface, d);
+            if (!self) noDrop.append(b.display)
+                .append("; ");
+        }
+        c.check("every planet surface block drops itself", noDrop.length() == 0, noDrop.toString());
         // the planets' signature fluids come from Void Pumps (molten obsidian: the Amun-Ra worlds have none)
         Set<String> pumped = new HashSet<>();
         for (GTUODimension d : VoidTables.uoDimensions()
@@ -304,13 +318,24 @@ public final class StoneGenSelfTest {
             int mx = 3000, mz = 3000;
             mars.theChunkProviderServer.loadChunk(mx >> 4, mz >> 4);
             ItemStack stone = PlanetStones.byName("mars")
-                .stack(1);
+                .surface();
             Block got = form(mars, mx, 100, mz, chloro.getBlock());
             c.check(
-                "Mars: flowing lava + chlorobenzene -> Mars stone",
+                "Mars: flowing lava beside chlorobenzene -> Mars surface rock",
                 stone != null && got == Block.getBlockFromItem(stone.getItem())
                     && mars.getBlockMetadata(mx, 100, mz) == stone.getItemDamage(),
                 got + ":" + mars.getBlockMetadata(mx, 100, mz));
+            clear(mars, mx, 100, mz);
+            mars.setBlock(mx, 99, mz, chloro.getBlock(), 0, 2);
+            mars.setBlock(mx, 100, mz, Blocks.flowing_lava, 2, 3);
+            stone = PlanetStones.byName("mars")
+                .stack(1);
+            c.check(
+                "Mars: lava falling onto chlorobenzene -> Mars stone",
+                mars.getBlock(mx, 100, mz) == Block.getBlockFromItem(stone.getItem())
+                    && mars.getBlockMetadata(mx, 100, mz) == stone.getItemDamage(),
+                mars.getBlock(mx, 100, mz) + ":" + mars.getBlockMetadata(mx, 100, mz));
+            clear(mars, mx, 100, mz);
             c.check(
                 "Mars: flowing lava + water is still plain cobblestone",
                 form(mars, mx + 3, 100, mz, Blocks.water) == Blocks.cobblestone,
@@ -329,9 +354,9 @@ public final class StoneGenSelfTest {
             io.setBlock(mx + 1, 100, mz, acid.getBlock(), 0, 2);
             io.setBlock(mx, 100, mz, lead.getBlock(), 2, 3);
             ItemStack stone = PlanetStones.byName("iojupiter")
-                .stack(1);
+                .surface();
             c.check(
-                "Io: flowing molten lead + sulfuric acid -> Io stone",
+                "Io: flowing molten lead + sulfuric acid -> Io ash",
                 stone != null && io.getBlock(mx, 100, mz) == Block.getBlockFromItem(stone.getItem()),
                 String.valueOf(io.getBlock(mx, 100, mz)));
             clear(io, mx, 100, mz);
@@ -346,9 +371,9 @@ public final class StoneGenSelfTest {
             mercury.setBlock(mx + 1, 100, mz, he3.getBlock(), 0, 2);
             mercury.setBlock(mx, 100, mz, iron.getBlock(), 2, 3);
             ItemStack stone = PlanetStones.byName("mercury")
-                .stack(1);
+                .surface();
             c.check(
-                "Mercury: flowing molten iron + liquid helium-3 -> Mercury stone",
+                "Mercury: flowing molten iron + liquid helium-3 -> Mercury surface block",
                 stone != null && mercury.getBlock(mx, 100, mz) == Block.getBlockFromItem(stone.getItem()),
                 he3.getName() + " " + mercury.getBlock(mx, 100, mz));
             clear(mercury, mx, 100, mz);

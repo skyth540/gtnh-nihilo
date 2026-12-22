@@ -423,7 +423,7 @@ public class TileSluice extends TileSynced implements ISidedInventory, IFluidHan
         ItemStack oldMesh = mesh;
         mesh = readStack(tag, "mesh");
         progress = tag.getFloat("progress");
-        startMesh = tag.getInteger("startMesh");
+        startMesh = tag.hasKey("startMesh") ? tag.getInteger("startMesh") : ItemMesh.tier(mesh);
         // the mesh is part of the chunk mesh, the rest is drawn by a renderer
         if (worldObj != null && worldObj.isRemote && !ItemStack.areItemStacksEqual(oldMesh, mesh))
             worldObj.markBlockRangeForRenderUpdate(xCoord, yCoord, zCoord, xCoord, yCoord, zCoord);

@@ -6,6 +6,7 @@ import net.minecraft.entity.boss.IBossDisplayData;
 import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.FurnaceRecipes;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
@@ -14,6 +15,7 @@ import net.minecraftforge.common.DimensionManager;
 
 import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.Config;
+import com.skyth.gtnhnihilo.world.PlanetStones;
 
 import cpw.mods.fml.common.Loader;
 import gregtech.api.interfaces.IRecipeMap;
@@ -71,6 +73,21 @@ public final class EndSelfTest {
             "twilight: Assembler makes every boss egg's proof (Nagastone, Lich Bone, Mazestone, smoking block, Underbrick)",
             SkyEndgame.twilightProofs == 5,
             SkyEndgame.twilightProofs + " recipes");
+        int found = 0;
+        for (ItemStack s : PlanetSurfaces.MADE.values())
+            if (makes(RecipeMaps.compressorRecipes, s) || makes(RecipeMaps.chemicalBathRecipes, s)) found++;
+        c.check(
+            "planets: Compressor and Chemical Bath make every surface block (the Eye of Harmony's planet blocks need them)",
+            found == PlanetSurfaces.expected(),
+            found + " of " + PlanetSurfaces.expected() + ": " + PlanetSurfaces.MADE.keySet());
+        PlanetStones.Body mars = PlanetStones.byName("mars");
+        ItemStack smelted = mars.surface() == null ? null
+            : FurnaceRecipes.smelting()
+                .getSmeltingResult(mars.surface());
+        c.check(
+            "planets: the surface block smelts into the stone, like cobblestone",
+            mars.block() == null || smelted != null && GTUtility.areStacksEqual(smelted, mars.stack(1)),
+            String.valueOf(smelted));
     }
 
     private static boolean makes(IRecipeMap map, ItemStack out) {

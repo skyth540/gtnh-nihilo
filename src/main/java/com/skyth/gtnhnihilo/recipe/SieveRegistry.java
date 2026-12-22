@@ -238,12 +238,8 @@ public final class SieveRegistry {
     /** Sand keeps cassiterite sand. */
     public static final Set<String> SAND_ORES = Collections.singleton("CassiteriteSand");
     /** Crushed netherrack keeps nether quartz, sulfur and sphalerite (and its own glowstone). */
-    public static final Set<String> NETHER_ORES = new HashSet<>(Arrays.asList("NetherQuartz", "Sulfur", "Sphalerite")); // sphalerite:
-                                                                                                                        // zinc
-                                                                                                                        // before
-                                                                                                                        // LV,
-                                                                                                                        // for
-                                                                                                                        // Obzinite
+    // sphalerite: zinc before LV, for Obzinite
+    public static final Set<String> NETHER_ORES = new HashSet<>(Arrays.asList("NetherQuartz", "Sulfur", "Sphalerite"));
     /** Ore yield of one planet stone dust: Raw Ores per dust, split by GT's own vein weights. */
     public static final float PLANET_ORES_PER_DUST = 0.1f;
     /** Same for netherrack dust (the Nether's GT veins, on top of glowstone, cobalt, ardite and firestone). */

@@ -823,26 +823,30 @@ public final class SkyRecipeMaps {
             String catName = cats.get(0)
                 .getLocalizedName(new FluidStack(cats.get(0), 1000));
             String hotName = hot.getLocalizedName(new FluidStack(hot, 1000));
-            if (r.formsInWorld()) notes(
-                GTValues.RA.stdBuilder()
-                    .fluidInputs(new FluidStack(cats.get(0), 1000), new FluidStack(hot, 1000))
-                    .itemOutputs(out)
-                    .duration(20)
-                    .eut(0)
-                    .metadata(SkySteam.WHERE, r.where)
-                    .setNEIDesc(
-                        nei(
-                            (oneWorld(r) ? "Flowing " : capital(r.place()) + ": flowing ") + hotName
-                                + " touching "
-                                + article(catName)
-                                + " "
-                                + catName
-                                + (r.cheap() ? " block." : " source block.")))
-                    .fake()
-                    .ignoreCollision()
-                    .addTo(STONE_GEN),
-                r.cheap() ? "The source block stays." : "A bucket makes ~" + r.perBucket + ".",
-                r.sourceText() + ".");
+            ItemStack beside = r.beside();
+            boolean surface = !Stacks.matches(out, beside);
+            // a planet with a surface block has two pages: beside the fluid, and falling on it
+            if (r.formsInWorld())
+                for (ItemStack made : surface ? new ItemStack[] { beside, out } : new ItemStack[] { out }) notes(
+                    GTValues.RA.stdBuilder()
+                        .fluidInputs(new FluidStack(cats.get(0), 1000), new FluidStack(hot, 1000))
+                        .itemOutputs(made)
+                        .duration(20)
+                        .eut(0)
+                        .metadata(SkySteam.WHERE, r.where)
+                        .setNEIDesc(
+                            nei(
+                                (oneWorld(r) ? "Flowing " : capital(r.place()) + ": flowing ") + hotName
+                                    + (!surface ? " touching " : made == out ? " falling onto " : " beside ")
+                                    + article(catName)
+                                    + " "
+                                    + catName
+                                    + (r.cheap() ? " block." : " source block.")))
+                        .fake()
+                        .ignoreCollision()
+                        .addTo(STONE_GEN),
+                    r.cheap() ? "The source block stays." : "A bucket makes ~" + r.perBucket + ".",
+                    r.sourceText() + ".");
             if (r.inBarrel()) for (Fluid c : cats) notes(
                 ordered(
                     GTValues.RA.stdBuilder()

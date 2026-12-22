@@ -111,6 +111,7 @@ public final class SkyEndgame {
         } else knightmetalIngot = null;
 
         twilightProofs = TwilightProofs.recipes();
+        PlanetSurfaces.recipes();
 
         GTNHNihilo.LOG.info(
             "Endgame recipes: frame, end stone{}{}{}",

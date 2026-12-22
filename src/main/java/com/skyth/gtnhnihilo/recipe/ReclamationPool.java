@@ -273,7 +273,7 @@ public final class ReclamationPool {
             "barnarda",
             "BC",
             "GalaxySpace:barnardaCgrass@0");
-        barnarda.add("GalaxySpace:barnardaCsapling@0", 2); // its wood: Raw Radox
+        barnarda.metas("GalaxySpace:barnardaCsapling", 0, 1, 2); // its wood: Raw Radox
         barnarda.add("GalaxySpace:barnardaCgrass@0", 1); // its saplings only grow on Barnarda C grass or dirt
         PlanetPool tcetie = new PlanetPool(
             "galaxyspace.TCetiSystem.planets.tcetiE.",
@@ -288,6 +288,7 @@ public final class ReclamationPool {
             "Mh",
             "GalacticraftAmunRa:tile.baseGrass@0");
         amunra.metas("GalacticraftAmunRa:tile.saplings", 0, 1, 1); // Virilig, Lumipod (Bright Lumipod Extract)
+        amunra.add("GalacticraftAmunRa:tile.baseGrass@0", 1); // Redgrass: the Maahes planet block
         for (PlanetPool p : Arrays.asList(barnarda, tcetie, amunra)) if (!p.entries()
             .isEmpty()) PLANETS.add(p);
     }

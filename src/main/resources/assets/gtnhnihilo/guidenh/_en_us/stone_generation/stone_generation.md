@@ -16,6 +16,8 @@ bindings:
 
 Flowing lava touching the right fluid makes that dimension's stone. It only works in that dimension.
 
+On planets and moons it works like water and lava: lava **falling onto** the fluid makes the stone, and lava **beside** the fluid makes the surface block. The surface block smelts into the stone, except the ice on Europa, Enceladus and Pluto. Horus' surface block is Obsidian Sand, which falls. Maahes and Haumea only make stone.
+
 | Where | Fluid | Hot fluid | Stone | Fluid used up? |
 | --- | --- | --- | --- | --- |
 | Anywhere | Water | Lava | Cobblestone, stone | No |
@@ -64,6 +66,6 @@ A [Stone Barrel](../stone_age/barrels.md) holding lava (or the body's molten met
 
 ## In the Rock Breaker and the Boldarnator
 
-On a planet or moon, a Rock Breaker with circuit 8 makes that body's stone. The body's fluid touches one side and its hot fluid another, as for cobblestone, and neither is used up.
+On a planet or moon, a Rock Breaker with circuit 8 makes that body's stone, and with circuit 9 its surface block. The body's fluid touches one side and its hot fluid another, as for cobblestone, and neither is used up.
 
-The Boldarnator does the same with circuit 8 and 1 L of each fluid in its input hatches per stone.
+The Boldarnator does the same with the same circuits and 1 L of each fluid in its input hatches per block.

@@ -11,6 +11,7 @@ import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.World;
@@ -41,11 +42,28 @@ public final class SpaceSelfTest {
 
     private SpaceSelfTest() {}
 
+    /** A platform record from 1.0.7, with a listener's flag beside the position, keeps the flag. */
+    private static void oldRecord(Check c) {
+        NBTTagCompound old = new NBTTagCompound(), saved = new NBTTagCompound();
+        old.setBoolean("built", true);
+        old.setInteger("y", 64);
+        old.setBoolean("listener_flag", true);
+        LandingPlatforms.Data d = new LandingPlatforms.Data("test"), again = new LandingPlatforms.Data("test");
+        d.readFromNBT(old);
+        d.writeToNBT(saved);
+        again.readFromNBT(saved);
+        c.check(
+            "platform records from 1.0.7 keep the listeners' flags",
+            again.built && again.y == 64 && again.extra.getBoolean("listener_flag"),
+            saved.toString());
+    }
+
     public static void run(Check c) {
         voltages(c);
         sludge(c);
         graveMerge(c);
         VoidDeathSelfTest.run(c);
+        oldRecord(c);
         WorldServer moon = world("moon");
         if (moon == null) {
             c.check("Moon dimension found (space tests need Galacticraft)", false, "");
