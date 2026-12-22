@@ -36,7 +36,7 @@ public final class AirSelfTest {
 
         StringBuilder noWorld = new StringBuilder(), noRecipe = new StringBuilder();
         for (DimensionAirs.Air a : DimensionAirs.AIRS) {
-            boolean found = false;
+            boolean found = a.key.equals("station"); // made when a player builds one, see below
             for (int id : DimensionManager.getStaticDimensionIDs()) {
                 try {
                     WorldProvider p = DimensionManager.createProviderFor(id);
@@ -64,6 +64,13 @@ public final class AirSelfTest {
             "every air is centrifuged two ways and frozen, its liquid centrifuged and distilled",
             noRecipe.length() == 0,
             noRecipe.toString());
+        c.check(
+            "space stations and motherships have the solar wind",
+            station("galaxyspace.SolarSystem.satellites.mars.dimension.WorldProviderMarsSS")
+                && station("micdoodle8.mods.galacticraft.core.dimension.WorldProviderOrbit")
+                && station("de.katzenpapst.amunra.mothership.MothershipWorldProvider"),
+            "");
+        c.check("a trace of gas comes in at 1, 8 and 400,000 L/s", thin(x, y, z), "");
         Fluid goo = FluidRegistry.getFluid("endergoo");
         long got = 0;
         for (GTRecipe r : RecipeMaps.distillationTowerRecipes.getAllRecipes())
@@ -84,6 +91,54 @@ public final class AirSelfTest {
         } finally {
             w.setBlockToAir(x, y, z);
         }
+    }
+
+    /** On the Moon: each hatch's amount, plain air from a pipe, nothing else from one. */
+    private static boolean thin(int x, int y, int z) {
+        WorldServer w = MinecraftServer.getServer()
+            .worldServerForDimension(moon());
+        boolean amounts = DimensionAirs.amount(w, 5000) == 1 && DimensionAirs.amount(w, 40_000) == 8
+            && DimensionAirs.amount(w, 2_000_000_000) == 400_000;
+        w.setBlock(x, y, z, GregTechAPI.sBlockMachines, GregTechAPI.METATILEENTITIES[861].getTileEntityBaseType(), 3);
+        try {
+            IGregTechTileEntity te = (IGregTechTileEntity) w.getTileEntity(x, y, z);
+            te.setInitialValuesAsNBT(null, (short) 861);
+            te.setFrontFacing(ForgeDirection.UP);
+            MTEHatchAirIntake h = (MTEHatchAirIntake) te.getMetaTileEntity();
+            for (int i = 0; i < 40; i++) h.onPostTick(te, i);
+            FluidStack held = h.getFillableStack();
+            boolean slow = held != null && held.amount == 2 && held.getFluid() == h.getFluidToGenerate();
+            Fluid air = FluidRegistry.getFluid("air");
+            boolean full = h.fill(ForgeDirection.DOWN, new FluidStack(air, 500), true) == 0;
+            h.setFillableStack(null);
+            boolean piped = h.fill(ForgeDirection.DOWN, new FluidStack(air, 500), true) == 500
+                && h.fill(ForgeDirection.DOWN, new FluidStack(air, 200_000), true) == h.getCapacity() - 500
+                && h.fill(ForgeDirection.DOWN, new FluidStack(FluidRegistry.WATER, 500), true) == 0;
+            return amounts && slow && full && piped;
+        } finally {
+            w.setBlockToAir(x, y, z);
+        }
+    }
+
+    private static boolean station(String provider) {
+        try {
+            return DimensionAirs.of(
+                (WorldProvider) Class.forName(provider)
+                    .getDeclaredConstructor()
+                    .newInstance()).key.equals("station");
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
+    }
+
+    private static int moon() {
+        for (int id : DimensionManager.getStaticDimensionIDs()) try {
+            WorldProvider p = DimensionManager.createProviderFor(id);
+            if (p.getClass()
+                .getSimpleName()
+                .equals("WorldProviderMoon")) return id;
+        } catch (RuntimeException ignored) {} // a dimension that can't be made on its own
+        throw new IllegalStateException("no Moon");
     }
 
     private static int count(RecipeMap<?> map, Fluid in) {

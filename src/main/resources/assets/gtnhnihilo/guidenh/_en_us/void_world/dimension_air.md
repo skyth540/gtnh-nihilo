@@ -23,7 +23,46 @@ An <ItemLink id="gregtech:gt.blockmachines:861" /> takes in the air of the dimen
 | Neper | Neper Air | Nitrogen, Oxygen, Argon, Helium |
 | Maahes | Maahes Air | Carbon Dioxide, Methane, Hydrogen, Argon |
 
-The Nether has Nether Air and the Everglades have Toxic Air. Everywhere else it is plain air.
+The Nether has Nether Air and the Everglades have Toxic Air. Ross128b and the other dimensions have plain air.
+
+## Without an atmosphere
+
+These only hold a trace of gas, so the hatch fills 5,000 times slower.
+
+| Where | Gas | Made of |
+| --- | --- | --- |
+| Space Station | Solar Wind | Hydrogen, Helium, Neon, Helium-3 |
+| Moon | Moon Exosphere | Argon, Helium, Neon, Hydrogen, Helium-3 |
+| Phobos | Phobos Exosphere | Hydrogen, Oxygen, Helium, Carbon Dioxide |
+| Deimos | Deimos Exosphere | Hydrogen, Helium, Oxygen |
+| Asteroids | Asteroid Gas | Hydrogen, Helium, Water, Neon |
+| Ceres | Ceres Exosphere | Water, Hydrogen, Oxygen |
+| Europa | Europa Exosphere | Oxygen, Hydrogen, Water |
+| Ganymede | Ganymede Exosphere | Oxygen, Hydrogen, Water |
+| Callisto | Callisto Exosphere | Oxygen, Carbon Dioxide, Hydrogen |
+| Mercury | Mercury Exosphere | Oxygen, Sodium, Hydrogen, Helium |
+| Io | Io Exosphere | Sulfur Dioxide, Oxygen, Sodium |
+| Enceladus | Enceladus Exosphere | Water, Nitrogen, Carbon Dioxide, Methane |
+| Miranda | Miranda Exosphere | Hydrogen, Helium, Methane |
+| Oberon | Oberon Exosphere | Carbon Dioxide, Hydrogen, Helium |
+| Ross128ba | Ross128ba Exosphere | Argon, Helium, Neon, Xenon |
+| Proteus | Proteus Exosphere | Hydrogen, Helium, Methane |
+| Triton | Triton Exosphere | Nitrogen, Carbon Monoxide, Methane |
+| Pluto | Pluto Exosphere | Nitrogen, Methane, Carbon Monoxide |
+| Haumea | Haumea Exosphere | Nitrogen, Water, Ammonia |
+| Makemake | Makemake Exosphere | Methane, Nitrogen, Ethane |
+| Kuiper Belt | Kuiper Belt Gas | Hydrogen, Helium, Methane, Neon |
+| Alpha Centauri Bb | Alpha Centauri Bb Exosphere | Oxygen, Sodium, Helium |
+| Vega B | Vega B Exosphere | Hydrogen, Helium, Neon |
+| Barnarda F | Barnarda F Exosphere | Nitrogen, Methane, Carbon Monoxide |
+| Anubis | Anubis Exosphere | Carbon Dioxide, Argon, Helium |
+| Horus | Horus Exosphere | Oxygen, Sodium, Sulfur Dioxide |
+| Seth | Seth Exosphere | Water, Oxygen, Hydrogen |
+| Mehen Belt | Mehen Belt Gas | Hydrogen, Helium, Neon, Krypton |
+
+A Large Rocket Engine can't run on these. Pipe plain air into its Air Intake Hatches there.
+
+## Processing
 
 These airs work like plain air: centrifuge them, or freeze them into a liquid and centrifuge or distill that.
 

@@ -30,6 +30,7 @@ public class GTNHNihiloLateMixins implements ILateMixinLoader {
             mixins.add("MixinProcessingLogic_PlanetStone");
             // the Air Intake Hatches take in the dimension's own air, and Large Rocket Engines run on it
             mixins.add("MixinMTEHatchAirIntake_DimensionAir");
+            mixins.add("MixinMTEHatchFluidGenerator_ThinAir");
             mixins.add("MixinMTELargeRocketEngine_DimensionAir");
         }
         if (!FMLLaunchHandler.side()

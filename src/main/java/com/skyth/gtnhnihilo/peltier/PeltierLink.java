@@ -7,7 +7,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
@@ -192,7 +191,7 @@ public final class PeltierLink {
     }
 
     /**
-     * True when another Peltier machine of the owner or their team in this dimension has any part within
+     * True when another Peltier machine in this dimension, anyone's, has any part within
      * {@link #SPACING_CHUNKS} chunks of any
      * part of this one: both then run at half power. Only machines on a link (the ones that can run) count.
      */
@@ -200,24 +199,15 @@ public final class PeltierLink {
         Registry r = Registry.get();
         if (r == null) return false;
         int[] me = pos(self), a = self.footprint();
-        Set<UUID> team = PeltierTeams.of(ownerId(self));
-        for (Map.Entry<String, Map<String, List<int[]>>> g : r.groups.entrySet()) {
-            // a stranger can't halve someone's power by building next to it
-            if (team.stream()
-                .noneMatch(
-                    id -> g.getKey()
-                        .endsWith("|" + id)))
-                continue;
-            for (List<int[]> ends : g.getValue()
-                .values()) for (int[] p : ends) {
-                    if (p[0] != me[0] || Arrays.equals(p, me)) continue;
-                    End o = find(p);
-                    if (o == null) continue;
-                    int[] b = o.footprint();
-                    if (chunkGap(a[0], a[2], b[0], b[2]) <= SPACING_CHUNKS
-                        && chunkGap(a[1], a[3], b[1], b[3]) <= SPACING_CHUNKS) return true;
-                }
-        }
+        for (Map<String, List<int[]>> links : r.groups.values())
+            for (List<int[]> ends : links.values()) for (int[] p : ends) {
+                if (p[0] != me[0] || Arrays.equals(p, me)) continue;
+                End o = find(p);
+                if (o == null) continue;
+                int[] b = o.footprint();
+                if (chunkGap(a[0], a[2], b[0], b[2]) <= SPACING_CHUNKS
+                    && chunkGap(a[1], a[3], b[1], b[3]) <= SPACING_CHUNKS) return true;
+            }
         return false;
     }
 

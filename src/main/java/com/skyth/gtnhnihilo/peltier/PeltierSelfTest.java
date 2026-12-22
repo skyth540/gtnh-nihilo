@@ -577,7 +577,6 @@ public final class PeltierSelfTest {
                 PeltierLink.create(a, shared);
                 PeltierLink.setLink(a, shared);
                 boolean before = !PeltierLink.mayChange(a, mate) && !PeltierLink.exists(third, shared);
-                boolean spaced = !PeltierLink.tooClose(a);
                 team.owner = one;
                 one.team = team;
                 two.team = team;
@@ -588,11 +587,12 @@ public final class PeltierSelfTest {
                 boolean kept = !PeltierLink.delete(third, shared);
                 two.team = u.getTeam("");
                 boolean left = !PeltierLink.mayChange(a, mate) && PeltierLink.other(a).state == PeltierLink.State.ALONE;
+                boolean spaced = PeltierLink.tooClose(a) && PeltierLink.tooClose(third);
                 c.check(
                     "Peltier link: a ServerUtilities team shares its links and its machines pair; leaving the team ends that",
                     before && may && paired && kept && left,
                     before + " " + may + " " + paired + " " + kept + " " + left);
-                c.check("Peltier spacing: another player's machine nearby doesn't halve the power", spaced, "");
+                c.check("Peltier spacing: another player's machine counts too", spaced, "");
             } finally {
                 PeltierLink.setLink(a, "");
                 PeltierLink.setLink(third, "");

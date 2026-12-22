@@ -44,7 +44,7 @@ public class Config {
      * buckets.
      */
     public static boolean stoneGeneration = true;
-    /** The End, the Twilight Forest and planets with an atmosphere have their own air. */
+    /** The End, the Twilight Forest and everything in space have their own air. */
     public static boolean dimensionAirs = true;
     /** The Stone Barrel makes the local planet stone in space too (needs sieving and stoneGeneration). */
     public static boolean planetStoneBarrel = true;
@@ -193,7 +193,7 @@ public class Config {
             "dimensionAirs",
             M,
             dimensionAirs,
-            "The End, the Twilight Forest and planets with an atmosphere have their own air: GregTech's Air Intake Hatches take it in there instead of plain air, and it can be centrifuged, frozen and distilled like air.");
+            "The End, the Twilight Forest and planets with an atmosphere have their own air, and places without one a trace of gas: GregTech's Air Intake Hatches take it in there instead of plain air, and it can be centrifuged, frozen and distilled like air.");
         planetStoneBarrel = c.getBoolean(
             "planetStoneBarrel",
             M,

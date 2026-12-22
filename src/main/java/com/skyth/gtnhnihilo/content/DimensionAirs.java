@@ -1,6 +1,7 @@
 package com.skyth.gtnhnihilo.content;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -32,8 +33,9 @@ import gtPlusPlus.xmod.gregtech.api.enums.GregtechItemList;
 /**
  * Every dimension with an atmosphere has its own air. GT's Air Intake Hatch already takes in Nether Air in the Nether
  * and Toxic Air in the Everglades; here also the End, the Twilight Forest and the bodies whose own mods give them an
- * atmosphere (MixinMTEHatchAirIntake_DimensionAir). Bodies without one keep GT's plain air. Each air is worked like
- * GT's: centrifuged, frozen to a liquid at 2:1, and the liquid centrifuged or, 100,000 kL at a time, distilled.
+ * atmosphere (MixinMTEHatchAirIntake_DimensionAir). Bodies without one, the belts and the space stations have a trace
+ * of gas, which comes in {@link #THIN} times slower. Each air is worked like GT's: centrifuged, frozen to a liquid at
+ * 2:1, and the liquid centrifuged or, 100,000 kL at a time, distilled.
  */
 public final class DimensionAirs {
 
@@ -46,12 +48,18 @@ public final class DimensionAirs {
         /** Fluid name -> parts per million. */
         public final Map<String, Integer> parts = new LinkedHashMap<>();
         public Fluid gas, liquid;
+        private boolean thin;
 
         private Air(String key, String where, String provider, int colour) {
             this.key = key;
             this.where = where;
             this.provider = provider;
             this.colour = colour;
+        }
+
+        private Air thin() {
+            thin = true;
+            return this;
         }
 
         private Air of(String fluid, int ppm) {
@@ -84,13 +92,44 @@ public final class DimensionAirs {
         new Air("tcetie", "T Ceti E", "WorldProviderTCetiE", 0x80C0B8).of("carbondioxide", 600000).of("oxygen", 250000).of("helium", 100000).of("argon", 50000),
         new Air("neper", "Neper", "NeperWorldProvider", 0xA0C8D8).of("nitrogen", 770000).of("oxygen", 210000).of("argon", 15000).of("helium", 5000),
         new Air("maahes", "Maahes", "MaahesWorldProvider", 0xB0A890).of("carbondioxide", 700000).of("methane", 150000).of("hydrogen", 100000).of("argon", 50000),
+        // no atmosphere: the traces of gas around them, or what the star blows past
+        new Air("station", "Space Station", "WorldProviderOrbit|MothershipWorldProvider", 0xF0E0A0).thin().of("hydrogen", 950000).of("helium", 49000).of("neon", 900).of("helium-3", 100),
+        new Air("moon", "Moon", "WorldProviderMoon", 0xC8C8D0).thin().of("argon", 400000).of("helium", 300000).of("neon", 250000).of("hydrogen", 49900).of("helium-3", 100),
+        new Air("phobos", "Phobos", "WorldProviderPhobos", 0xB09080).thin().of("hydrogen", 700000).of("oxygen", 150000).of("helium", 140000).of("carbondioxide", 10000),
+        new Air("deimos", "Deimos", "WorldProviderDeimos", 0xC0A890).thin().of("hydrogen", 800000).of("helium", 150000).of("oxygen", 50000),
+        new Air("asteroids", "Asteroids", "WorldProviderAsteroids", 0xA8A098).thin().of("hydrogen", 850000).of("helium", 100000).of("water", 40000).of("neon", 10000),
+        new Air("ceres", "Ceres", "WorldProviderCeres", 0xB8C8D0).thin().of("water", 900000).of("hydrogen", 60000).of("oxygen", 40000),
+        new Air("europa", "Europa", "WorldProviderEuropa", 0xD0E0F0).thin().of("oxygen", 850000).of("hydrogen", 100000).of("water", 50000),
+        new Air("ganymede", "Ganymede", "WorldProviderGanymede", 0xB0B8C0).thin().of("oxygen", 700000).of("hydrogen", 250000).of("water", 50000),
+        new Air("callisto", "Callisto", "WorldProviderCallisto", 0x989088).thin().of("oxygen", 680000).of("carbondioxide", 300000).of("hydrogen", 20000),
+        new Air("mercury", "Mercury", "WorldProviderMercury", 0xE0B880).thin().of("oxygen", 420000).of("liquid_sodium", 290000).of("hydrogen", 220000).of("helium", 70000),
+        new Air("io", "Io", "WorldProviderIo", 0xE8D860).thin().of("sulfurdioxide", 900000).of("oxygen", 60000).of("liquid_sodium", 40000),
+        new Air("enceladus", "Enceladus", "WorldProviderEnceladus", 0xE0F0F8).thin().of("water", 910000).of("nitrogen", 40000).of("carbondioxide", 32000).of("methane", 18000),
+        new Air("miranda", "Miranda", "WorldProviderMiranda", 0xB8C8C8).thin().of("hydrogen", 780000).of("helium", 180000).of("methane", 40000),
+        new Air("oberon", "Oberon", "WorldProviderOberon", 0xC0A8A0).thin().of("carbondioxide", 700000).of("hydrogen", 250000).of("helium", 50000),
+        new Air("ross128ba", "Ross128ba", "WorldProviderRoss128ba", 0xD0B0A0).thin().of("argon", 500000).of("helium", 350000).of("neon", 130000).of("xenon", 20000),
+        new Air("proteus", "Proteus", "WorldProviderProteus", 0x90A0B8).thin().of("hydrogen", 820000).of("helium", 150000).of("methane", 30000),
+        new Air("triton", "Triton", "WorldProviderTriton", 0xE0C8D0).thin().of("nitrogen", 985000).of("carbonmonoxide", 10000).of("methane", 5000),
+        new Air("pluto", "Pluto", "WorldProviderPluto", 0xD8C8B0).thin().of("nitrogen", 985000).of("methane", 10000).of("carbonmonoxide", 5000),
+        new Air("haumea", "Haumea", "WorldProviderHaumea", 0xE0E0E8).thin().of("nitrogen", 600000).of("water", 300000).of("ammonia", 100000),
+        new Air("makemake", "Makemake", "WorldProviderMakemake", 0xD8A088).thin().of("methane", 600000).of("nitrogen", 300000).of("ethane", 100000),
+        new Air("kuiper", "Kuiper Belt", "WorldProviderKuiper", 0x98A8C0).thin().of("hydrogen", 880000).of("helium", 90000).of("methane", 20000).of("neon", 10000),
+        new Air("centauri", "Alpha Centauri Bb", "WorldProviderACentauri", 0xF0A060).thin().of("oxygen", 540000).of("liquid_sodium", 400000).of("helium", 60000),
+        new Air("vegab", "Vega B", "WorldProviderVegaB", 0xA0C0F0).thin().of("hydrogen", 700000).of("helium", 280000).of("neon", 20000),
+        new Air("barnardaf", "Barnarda F", "WorldProviderBarnardaF", 0xA8B0C8).thin().of("nitrogen", 550000).of("methane", 400000).of("carbonmonoxide", 50000),
+        new Air("anubis", "Anubis", "AnubisWorldProvider", 0xD0C0A0).thin().of("carbondioxide", 600000).of("argon", 300000).of("helium", 100000),
+        new Air("horus", "Horus", "HorusWorldProvider", 0xE09060).thin().of("oxygen", 500000).of("liquid_sodium", 300000).of("sulfurdioxide", 200000),
+        new Air("seth", "Seth", "SethWorldProvider", 0xC0E0F0).thin().of("water", 800000).of("oxygen", 120000).of("hydrogen", 80000),
+        new Air("mehen", "Mehen Belt", "MehenWorldProvider", 0xB0A0C0).thin().of("hydrogen", 800000).of("helium", 150000).of("neon", 40000).of("krypton", 10000),
     };
     // spotless:on
 
     /** Litres of liquid the big distillation takes, as GT's does for Liquid Air. */
     public static final int DISTILLED = 100_000_000;
     /** GT's Air Intake Hatch, and what it takes in each second. */
-    private static final int HATCH = 861, HATCH_LITRES = 5000;
+    private static final int HATCH = 861;
+    /** How much slower a trace of gas comes in: 1 L/s in the basic hatch. */
+    private static final int THIN = 5000;
 
     /** NEI: which air an Air Intake Hatch takes in where. */
     public static RecipeMap<RecipeMapBackend> INTAKE;
@@ -135,16 +174,29 @@ public final class DimensionAirs {
         return of(w.provider).gas;
     }
 
-    /** One of the airs here, as a gas. */
+    /** Whether this world only has a trace of gas. */
+    public static boolean isThin(World w) {
+        return of(w.provider).thin;
+    }
+
+    /** What an Air Intake Hatch takes in here at a time, out of its usual amount. */
+    public static int amount(World w, int usual) {
+        return isThin(w) ? Math.max(1, usual / THIN) : usual;
+    }
+
+    /** One of the airs here, as a gas, if it's thick enough to burn fuel in. */
     public static boolean isAir(Fluid f) {
-        for (Air a : AIRS) if (f != null && f == a.gas) return true;
+        for (Air a : AIRS) if (f != null && f == a.gas) return !a.thin;
         return false;
     }
 
     static Air of(WorldProvider p) {
         if (p.dimensionId == 1) return AIRS[0];
         return BY_PROVIDER.computeIfAbsent(p.getClass(), c -> {
-            for (Air x : AIRS) if (x.provider.equals(c.getSimpleName())) return x;
+            // a planet's own space station extends the common one
+            for (Class<?> k = c; k != null; k = k.getSuperclass())
+                for (Air x : AIRS) if (Arrays.asList(x.provider.split("\\|"))
+                    .contains(k.getSimpleName())) return x;
             return NONE;
         });
     }
@@ -160,11 +212,11 @@ public final class DimensionAirs {
 
     /** postInit: the recipes, at GT's own numbers for air. */
     public static void recipes() {
-        page("Overworld", FluidRegistry.getFluid("air"));
-        page("Nether", FluidRegistry.getFluid("netherair"));
-        page("Everglades", FluidRegistry.getFluid("toxicair"));
+        page("Overworld", FluidRegistry.getFluid("air"), 1);
+        page("Nether", FluidRegistry.getFluid("netherair"), 1);
+        page("Everglades", FluidRegistry.getFluid("toxicair"), 1);
         for (Air a : AIRS) {
-            page(a.where, a.gas);
+            page(a.where, a.gas, a.thin ? THIN : 1);
             single(a);
             GTValues.RA.stdBuilder()
                 .fluidInputs(new FluidStack(a.gas, 2000))
@@ -211,13 +263,18 @@ public final class DimensionAirs {
         b.addTo(RecipeMaps.centrifugeRecipes);
     }
 
-    private static void page(String where, Fluid air) {
+    private static void page(String where, Fluid air, int slower) {
         if (air == null) return;
         Collection<?> added = GTValues.RA.stdBuilder()
-            .fluidOutputs(new FluidStack(air, HATCH_LITRES))
+            .fluidOutputs(new FluidStack(air, 5000 / slower))
             .duration(20)
             .eut(0)
-            .setNEIDesc(SkyRecipeMaps.nei("Dimension: " + where))
+            .setNEIDesc(
+                SkyRecipeMaps.nei(
+                    "Dimension: " + where,
+                    String.format("Extreme: %,d L/s", 40_000 / slower),
+                    slower == 1 ? "Atmospheric: 2 billion L/s"
+                        : String.format("Atmospheric: %,d L/s", 2_000_000_000 / slower)))
             .fake()
             .ignoreCollision()
             .addTo(INTAKE);
