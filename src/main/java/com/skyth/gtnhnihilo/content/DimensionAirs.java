@@ -30,8 +30,10 @@ import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBackend;
 import gregtech.api.recipe.RecipeMapBuilder;
 import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipeBuilder;
-import gregtech.api.util.GTUtility;
+import gregtech.api.util.GTRecipeConstants;
+import gregtech.api.util.recipe.Scanning;
 import gtPlusPlus.xmod.gregtech.api.enums.GregtechItemList;
 import toxiceverglades.dimension.DimensionEverglades;
 
@@ -259,18 +261,25 @@ public final class DimensionAirs {
                 .eut(TierEU.RECIPE_EV)
                 .addTo(RecipeMaps.distillationTowerRecipes);
         }
+        // on the Assembly Line with ZPM parts, like GT's Hot Isostatic Pressurization Unit
         GTValues.RA.stdBuilder()
+            .metadata(GTRecipeConstants.RESEARCH_ITEM, GregtechItemList.Hatch_Air_Intake_Extreme.get(1))
+            .metadata(GTRecipeConstants.SCANNING, new Scanning(120 * 20, TierEU.RECIPE_LuV))
             .itemInputs(
-                GregtechItemList.Hatch_Air_Intake.get(1),
-                new ItemStack(GregTechAPI.sSolenoidCoilCasings, 2, 3), // IV
-                ItemList.Electric_Pump_IV.get(4),
-                new Object[] { OrePrefixes.circuit.get(Materials.IV), 4 },
-                new Object[] { OrePrefixes.rotor.get(Materials.TungstenSteel), 4 },
-                GTUtility.getIntegratedCircuit(4))
+                GregtechItemList.Hatch_Air_Intake_Extreme.get(1),
+                new ItemStack(GregTechAPI.sSolenoidCoilCasings, 2, 5), // ZPM
+                ItemList.Electric_Motor_ZPM.get(4),
+                ItemList.Electric_Piston_ZPM.get(4),
+                ItemList.Electric_Pump_ZPM.get(4),
+                new Object[] { OrePrefixes.circuit.get(Materials.ZPM), 4 },
+                GTOreDictUnificator.get(OrePrefixes.rotor, Materials.Osmiridium, 4))
+            .fluidInputs(
+                new FluidStack(FluidRegistry.getFluid("molten.indalloy140"), 2304),
+                new FluidStack(FluidRegistry.getFluid("lubricant"), 16000))
             .itemOutputs(compressor.copy())
-            .duration(60 * 20)
-            .eut(TierEU.RECIPE_IV)
-            .addTo(RecipeMaps.assemblerRecipes);
+            .duration(120 * 20)
+            .eut(TierEU.RECIPE_ZPM)
+            .addTo(GTRecipeConstants.AssemblyLine);
         GTNHNihilo.LOG.info("Dimension airs: {}", AIRS.length);
     }
 

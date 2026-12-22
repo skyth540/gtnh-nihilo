@@ -8,7 +8,6 @@ import static gregtech.api.enums.HatchElement.Energy;
 import static gregtech.api.enums.HatchElement.Maintenance;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
-import static gregtech.api.util.GTStructureUtility.ofFrame;
 import static gregtech.api.util.GTStructureUtility.ofSolenoidCoil;
 
 import java.util.List;
@@ -30,7 +29,6 @@ import com.skyth.gtnhnihilo.content.DimensionAirs;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
-import gregtech.api.enums.Materials;
 import gregtech.api.enums.SoundResource;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.ITexture;
@@ -41,25 +39,29 @@ import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
+import gregtech.api.recipe.check.SimpleCheckRecipeResult;
 import gregtech.api.structure.error.StructureError;
+import gregtech.api.util.GTUtility;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.common.misc.GTStructureChannels;
+import gtPlusPlus.core.block.ModBlocks;
 
 /**
- * Large Air Compressor: takes in the air of the dimension it stands in ({@link DimensionAirs}), many times what an Air
- * Intake Hatch does. A motor (solenoid windings between titanium plates, which magnets don't pull on) turns a shaft
- * with a heavy tungsten flywheel. Two cylinders draw air through the intakes on their heads. Squeezed air gets hot, so
- * the cylinders are Heat Proof, with a Frost Proof cooler between them. A pipe leads down into a tungstensteel tank.
+ * Large Air Compressor: takes in the air of the dimension it stands in ({@link DimensionAirs}). It fills the gap
+ * between GT's ZPM and UHV Air Intake Hatches. A motor (solenoid windings between MagTech plates) turns a shaft with a
+ * flywheel of osmiridium, the heaviest casing metal. The crankcase is Tension Resistant: two pistons pull at it. They
+ * draw air through the intakes on their heads. Squeezed air gets hot: Volcanus cylinders vent the heat, with a
+ * cryogenic
+ * cooler between them. A compression pipe leads down into an iridium tank, which no planet's air corrodes.
  * <p>
- * The solenoids' tier sets the speed: {@link #MV_LITRES} a second at MV, 4x per tier above, for one amp of that tier.
+ * The solenoids' tier sets the speed: {@link #LITRES} a second at ZPM, 4x per tier above, for one amp of that tier.
  */
 public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor>
     implements ISurvivalConstructable, ICasingTextureProvider {
 
-    /** gt.blockcasings4 meta 0 = Robust Tungstensteel Machine Casing, texture index 48. */
-    public static final int CASING_INDEX = 48;
+    public static final int MIN_TIER = 7; // ZPM
     public static final int MIN_CASINGS = 117;
-    public static final int MV_LITRES = 1000;
+    public static final int LITRES = 4_000_000;
     /** How much slower a trace of gas comes in. */
     public static final int THIN = 100;
     private static final int X = 5, Y = 8, Z = 1;
@@ -72,14 +74,13 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
         { "      III   ", "      III   ", "           W", "           W", "           W", "      III   ", "      III   " },
         { "      HHH   ", "      HHH  W", "      OOO   ", "PPPPPPOOO  W", "      OOO   ", "      HHH  W", "      HHH   " },
         { "           W", "      HHH   ", " TSST HHH   ", "PTSST OOO  W", " TSST HHH   ", "      HHH   ", "           W" },
-        { "           W", "           W", " TSST GGG  W", "PGGGGGGGGGGG", " TSST GGG  W", "           W", "           W" },
+        { "           W", "           W", " TSST GGG  W", "PRRRRRRRRRRR", " TSST GGG  W", "           W", "           W" },
         { "           W", "            ", " TSST GGG   ", "PTSST GGG  W", " TSST GGG   ", "            ", "           W" },
         { "            ", "           W", " CCCCCCCCC  ", "PCCCCCCCCC W", " CCCCCCCCC  ", "           W", "            " },
         { "            ", " CCCCCCCCC  ", "C---------CW", "C---------CW", "C---------CW", " CCCCCCCCC  ", "            " },
         { "            ", " CCCC~CCCC  ", "C---------C ", "C---------C ", "C---------C ", " CCCCCCCCC  ", "            " },
         { "            ", " CCCCCCCCC  ", "C---------C ", "C---------C ", "C---------C ", " CCCCCCCCC  ", "            " },
-        { "            ", "  F     F   ", " CCCCCCCCC  ", " CCCCCCCCC  ", " CCCCCCCCC  ", "  F     F   ", "            " },
-        { "            ", "  F     F   ", "            ", "            ", "            ", "  F     F   ", "            " },
+        { "            ", "            ", " CCCCCCCCC  ", " CCCCCCCCC  ", " CCCCCCCCC  ", "            ", "            " },
     };
     // spotless:on
 
@@ -101,6 +102,18 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
 
     // ---- structure ----
 
+    /** Advanced Iridium Plated Machine Casing. */
+    private static int casingIndex() {
+        return GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings8, 7);
+    }
+
+    /** What the hologram shows if the trigger doesn't say: the lowest solenoids that work. */
+    private static ItemStack withSolenoids(ItemStack trigger) {
+        ItemStack s = trigger.copy();
+        s.stackSize = Math.max(s.stackSize, MIN_TIER - 1);
+        return s;
+    }
+
     private static IStructureDefinition<MTEAirCompressor> definition;
 
     @Override
@@ -110,17 +123,17 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
             .addElement(
                 'C',
                 buildHatchAdder(MTEAirCompressor.class).atLeast(Energy, OutputHatch, Maintenance)
-                    .casingIndex(CASING_INDEX)
+                    .casingIndex(casingIndex())
                     .hint(1)
-                    .buildAndChain(onElementPass(m -> m.casings++, ofBlock(GregTechAPI.sBlockCasings4, 0))))
-            .addElement('H', ofBlock(GregTechAPI.sBlockCasings1, 11)) // Heat Proof
-            .addElement('O', ofBlock(GregTechAPI.sBlockCasings2, 1)) // Frost Proof
-            .addElement('I', ofBlock(GregTechAPI.sBlockCasings4, 13)) // Engine Intake
-            .addElement('G', ofBlock(GregTechAPI.sBlockCasings2, 4)) // Titanium Gear Box
-            .addElement('T', ofBlock(GregTechAPI.sBlockCasings4, 2)) // Stable Titanium
-            .addElement('P', ofBlock(GregTechAPI.sBlockCasings2, 15)) // Tungstensteel Pipe
-            .addElement('W', ofBlock(GregTechAPI.sBlockMetal7, 11)) // Block of Tungsten
-            .addElement('F', ofFrame(Materials.TungstenSteel))
+                    .buildAndChain(onElementPass(m -> m.casings++, ofBlock(GregTechAPI.sBlockCasings8, 7))))
+            .addElement('H', ofBlock(ModBlocks.blockCasings3Misc, 11)) // Volcanus
+            .addElement('O', ofBlock(ModBlocks.blockCasings3Misc, 10)) // Advanced Cryogenic
+            .addElement('I', ofBlock(GregTechAPI.sBlockCasings8, 4)) // Extreme Engine Intake
+            .addElement('G', ofBlock(GregTechAPI.sBlockCasings14, 7)) // Tension Resistant
+            .addElement('R', ofBlock(ModBlocks.blockSpecialMultiCasings, 0)) // Turbine Shaft
+            .addElement('W', ofBlock(GregTechAPI.sBlockCasings4, 14)) // Osmiridium
+            .addElement('T', ofBlock(GregTechAPI.sBlockCasings10, 0)) // MagTech
+            .addElement('P', ofBlock(GregTechAPI.sBlockCasings10, 5)) // Compression Pipe
             .addElement('S', GTStructureChannels.SOLENOID.use(ofSolenoidCoil(MTEAirCompressor::coils, m -> m.coils)))
             .addElement('-', isAir())
             .build();
@@ -133,14 +146,14 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(MAIN, stackSize, hintsOnly, X, Y, Z);
+        buildPiece(MAIN, withSolenoids(stackSize), hintsOnly, X, Y, Z);
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
         coils = null;
-        return survivalBuildPiece(MAIN, stackSize, X, Y, Z, elementBudget, env, false, true);
+        return survivalBuildPiece(MAIN, withSolenoids(stackSize), X, Y, Z, elementBudget, env, false, true);
     }
 
     @Override
@@ -164,24 +177,21 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
             .addInfo(
                 StatCollector.translateToLocalFormatted(
                     "gtnhnihilo.mbtt.air_compressor.rate",
-                    EnumChatFormatting.GREEN + String.format("%,d", MV_LITRES) + g))
+                    EnumChatFormatting.GREEN + String.format("%,d", LITRES) + g))
             .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.power"))
             .addInfo(StatCollector.translateToLocalFormatted("gtnhnihilo.mbtt.air_compressor.thin", THIN))
-            .beginStructureBlock(12, 12, 7, true)
+            .beginStructureBlock(12, 11, 7, true)
             .addController(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.controller"))
-            .addCasingInfoMin(
-                StatCollector.translateToLocal("gtnhnihilo.mbtt.robust_tungstensteel"),
-                MIN_CASINGS,
-                false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings.11.name"), 24, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings2.1.name"), 12, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings4.13.name"), 12, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings2.4.name"), 26, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings4.2.name"), 16, false)
+            .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings8.7.name"), MIN_CASINGS, false)
+            .addCasingInfoExactly(StatCollector.translateToLocal("gtplusplus.blockcasings.3.11.name"), 24, false)
+            .addCasingInfoExactly(StatCollector.translateToLocal("gtplusplus.blockcasings.3.10.name"), 12, false)
+            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings8.4.name"), 12, false)
+            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings14.7.name"), 15, false)
+            .addCasingInfoExactly(StatCollector.translateToLocal("gtplusplus.blockspecialcasings.1.0.name"), 11, false)
+            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings4.14.name"), 24, false)
+            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings10.0.name"), 16, false)
             .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings.cyclotron_coils.name"), 16, true)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings2.15.name"), 10, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.tungsten"), 24, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.frame"), 8, false)
+            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings10.5.name"), 10, false)
             .addEnergyHatch(any, 1)
             .addMaintenanceHatch(any, 1)
             .addOutputHatch(any, 1)
@@ -198,13 +208,18 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
     }
 
     /** Litres a second with solenoids of this voltage tier. */
-    public static int litres(int tier, boolean thin) {
-        return (MV_LITRES << (2 * (tier - 2))) / (thin ? THIN : 1);
+    public static long litres(int tier, boolean thin) {
+        return ((long) LITRES << (2 * (tier - MIN_TIER))) / (thin ? THIN : 1);
     }
 
-    /** A second, and shorter from UV up, so that each batch fits into an output hatch of the same tier. */
+    /** Short enough that each batch fits into an output hatch of the same tier, up to UHV. */
     public static int ticks(int tier) {
-        return tier <= 7 ? 20 : tier == 8 ? 5 : 1;
+        return tier <= 7 ? 5 : tier == 8 ? 2 : 1;
+    }
+
+    /** Litres in one batch. */
+    public static int batch(int tier, boolean thin) {
+        return (int) (litres(tier, thin) * ticks(tier) / 20);
     }
 
     @Override
@@ -212,10 +227,9 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
         if (coils == null) return CheckRecipeResultRegistry.NO_RECIPE;
         World w = getBaseMetaTileEntity().getWorld();
         int tier = coils;
+        if (tier < MIN_TIER) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.weak_solenoids");
         if (getInputVoltageTier() < tier) return CheckRecipeResultRegistry.insufficientMachineTier(tier);
-        FluidStack out = new FluidStack(
-            DimensionAirs.here(w),
-            litres(tier, DimensionAirs.isThin(w)) / (20 / ticks(tier)));
+        FluidStack out = new FluidStack(DimensionAirs.here(w), batch(tier, DimensionAirs.isThin(w)));
         if (!canOutputAll(new FluidStack[] { out })) return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
         mOutputItems = null;
         mOutputFluids = new FluidStack[] { out };
@@ -254,6 +268,6 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
 
     @Override
     public ITexture getCasingTexture() {
-        return Textures.BlockIcons.getCasingTextureForId(CASING_INDEX);
+        return Textures.BlockIcons.getCasingTextureForId(casingIndex());
     }
 }

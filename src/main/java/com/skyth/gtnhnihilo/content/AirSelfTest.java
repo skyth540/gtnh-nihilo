@@ -133,47 +133,53 @@ public final class AirSelfTest {
     /** The Large Air Compressor: built with IV solenoids, run in the Overworld and on the Moon. */
     private static void compressor(int x, int y, int z, Check c) {
         int recipes = 0;
-        for (GTRecipe r : RecipeMaps.assemblerRecipes.getAllRecipes())
-            if (r.mOutputs.length > 0 && GTUtility.areStacksEqual(r.mOutputs[0], DimensionAirs.compressor)) recipes++;
-        c.check("Assembler recipe for the Large Air Compressor", recipes == 1, recipes + "");
+        for (GTRecipe.RecipeAssemblyLine r : GTRecipe.RecipeAssemblyLine.sAssemblylineRecipes)
+            if (GTUtility.areStacksEqual(r.mOutput, DimensionAirs.compressor)) recipes++;
+        c.check("Assembly Line recipe for the Large Air Compressor", recipes == 1, recipes + "");
         Fluid moonGas = DimensionAirs.of(DimensionManager.createProviderFor(moon())).gas;
-        String ow = runCompressor(0, x, y, z, ItemList.Hatch_Energy_IV, FluidRegistry.getFluid("air"), 64_000);
-        String mo = runCompressor(moon(), x, y, z, ItemList.Hatch_Energy_IV, moonGas, 640);
-        String ev = runCompressor(0, x, y, z, ItemList.Hatch_Energy_EV, null, 0);
-        c.check("Large Air Compressor with IV solenoids: 64,000 L/s of air in the Overworld", ow.isEmpty(), ow);
-        c.check("Large Air Compressor with IV solenoids: 640 L/s of Moon Exosphere on the Moon", mo.isEmpty(), mo);
-        c.check("Large Air Compressor: IV solenoids don't run on an EV energy hatch", ev.isEmpty(), ev);
+        Fluid air = FluidRegistry.getFluid("air");
+        String ow = runCompressor(0, x, y, z, 7, ItemList.Hatch_Energy_ZPM, air, 1_000_000);
+        String mo = runCompressor(moon(), x, y, z, 7, ItemList.Hatch_Energy_ZPM, moonGas, 10_000);
+        String weak = runCompressor(0, x, y, z, 6, ItemList.Hatch_Energy_ZPM, null, 0);
+        String low = runCompressor(0, x, y, z, 7, ItemList.Hatch_Energy_LuV, null, 0);
+        c.check("Large Air Compressor with ZPM solenoids: 4,000,000 L/s of air in the Overworld", ow.isEmpty(), ow);
+        c.check("Large Air Compressor with ZPM solenoids: 40,000 L/s of Moon Exosphere on the Moon", mo.isEmpty(), mo);
+        c.check("Large Air Compressor: doesn't run on LuV solenoids", weak.isEmpty(), weak);
+        c.check("Large Air Compressor: ZPM solenoids don't run on a LuV energy hatch", low.isEmpty(), low);
         StringBuilder off = new StringBuilder();
-        for (int t = 2; t <= 9; t++) for (boolean thin : new boolean[] { false, true }) {
-            int l = MTEAirCompressor.litres(t, thin), n = 20 / MTEAirCompressor.ticks(t);
-            if (l % n != 0 || l / n > 8000 << t) off.append(t)
+        for (int t = 7; t <= 9; t++) for (boolean thin : new boolean[] { false, true }) {
+            int b = MTEAirCompressor.batch(t, thin), n = 20 / MTEAirCompressor.ticks(t);
+            if ((long) b * n != MTEAirCompressor.litres(t, thin) || b > 8000 << t) off.append(t)
                 .append(thin ? "thin " : " ");
         }
         c.check(
-            "Large Air Compressor: a batch fits an output hatch of its tier, MV to UHV",
+            "Large Air Compressor: a batch fits an output hatch of its tier, ZPM to UHV",
             off.length() == 0,
             "" + off);
     }
 
     /** Builds one, runs a cycle, takes it down. Empty if it made {@code litres} of {@code want}, else what happened. */
-    private static String runCompressor(int dim, int x, int y, int z, ItemList energy, Fluid want, int litres) {
+    private static String runCompressor(int dim, int x, int y, int z, int solenoids, ItemList energy, Fluid want,
+        int litres) {
         WorldServer w = MinecraftServer.getServer()
             .worldServerForDimension(dim);
         clear(w, x, y, z);
         try {
             IGregTechTileEntity te = place(w, DimensionAirs.compressor, x, y, z);
             MTEAirCompressor m = (MTEAirCompressor) te.getMetaTileEntity();
-            ItemStack iv = DimensionAirs.compressor.copy();
-            iv.stackSize = 4; // the fourth solenoid
-            m.construct(iv, false);
+            m.construct(DimensionAirs.compressor, false); // with the lowest solenoids that work
+            if (solenoids != MTEAirCompressor.MIN_TIER)
+                for (int dx = -3; dx <= 3; dx++) for (int dy = 3; dy <= 5; dy++) for (int dz = 1; dz <= 3; dz++)
+                    if (w.getBlock(x + dx, y + dy, z + dz) == GregTechAPI.sSolenoidCoilCasings)
+                        w.setBlockMetadataWithNotify(x + dx, y + dy, z + dz, solenoids - 2, 3);
             IGregTechTileEntity in = place(w, energy.get(1), x + 1, y, z);
-            IGregTechTileEntity out = place(w, ItemList.Hatch_Output_IV.get(1), x - 1, y, z);
+            IGregTechTileEntity out = place(w, ItemList.Hatch_Output_ZPM.get(1), x - 1, y, z);
             IGregTechTileEntity fix = place(w, ItemList.Hatch_Maintenance.get(1), x, y + 1, z);
             m.mWrench = m.mScrewdriver = m.mSoftMallet = m.mHardHammer = m.mSolderingTool = m.mCrowbar = true;
             te.enableWorking();
             FluidStack got = null;
             for (int t = 0; t < 300 && got == null; t++) {
-                in.increaseStoredEnergyUnits(16384, true);
+                in.increaseStoredEnergyUnits(524_288, true);
                 for (IGregTechTileEntity e : new IGregTechTileEntity[] { te, in, out, fix })
                     ((TileEntity) e).updateEntity();
                 got = ((MTEHatchOutput) out.getMetaTileEntity()).getFluid();
