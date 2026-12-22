@@ -43,4 +43,5 @@ dependencies {
     // Magic integration (com.skyth.gtnhnihilo.magic). Optional mods: every hook checks Loader.isModLoaded first.
     compileOnly("com.github.GTNewHorizons:Botania:1.13.44-GTNH:dev") { transitive = false }
     compileOnly("com.github.GTNewHorizons:BloodMagic:1.9.19:dev") { transitive = false }
+    compileOnly("com.github.GTNewHorizons:ServerUtilities:2.5.4:dev") { transitive = false } // teams share Peltier links
 }

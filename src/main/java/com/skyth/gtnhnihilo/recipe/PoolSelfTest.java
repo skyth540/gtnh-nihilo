@@ -99,12 +99,13 @@ public final class PoolSelfTest {
             "");
         ItemStack crushedNether = new ItemStack(SkyContent.crushed, 1, BlockCrushed.NETHERRACK);
         c.check(
-            "netherrack pool: glowstone, nether quartz and sulfur; cobalt and ardite from the Sifter as GT raw ores",
+            "netherrack pool: glowstone, nether quartz and sulfur; cobalt, ardite and Ancient Debris from the Sifter",
             has(nether, "minecraft:glowstone_dust", ItemMesh.FLINT)
                 && has(nether, "ore:rawOreNetherQuartz", ItemMesh.FLINT)
                 && !hasFirst(nether, ItemMesh.BRONZE, "ore:rawOreCobalt", "ore:rawOreArdite")
                 && SifterSelfTest.sifts(crushedNether, "ore:rawOreCobalt") != null
-                && SifterSelfTest.sifts(crushedNether, "ore:rawOreArdite") != null,
+                && SifterSelfTest.sifts(crushedNether, "ore:rawOreArdite") != null
+                && SifterSelfTest.sifts(crushedNether, "etfuturum:ancient_debris") != null,
             names(nether) + " glow "
                 + has(nether, "minecraft:glowstone_dust", ItemMesh.FLINT)
                 + " quartz "

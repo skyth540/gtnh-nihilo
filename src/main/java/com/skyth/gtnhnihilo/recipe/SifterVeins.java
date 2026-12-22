@@ -41,8 +41,9 @@ import gregtech.common.WorldgenGTOreLayer;
  * (primary, secondary and in-between 2/7 each, sporadic 1/7).</li>
  * <li>Voltage: the vein's hardest ore (pickaxe level 3 or less LV, 4 MV, 5 HV, 6 EV, 7 and up IV), and at least the
  * voltage the place is reached at (the End HV, a planet its arrival voltage).</li>
- * <li>The things that aren't GT veins get circuits after the veins: Tinkers' cobalt and ardite and the firestone in the
- * Nether, Hardcore Ender Expansion's drops in the End, the Moon's meteoric iron and Mars' slimeling eggs, Sky Stone
+ * <li>The things that aren't GT veins get circuits after the veins: Tinkers' cobalt and ardite, the firestone and
+ * Ancient Debris in the Nether, Hardcore Ender Expansion's drops in the End, the Moon's meteoric iron and Mars'
+ * slimeling eggs, Sky Stone
  * Dust from the Dust block.</li>
  * <li>GT's own gravel to flint recipe moves to circuit 24.</li>
  * </ul>
@@ -144,6 +145,15 @@ public final class SifterVeins {
                 new Object[] { "ore:rawOreCobalt", 0.04f },
                 new Object[] { "ore:rawOreArdite", 0.04f },
                 new Object[] { "ore:rawOreFirestone", 0.02f });
+            // stock scatters it through the Nether like a small ore; its Netherite line is LuV
+            extra(
+                "Crushed Netherrack",
+                netherrack,
+                free(used, 2),
+                "Ancient Debris",
+                6,
+                Stacks.resolve("ore:dustNetherrack", 1),
+                new Object[] { "etfuturum:ancient_debris", 0.005f });
         }
         ItemStack end = crushed(BlockCrushed.END_STONE);
         if (end != null) {

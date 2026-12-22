@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
@@ -22,8 +23,9 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.util.GTUtility;
 
 /**
- * Pairs the two ends of a Dimensional Peltier by name. Two ends of the same kind and owner on the same link are a pair,
- * in two dimensions or in two places of one. The links live in one save-wide {@link Registry}. Both ends must be loaded
+ * Pairs the two ends of a Dimensional Peltier by name. Two ends of the same kind on the same link are a pair, in two
+ * dimensions or in two places of one, if they have the same owner or owners in one team ({@link PeltierTeams}). The
+ * links live in one save-wide {@link Registry}. Both ends must be loaded
  * to run.
  */
 public final class PeltierLink {
@@ -96,10 +98,10 @@ public final class PeltierLink {
 
     // ---- one end ----
 
-    /** Links are the machine owner's: only they, or an operator, can change what a machine is linked to. */
+    /** Only the machine's owner, their team or an operator can change what a machine is linked to. */
     public static boolean mayChange(End e, EntityPlayer p) {
-        return p.getUniqueID()
-            .equals(ownerId(e)) || p.canCommandSenderUseCommand(2, "");
+        return PeltierTeams.of(ownerId(e))
+            .contains(p.getUniqueID()) || p.canCommandSenderUseCommand(2, "");
     }
 
     private static UUID ownerId(End e) {
@@ -110,7 +112,30 @@ public final class PeltierLink {
 
     /** The owner's links for this kind of machine are filed under this. */
     private static String group(End e) {
-        return e.kind() + "|" + ownerId(e);
+        return group(e, ownerId(e));
+    }
+
+    private static String group(End e, UUID owner) {
+        return e.kind() + "|" + owner;
+    }
+
+    /** {@link #group} of the owner and of everyone in their team, the owner's first. */
+    private static List<String> groups(End e) {
+        List<String> l = new ArrayList<>();
+        for (UUID id : PeltierTeams.of(ownerId(e))) l.add(group(e, id));
+        return l;
+    }
+
+    /** The other ends on this link: the owner's own if there are any, else the team's. */
+    private static List<int[]> others(Registry r, End self, String name) {
+        int[] me = pos(self);
+        List<int[]> out = new ArrayList<>();
+        String own = group(self);
+        for (String g : groups(self)) {
+            for (int[] p : r.ends(g, name)) if (!Arrays.equals(p, me)) out.add(p);
+            if (g.equals(own) && !out.isEmpty()) break; // a team mate's link of the same name doesn't break a pair
+        }
+        return out;
     }
 
     /** Dimension, x, y, z. */
@@ -145,14 +170,10 @@ public final class PeltierLink {
         if (name.isEmpty()) return new Pair(State.UNNAMED, null);
         Registry r = Registry.get();
         if (r == null) return new Pair(State.ALONE, null);
-        int[] me = pos(self), there = null;
-        for (int[] p : r.ends(group(self), name)) {
-            if (Arrays.equals(p, me)) continue;
-            if (there != null) return new Pair(State.CROWDED, null);
-            there = p;
-        }
-        if (there == null) return new Pair(State.ALONE, null);
-        End o = find(there);
+        List<int[]> others = others(r, self, name);
+        if (others.isEmpty()) return new Pair(State.ALONE, null);
+        if (others.size() > 1) return new Pair(State.CROWDED, null);
+        End o = find(others.get(0));
         if (o == null || o.kind() != self.kind() || o.starting()) return new Pair(State.UNLOADED, null);
         return o.ready() ? new Pair(State.OK, o) : new Pair(State.NOT_READY, null);
     }
@@ -171,22 +192,32 @@ public final class PeltierLink {
     }
 
     /**
-     * True when another Peltier machine in this dimension has any part within {@link #SPACING_CHUNKS} chunks of any
+     * True when another Peltier machine of the owner or their team in this dimension has any part within
+     * {@link #SPACING_CHUNKS} chunks of any
      * part of this one: both then run at half power. Only machines on a link (the ones that can run) count.
      */
     public static boolean tooClose(End self) {
         Registry r = Registry.get();
         if (r == null) return false;
         int[] me = pos(self), a = self.footprint();
-        for (Map<String, List<int[]>> links : r.groups.values())
-            for (List<int[]> ends : links.values()) for (int[] p : ends) {
-                if (p[0] != me[0] || Arrays.equals(p, me)) continue;
-                End o = find(p);
-                if (o == null) continue;
-                int[] b = o.footprint();
-                if (chunkGap(a[0], a[2], b[0], b[2]) <= SPACING_CHUNKS
-                    && chunkGap(a[1], a[3], b[1], b[3]) <= SPACING_CHUNKS) return true;
-            }
+        Set<UUID> team = PeltierTeams.of(ownerId(self));
+        for (Map.Entry<String, Map<String, List<int[]>>> g : r.groups.entrySet()) {
+            // a stranger can't halve someone's power by building next to it
+            if (team.stream()
+                .noneMatch(
+                    id -> g.getKey()
+                        .endsWith("|" + id)))
+                continue;
+            for (List<int[]> ends : g.getValue()
+                .values()) for (int[] p : ends) {
+                    if (p[0] != me[0] || Arrays.equals(p, me)) continue;
+                    End o = find(p);
+                    if (o == null) continue;
+                    int[] b = o.footprint();
+                    if (chunkGap(a[0], a[2], b[0], b[2]) <= SPACING_CHUNKS
+                        && chunkGap(a[1], a[3], b[1], b[3]) <= SPACING_CHUNKS) return true;
+                }
+        }
         return false;
     }
 
@@ -197,14 +228,21 @@ public final class PeltierLink {
 
     // ---- the owner's links ----
 
-    /** The links this end's owner has made for this kind of end: name, and the dimensions of the other ends on it. */
+    /**
+     * The links of this end's owner and their team for this kind of end: name, and the dimensions of the other ends on
+     * it.
+     */
     public static List<String[]> links(End self) {
         List<String[]> out = new ArrayList<>();
         Registry r = Registry.get();
         if (r == null) return out;
         int[] me = pos(self);
-        for (Map.Entry<String, List<int[]>> link : r.links(group(self))
-            .entrySet()) {
+        Map<String, List<int[]>> all = new TreeMap<>(Registry.BY_NAME);
+        for (String g : groups(self)) r.links(g)
+            .forEach(
+                (name, ends) -> all.computeIfAbsent(name, k -> new ArrayList<>())
+                    .addAll(ends));
+        for (Map.Entry<String, List<int[]>> link : all.entrySet()) {
             List<String> where = new ArrayList<>();
             for (int[] p : link.getValue()) if (!Arrays.equals(p, me)) where.add(dimName(p[0]));
             out.add(new String[] { link.getKey(), String.join(", ", where) });
@@ -214,8 +252,10 @@ public final class PeltierLink {
 
     public static boolean exists(End self, String name) {
         Registry r = Registry.get();
-        return r != null && r.links(group(self))
-            .containsKey(name);
+        return r != null && groups(self).stream()
+            .anyMatch(
+                g -> r.links(g)
+                    .containsKey(name));
     }
 
     /** Makes a link for this end's owner. False when they have too many. */
@@ -228,10 +268,16 @@ public final class PeltierLink {
         return true;
     }
 
-    /** Deletes a link of this end's owner if no end uses it. */
+    /** Deletes a link of this end's owner and their team if no end uses it. */
     public static boolean delete(End self, String name) {
         Registry r = Registry.get();
-        return r != null && r.delete(group(self), name);
+        if (r == null) return false;
+        List<String> groups = groups(self);
+        for (String g : groups) if (!r.ends(g, name)
+            .isEmpty()) return false;
+        boolean gone = false;
+        for (String g : groups) gone |= r.delete(g, name);
+        return gone;
     }
 
     private static String dimName(int dim) {

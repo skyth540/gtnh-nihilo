@@ -44,6 +44,8 @@ public class Config {
      * buckets.
      */
     public static boolean stoneGeneration = true;
+    /** The End, the Twilight Forest and planets with an atmosphere have their own air. */
+    public static boolean dimensionAirs = true;
     /** The Stone Barrel makes the local planet stone in space too (needs sieving and stoneGeneration). */
     public static boolean planetStoneBarrel = true;
     /** Void Pump fluids GTNH promises but GT's list lacks (Bacterial Sludge on Mars). */
@@ -187,6 +189,11 @@ public class Config {
             M,
             stoneGeneration,
             "Every dimension makes its own stone from lava and its signature fluid, in the world like a cobblestone generator: blood -> netherrack in the Nether, chorus juice -> end stone in the End, the body's Void Pump fluid -> its stone on a planet (the last two use their source block up). Adds Chorus Juice and fluid blocks/buckets for the fluids used.");
+        dimensionAirs = c.getBoolean(
+            "dimensionAirs",
+            M,
+            dimensionAirs,
+            "The End, the Twilight Forest and planets with an atmosphere have their own air: GregTech's Air Intake Hatches take it in there instead of plain air, and it can be centrifuged, frozen and distilled like air.");
         planetStoneBarrel = c.getBoolean(
             "planetStoneBarrel",
             M,

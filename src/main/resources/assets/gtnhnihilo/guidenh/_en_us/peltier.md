@@ -32,9 +32,9 @@ Both ends must be chunk-loaded.
 
 Right-click a Generator, or press the link button in an Array's controller screen. Type a name and press + to make a link, then Join it from the other end.
 
-Both machines must belong to the same player. A Generator pairs with a Generator and an Array with an Array. The ends can be different tiers or sizes. An Array pair runs at the weaker end's coils, slices and solenoids.
+Both machines must belong to the same player or the same ServerUtilities team. A team shares its links, and only the owner, their team and operators can change them. A Generator pairs with a Generator and an Array with an Array. The ends can be different tiers or sizes. An Array pair runs at the weaker end's coils, slices and solenoids.
 
-Leave at least 2 empty chunks between Peltier machines, including the two ends of a pair. Any closer and both run at half power.
+Leave at least 2 empty chunks between your Peltier machines, including the two ends of a pair. Any closer and both run at half power. Your team's machines count, other players' don't.
 
 ## Heat
 

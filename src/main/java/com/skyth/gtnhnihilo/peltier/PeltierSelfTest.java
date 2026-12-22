@@ -31,11 +31,16 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
 import com.mojang.authlib.GameProfile;
 import com.skyth.gtnhnihilo.Check;
 
+import cpw.mods.fml.common.Loader;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.common.misc.GTStructureChannels;
+import serverutils.lib.data.ForgePlayer;
+import serverutils.lib.data.ForgeTeam;
+import serverutils.lib.data.TeamType;
+import serverutils.lib.data.Universe;
 
 /**
  * Self-test of the Peltier generators: the heat table, the formulas, links (join, a third controller, leaving), a
@@ -226,6 +231,7 @@ public final class PeltierSelfTest {
         EntityPlayer stranger = FakePlayerFactory.get(ow, new GameProfile(null, "[SkyPeltierOther]"));
         links(a, third, stranger, po, c);
         requests(a, (EntityPlayerMP) po, (EntityPlayerMP) stranger, c);
+        if (Loader.isModLoaded("serverutilities")) Teams.test(a, third, po, stranger, c);
         a = reload(a, b, c);
         PeltierLink.unregister(a);
         PeltierLink.unregister(b);
@@ -552,6 +558,54 @@ public final class PeltierSelfTest {
         IGregTechTileEntity te = (IGregTechTileEntity) w.getTileEntity(x, y, z);
         te.setFrontFacing(ForgeDirection.NORTH);
         return te;
+    }
+
+    /** Two players in one ServerUtilities team, then no longer. */
+    private static final class Teams {
+
+        static void test(MTEPeltierGenerator a, MTEPeltierGenerator third, EntityPlayer owner, EntityPlayer mate,
+            Check c) {
+            Universe u = Universe.get();
+            ForgePlayer one = new ForgePlayer(u, owner.getUniqueID(), "SkyPeltierOne"),
+                two = new ForgePlayer(u, mate.getUniqueID(), "SkyPeltierTwo");
+            ForgePlayer hadOne = u.players.put(one.getId(), one), hadTwo = u.players.put(two.getId(), two);
+            ForgeTeam team = new ForgeTeam(u, u.generateTeamUID((short) 0), "skypeltier", TeamType.PLAYER);
+            String shared = "selftest team";
+            third.base()
+                .setOwnerUuid(mate.getUniqueID());
+            try {
+                PeltierLink.create(a, shared);
+                PeltierLink.setLink(a, shared);
+                boolean before = !PeltierLink.mayChange(a, mate) && !PeltierLink.exists(third, shared);
+                boolean spaced = !PeltierLink.tooClose(a);
+                team.owner = one;
+                one.team = team;
+                two.team = team;
+                boolean may = PeltierLink.mayChange(a, mate) && PeltierLink.exists(third, shared);
+                PeltierLink.setLink(third, shared);
+                boolean paired = PeltierLink.other(a).state != PeltierLink.State.ALONE
+                    && PeltierLink.other(third).state != PeltierLink.State.ALONE;
+                boolean kept = !PeltierLink.delete(third, shared);
+                two.team = u.getTeam("");
+                boolean left = !PeltierLink.mayChange(a, mate) && PeltierLink.other(a).state == PeltierLink.State.ALONE;
+                c.check(
+                    "Peltier link: a ServerUtilities team shares its links and its machines pair; leaving the team ends that",
+                    before && may && paired && kept && left,
+                    before + " " + may + " " + paired + " " + kept + " " + left);
+                c.check("Peltier spacing: another player's machine nearby doesn't halve the power", spaced, "");
+            } finally {
+                PeltierLink.setLink(a, "");
+                PeltierLink.setLink(third, "");
+                PeltierLink.delete(third, shared);
+                PeltierLink.delete(a, shared);
+                third.base()
+                    .setOwnerUuid(owner.getUniqueID());
+                if (hadOne == null) u.players.remove(one.getId());
+                else u.players.put(one.getId(), hadOne);
+                if (hadTwo == null) u.players.remove(two.getId());
+                else u.players.put(two.getId(), hadTwo);
+            }
+        }
     }
 
     private static void tick(IGregTechTileEntity... tes) {

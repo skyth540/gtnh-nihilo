@@ -24,6 +24,7 @@ import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.FakePlayerFactory;
 
 import com.mojang.authlib.GameProfile;
+import com.skyth.gtnhnihilo.content.AirSelfTest;
 import com.skyth.gtnhnihilo.content.SluiceSelfTest;
 import com.skyth.gtnhnihilo.endgame.DungeonSelfTest;
 import com.skyth.gtnhnihilo.endgame.EndSelfTest;
@@ -109,6 +110,7 @@ public final class SelfTest {
             DungeonSelfTest.run(SelfTest::check);
             StoneGenSelfTest.run(w, x + 80, y, z + 400, SelfTest::check);
             if (Config.steamMachines) SteamSelfTest.run(w, p, x + 60, y, z + 60, SelfTest::check);
+            if (Config.dimensionAirs) AirSelfTest.run(x + 140, y, z + 60, SelfTest::check);
             if (Config.peltier) PeltierSelfTest.run(w, x + 120, y, z + 60, SelfTest::check);
             AE2SelfTest.run(SelfTest::check);
             if (Config.nodeSeeds && SkyMagic.thaumcraft)

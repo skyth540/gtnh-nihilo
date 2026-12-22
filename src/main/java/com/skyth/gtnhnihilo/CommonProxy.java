@@ -5,7 +5,9 @@ import net.minecraftforge.common.MinecraftForge;
 
 import com.skyth.gtnhnihilo.content.BlockCobbleGen;
 import com.skyth.gtnhnihilo.content.BlockTwilightGravel;
+import com.skyth.gtnhnihilo.content.DimensionAirs;
 import com.skyth.gtnhnihilo.content.FluidNature;
+import com.skyth.gtnhnihilo.content.LiquefiedGases;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.SkyFluids;
 import com.skyth.gtnhnihilo.dev.ReachDump;
@@ -62,6 +64,9 @@ public class CommonProxy {
         Net.init();
         if (Config.voidEnabled) NihiloWorldType.register();
         if (Config.stoneGeneration) SkyFluids.preInit();
+        if (Config.dimensionAirs) DimensionAirs.preInit();
+        if (event.getSide()
+            .isClient()) MinecraftForge.EVENT_BUS.register(new LiquefiedGases.Icons());
         if (Config.voidMachines) SkyVoid.register();
         if (Config.livingMachines) SkyLiving.register();
         if (Config.steamMachines) SkySteam.register(Config.sieving);
@@ -114,6 +119,7 @@ public class CommonProxy {
             SkyFluids.postInit();
             RockBreakerStones.init();
         }
+        if (Config.dimensionAirs) DimensionAirs.recipes();
         if (Config.voidMachines) SkyVoid.recipes();
         if (Config.livingMachines) SkyLiving.recipes();
         if (Config.endgame) SkyEndgame.recipes();

@@ -3,6 +3,7 @@ package com.skyth.gtnhnihilo.content;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
@@ -35,8 +36,8 @@ public final class LiquefiedGases {
 
     /** Gas registry name -> liquid registry name. */
     private static final Map<String, String> LIQUID = new LinkedHashMap<>();
-    /** Liquids registered here (not GT's own): gas -> liquid. */
-    private static final Map<Fluid, Fluid> OURS = new LinkedHashMap<>();
+    /** Fluids with no texture of their own -> the fluid whose texture they wear. */
+    private static final Map<Fluid, Supplier<Fluid>> WEAR = new LinkedHashMap<>();
 
     private LiquefiedGases() {}
 
@@ -72,11 +73,16 @@ public final class LiquefiedGases {
                     .setViscosity(1000)
                     .setTemperature(Math.min(gas.getTemperature(), 90));
                 FluidRegistry.registerFluid(liquid);
-                OURS.put(gas, liquid);
+                wear(liquid, () -> gas);
             }
             LIQUID.put(n, liquid.getName());
         }
         GTNHNihilo.LOG.info("Liquefied gases for stone generation: {}", LIQUID);
+    }
+
+    /** Gives a fluid registered by this mod another fluid's texture, in its own colour. */
+    static void wear(Fluid ours, Supplier<Fluid> source) {
+        WEAR.put(ours, source);
     }
 
     /** The fluid a signature name stands for in the world and the barrel: the liquid if it is a gas. */
@@ -125,12 +131,12 @@ public final class LiquefiedGases {
         @SideOnly(Side.CLIENT)
         public void stitched(TextureStitchEvent.Post e) {
             if (e.map.getTextureType() != 0) return;
-            for (Map.Entry<Fluid, Fluid> x : OURS.entrySet()) {
-                IIcon still = x.getKey()
-                    .getStillIcon(),
-                    flow = x.getKey()
-                        .getFlowingIcon();
-                if (still != null) x.getValue()
+            for (Map.Entry<Fluid, Supplier<Fluid>> x : WEAR.entrySet()) {
+                Fluid source = x.getValue()
+                    .get();
+                if (source == null) continue;
+                IIcon still = source.getStillIcon(), flow = source.getFlowingIcon();
+                if (still != null) x.getKey()
                     .setIcons(still, flow != null ? flow : still);
             }
         }

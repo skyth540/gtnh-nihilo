@@ -107,7 +107,6 @@ public final class SkyFluids {
             .getSide()
             .isClient()) {
             MinecraftForge.EVENT_BUS.register(new Icons());
-            MinecraftForge.EVENT_BUS.register(new LiquefiedGases.Icons());
         }
     }
 

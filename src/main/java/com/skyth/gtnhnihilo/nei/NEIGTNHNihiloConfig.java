@@ -15,6 +15,7 @@ import net.minecraft.util.StatCollector;
 
 import com.skyth.gtnhnihilo.GTNHNihilo;
 import com.skyth.gtnhnihilo.Tags;
+import com.skyth.gtnhnihilo.content.DimensionAirs;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.SkyFluids;
 import com.skyth.gtnhnihilo.content.SluiceTier;
@@ -43,6 +44,8 @@ public class NEIGTNHNihiloConfig implements IConfigureNEI {
         groups();
         // ritual structures on the Multiblock Structure tab
         if (Loader.isModLoaded("blockrenderer6343")) RitualPreview.register();
+        if (DimensionAirs.INTAKE != null) for (ItemStack hatch : DimensionAirs.hatches())
+            API.addRecipeCatalyst(hatch, DimensionAirs.INTAKE.unlocalizedName);
         if (SkyContent.sluice == null) return; // sieving off
         for (int t = 0; t < SluiceTier.COUNT; t++)
             API.addRecipeCatalyst(SkyContent.sluiceStack(t), SkyRecipeMaps.SLUICE.unlocalizedName);
