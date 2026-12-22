@@ -2,22 +2,31 @@ package com.skyth.gtnhnihilo.content;
 
 import java.util.function.Function;
 
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.mojang.authlib.GameProfile;
 import com.skyth.gtnhnihilo.Check;
+import com.skyth.gtnhnihilo.voidmine.MTEAirCompressor;
 
 import gregtech.api.GregTechAPI;
+import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
+import gregtech.api.util.GTUtility;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchAirIntake;
 
 /** Each dimension's own air: what the Air Intake Hatch takes in there, and the recipes it goes through. */
@@ -71,6 +80,7 @@ public final class AirSelfTest {
                 && station("de.katzenpapst.amunra.mothership.MothershipWorldProvider"),
             "");
         c.check("a trace of gas comes in at 1, 8 and 400,000 L/s", thin(x, y, z), "");
+        compressor(x, y, z, c);
         Fluid goo = FluidRegistry.getFluid("endergoo");
         long got = 0;
         for (GTRecipe r : RecipeMaps.distillationTowerRecipes.getAllRecipes())
@@ -118,6 +128,93 @@ public final class AirSelfTest {
         } finally {
             w.setBlockToAir(x, y, z);
         }
+    }
+
+    /** The Large Air Compressor: built with IV solenoids, run in the Overworld and on the Moon. */
+    private static void compressor(int x, int y, int z, Check c) {
+        int recipes = 0;
+        for (GTRecipe r : RecipeMaps.assemblerRecipes.getAllRecipes())
+            if (r.mOutputs.length > 0 && GTUtility.areStacksEqual(r.mOutputs[0], DimensionAirs.compressor)) recipes++;
+        c.check("Assembler recipe for the Large Air Compressor", recipes == 1, recipes + "");
+        Fluid moonGas = DimensionAirs.of(DimensionManager.createProviderFor(moon())).gas;
+        String ow = runCompressor(0, x, y, z, ItemList.Hatch_Energy_IV, FluidRegistry.getFluid("air"), 64_000);
+        String mo = runCompressor(moon(), x, y, z, ItemList.Hatch_Energy_IV, moonGas, 640);
+        String ev = runCompressor(0, x, y, z, ItemList.Hatch_Energy_EV, null, 0);
+        c.check("Large Air Compressor with IV solenoids: 64,000 L/s of air in the Overworld", ow.isEmpty(), ow);
+        c.check("Large Air Compressor with IV solenoids: 640 L/s of Moon Exosphere on the Moon", mo.isEmpty(), mo);
+        c.check("Large Air Compressor: IV solenoids don't run on an EV energy hatch", ev.isEmpty(), ev);
+        StringBuilder off = new StringBuilder();
+        for (int t = 2; t <= 9; t++) for (boolean thin : new boolean[] { false, true }) {
+            int l = MTEAirCompressor.litres(t, thin), n = 20 / MTEAirCompressor.ticks(t);
+            if (l % n != 0 || l / n > 8000 << t) off.append(t)
+                .append(thin ? "thin " : " ");
+        }
+        c.check(
+            "Large Air Compressor: a batch fits an output hatch of its tier, MV to UHV",
+            off.length() == 0,
+            "" + off);
+    }
+
+    /** Builds one, runs a cycle, takes it down. Empty if it made {@code litres} of {@code want}, else what happened. */
+    private static String runCompressor(int dim, int x, int y, int z, ItemList energy, Fluid want, int litres) {
+        WorldServer w = MinecraftServer.getServer()
+            .worldServerForDimension(dim);
+        clear(w, x, y, z);
+        try {
+            IGregTechTileEntity te = place(w, DimensionAirs.compressor, x, y, z);
+            MTEAirCompressor m = (MTEAirCompressor) te.getMetaTileEntity();
+            ItemStack iv = DimensionAirs.compressor.copy();
+            iv.stackSize = 4; // the fourth solenoid
+            m.construct(iv, false);
+            IGregTechTileEntity in = place(w, energy.get(1), x + 1, y, z);
+            IGregTechTileEntity out = place(w, ItemList.Hatch_Output_IV.get(1), x - 1, y, z);
+            IGregTechTileEntity fix = place(w, ItemList.Hatch_Maintenance.get(1), x, y + 1, z);
+            m.mWrench = m.mScrewdriver = m.mSoftMallet = m.mHardHammer = m.mSolderingTool = m.mCrowbar = true;
+            te.enableWorking();
+            FluidStack got = null;
+            for (int t = 0; t < 300 && got == null; t++) {
+                in.increaseStoredEnergyUnits(16384, true);
+                for (IGregTechTileEntity e : new IGregTechTileEntity[] { te, in, out, fix })
+                    ((TileEntity) e).updateEntity();
+                got = ((MTEHatchOutput) out.getMetaTileEntity()).getFluid();
+            }
+            boolean ok = m.mMachine
+                && (want == null ? got == null : got != null && got.getFluid() == want && got.amount == litres);
+            return ok ? ""
+                : "formed=" + m.mMachine
+                    + " got="
+                    + (got == null ? "nothing" : got.amount + " " + name(got.getFluid()))
+                    + " "
+                    + (m.getCheckRecipeResult() == null ? ""
+                        : m.getCheckRecipeResult()
+                            .getID());
+        } finally {
+            clear(w, x, y, z);
+        }
+    }
+
+    private static void clear(WorldServer w, int x, int y, int z) {
+        for (int dx = -7; dx <= 7; dx++)
+            for (int dy = -3; dy <= 8; dy++) for (int dz = -7; dz <= 7; dz++) w.setBlockToAir(x + dx, y + dy, z + dz);
+    }
+
+    /** With an owner, which GT asks for when a multiblock is removed. */
+    private static IGregTechTileEntity place(WorldServer w, ItemStack machine, int x, int y, int z) {
+        ((ItemBlock) machine.getItem()).placeBlockAt(
+            machine.copy(),
+            FakePlayerFactory.get(w, new GameProfile(null, "[SkyAirTest]")),
+            w,
+            x,
+            y,
+            z,
+            1,
+            0.5f,
+            0.5f,
+            0.5f,
+            0);
+        IGregTechTileEntity te = (IGregTechTileEntity) w.getTileEntity(x, y, z);
+        te.setFrontFacing(ForgeDirection.NORTH);
+        return te;
     }
 
     private static boolean station(String provider) {

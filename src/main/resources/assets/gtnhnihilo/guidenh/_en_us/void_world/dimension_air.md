@@ -8,7 +8,7 @@ navigation:
 
 # Air
 
-An <ItemLink id="gregtech:gt.blockmachines:861" /> takes in the air of the dimension it stands in.
+An <ItemLink id="gregtech:gt.blockmachines:861" /> takes in the air of the dimension it stands in. The [Large Air Compressor](large_air_compressor.md) does too, much faster.
 
 | Where | Air | Gases |
 | --- | --- | --- |

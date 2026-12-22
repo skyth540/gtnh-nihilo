@@ -193,7 +193,7 @@ public class Config {
             "dimensionAirs",
             M,
             dimensionAirs,
-            "The End, the Twilight Forest and planets with an atmosphere have their own air, and places without one a trace of gas: GregTech's Air Intake Hatches take it in there instead of plain air, and it can be centrifuged, frozen and distilled like air.");
+            "The End, the Twilight Forest and planets with an atmosphere have their own air, and places without one a trace of gas: GregTech's Air Intake Hatches take it in there instead of plain air, and it can be centrifuged, frozen and distilled like air. Also the Large Air Compressor.");
         planetStoneBarrel = c.getBoolean(
             "planetStoneBarrel",
             M,

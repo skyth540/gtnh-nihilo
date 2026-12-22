@@ -18,17 +18,22 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.skyth.gtnhnihilo.GTNHNihilo;
 import com.skyth.gtnhnihilo.recipe.SkyRecipeMaps;
+import com.skyth.gtnhnihilo.voidmine.MTEAirCompressor;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
+import gregtech.api.enums.Materials;
+import gregtech.api.enums.OrePrefixes;
 import gregtech.api.enums.TierEU;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBackend;
 import gregtech.api.recipe.RecipeMapBuilder;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipeBuilder;
+import gregtech.api.util.GTUtility;
 import gtPlusPlus.xmod.gregtech.api.enums.GregtechItemList;
+import toxiceverglades.dimension.DimensionEverglades;
 
 /**
  * Every dimension with an atmosphere has its own air. GT's Air Intake Hatch already takes in Nether Air in the Nether
@@ -131,6 +136,10 @@ public final class DimensionAirs {
     /** How much slower a trace of gas comes in: 1 L/s in the basic hatch. */
     private static final int THIN = 5000;
 
+    /** The Large Air Compressor's MetaTileEntity ID: free in the pack, after the Void Excavator's. */
+    public static final int ID_COMPRESSOR = 17426;
+    public static ItemStack compressor;
+
     /** NEI: which air an Air Intake Hatch takes in where. */
     public static RecipeMap<RecipeMapBackend> INTAKE;
 
@@ -157,6 +166,10 @@ public final class DimensionAirs {
             .neiHandlerInfo(b -> b.setDisplayStack(new ItemStack(GregTechAPI.sBlockMachines, 1, HATCH)))
             .frontend(SkyRecipeMaps.NoLogoFrontend::new)
             .build();
+        compressor = new MTEAirCompressor(
+            ID_COMPRESSOR,
+            "multimachine.gtnhnihilo.aircompressor",
+            "Large Air Compressor").getStackForm(1L);
     }
 
     private static Fluid fluid(Air a, String name) {
@@ -190,6 +203,14 @@ public final class DimensionAirs {
         return false;
     }
 
+    /** What there is to take in here, as GT's Air Intake Hatch picks it. */
+    public static Fluid here(World w) {
+        Fluid own = at(w);
+        if (own != null) return own;
+        int dim = w.provider.dimensionId;
+        return FluidRegistry.getFluid(dim == -1 ? "netherair" : dim == DimensionEverglades.DIMID ? "toxicair" : "air");
+    }
+
     static Air of(WorldProvider p) {
         if (p.dimensionId == 1) return AIRS[0];
         return BY_PROVIDER.computeIfAbsent(p.getClass(), c -> {
@@ -201,12 +222,13 @@ public final class DimensionAirs {
         });
     }
 
-    /** The three Air Intake Hatches. */
+    /** What takes in air: the three Air Intake Hatches and the Large Air Compressor. */
     public static List<ItemStack> hatches() {
         List<ItemStack> l = new ArrayList<>();
         for (GregtechItemList i : new GregtechItemList[] { GregtechItemList.Hatch_Air_Intake,
             GregtechItemList.Hatch_Air_Intake_Extreme, GregtechItemList.Hatch_Air_Intake_Atmospheric })
             if (i.hasBeenSet()) l.add(i.get(1));
+        if (compressor != null) l.add(compressor);
         return l;
     }
 
@@ -237,6 +259,18 @@ public final class DimensionAirs {
                 .eut(TierEU.RECIPE_EV)
                 .addTo(RecipeMaps.distillationTowerRecipes);
         }
+        GTValues.RA.stdBuilder()
+            .itemInputs(
+                GregtechItemList.Hatch_Air_Intake.get(1),
+                new ItemStack(GregTechAPI.sSolenoidCoilCasings, 2, 3), // IV
+                ItemList.Electric_Pump_IV.get(4),
+                new Object[] { OrePrefixes.circuit.get(Materials.IV), 4 },
+                new Object[] { OrePrefixes.rotor.get(Materials.TungstenSteel), 4 },
+                GTUtility.getIntegratedCircuit(4))
+            .itemOutputs(compressor.copy())
+            .duration(60 * 20)
+            .eut(TierEU.RECIPE_IV)
+            .addTo(RecipeMaps.assemblerRecipes);
         GTNHNihilo.LOG.info("Dimension airs: {}", AIRS.length);
     }
 
