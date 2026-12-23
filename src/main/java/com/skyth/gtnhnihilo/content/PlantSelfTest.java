@@ -76,6 +76,18 @@ public final class PlantSelfTest {
             ripe > 3 && ripe < 400 && stack && w.isAirBlock(x, y + 4, z),
             "ripe after " + ripe + " random ticks, three ripe " + stack);
 
+        int ripened = 0;
+        for (int i = 0; i < 2000; i++) {
+            w.setBlockMetadataWithNotify(x, y + 1, z, BlockStringberryBush.FULL, 2);
+            bush.updateTick(w, x, y + 1, z, rand);
+            if (w.getBlockMetadata(x, y + 1, z) == BlockStringberryBush.RIPE) ripened++;
+        }
+        w.setBlockMetadataWithNotify(x, y + 1, z, BlockStringberryBush.RIPE, 2);
+        check.check(
+            "a full-grown Stringberry Bush ripens on 1 random tick in 5, about every 6 minutes",
+            ripened > 330 && ripened < 470,
+            ripened + " of 2000");
+
         drops(w, x, y, z);
         p.setPosition(x + 0.5, y + 2, z + 0.5);
         boolean picked = bush.onBlockActivated(w, x, y + 1, z, p, 1, 0, 0, 0);

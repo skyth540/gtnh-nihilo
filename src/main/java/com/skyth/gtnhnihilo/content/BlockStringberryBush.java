@@ -28,11 +28,10 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * Stringberry Bush: a berry bush that grows stringberries. It follows Natura's berry bushes in everything: the odds and
- * light
- * it
- * grows with, its sizes, picking it with either mouse button, stacking up to three high, bone meal. Meta 0 small, 4
- * medium, 8 full, 12 ripe, as Natura numbers them, so what other mods do to a berry bush fits this one too.
+ * Stringberry Bush: a berry bush that grows stringberries. It grows up, stacks up to three high, is picked and takes
+ * bone
+ * meal like Natura's berry bushes, but a full-grown one ripens faster, about every 6 minutes. Meta 0 small, 4 medium, 8
+ * full, 12 ripe, as Natura numbers them, so what other mods do to a berry bush fits this one too.
  */
 public class BlockStringberryBush extends BlockLeavesBase implements IPlantable, IGrowable {
 
@@ -51,10 +50,9 @@ public class BlockStringberryBush extends BlockLeavesBase implements IPlantable,
         setCreativeTab(SkyContent.TAB);
     }
 
-    /** Gives this bush the growth and bone meal rules Hunger Overhaul has for Natura's berry bushes, if it has any. */
+    /** Gives this bush the bone meal rule Hunger Overhaul has for Natura's berry bushes, if it has one. */
     public static void copyBerryRules() {
         if (!Loader.isModLoaded("HungerOverhaul") || !Loader.isModLoaded("Natura")) return;
-        copyRule("ModulePlantGrowth", "PlantGrowthModification", "PlantGrowthModifier");
         copyRule("ModuleBonemeal", "BonemealModification", "BonemealModifier");
     }
 
@@ -76,10 +74,11 @@ public class BlockStringberryBush extends BlockLeavesBase implements IPlantable,
 
     @Override
     public void updateTick(World w, int x, int y, int z, Random rand) {
-        if (w.isRemote || rand.nextInt(20) != 0 || w.getBlockLightValue(x, y, z) < 8) return;
+        if (w.isRemote || w.getBlockLightValue(x, y, z) < 8) return;
         int meta = w.getBlockMetadata(x, y, z);
-        if (meta < RIPE) w.setBlock(x, y, z, this, meta + STEP, 3);
-        if (meta >= FULL && rand.nextInt(3) == 0 && height(w, x, y, z) < MAX_HEIGHT && w.isAirBlock(x, y + 1, z))
+        // a random tick comes about every 68 seconds
+        if (meta < RIPE && rand.nextInt(meta < FULL ? 20 : 5) == 0) w.setBlock(x, y, z, this, meta + STEP, 3);
+        if (meta >= FULL && rand.nextInt(60) == 0 && height(w, x, y, z) < MAX_HEIGHT && w.isAirBlock(x, y + 1, z))
             w.setBlock(x, y + 1, z, this, 0, 3);
     }
 
