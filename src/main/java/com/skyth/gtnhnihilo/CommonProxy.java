@@ -4,10 +4,12 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.skyth.gtnhnihilo.content.BlockCobbleGen;
+import com.skyth.gtnhnihilo.content.BlockCottonBush;
 import com.skyth.gtnhnihilo.content.BlockTwilightGravel;
 import com.skyth.gtnhnihilo.content.DimensionAirs;
 import com.skyth.gtnhnihilo.content.FluidNature;
 import com.skyth.gtnhnihilo.content.LiquefiedGases;
+import com.skyth.gtnhnihilo.content.RottenViscera;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.SkyFluids;
 import com.skyth.gtnhnihilo.dev.ReachDump;
@@ -88,6 +90,7 @@ public class CommonProxy {
         EventBus fml = FMLCommonHandler.instance()
             .bus();
         if (Config.livingMachines) fml.register(new ShrineDecay.Ticker());
+        fml.register(new RottenViscera.Rotting());
         if (Config.voidRescue) fml.register(new VoidRescue());
         if (Config.sieving) {
             MinecraftForge.EVENT_BUS.register(new PebblingHandler());
@@ -115,6 +118,7 @@ public class CommonProxy {
         }
         SkyContent.recipes();
         VisceraBoneMeal.init();
+        if (SkyContent.cottonBush != null) BlockCottonBush.copyBerryRules();
         if (Config.stoneGeneration) {
             SkyFluids.postInit();
             RockBreakerStones.init();

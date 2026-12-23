@@ -24,8 +24,8 @@ import gregtech.api.GregTechAPI;
 public abstract class MixinItemSorter_NihiloOrder {
 
     private static final String[] gtnhnihilo$ORDER = { "sluice", "mesh", "crushed", "dust", "rubble", "twilight_gravel",
-        "cobble_gen", "barrel", "crucible", "reclamation_bone_meal", "biome_catalyst", "biome_shrine", "node_seed",
-        "travel_token", "dungeon_beacon", "fluid_bucket" };
+        "cobble_gen", "barrel", "crucible", "reclamation_bone_meal", "cotton_bush", "biome_catalyst", "biome_shrine",
+        "node_seed", "travel_token", "dungeon_beacon", "fluid_bucket" };
     private static final int[] gtnhnihilo$PELTIER = { SkyPeltier.ID_GENERATOR_MV, SkyPeltier.ID_GENERATOR,
         SkyPeltier.ID_GENERATOR_EV, SkyPeltier.ID_ARRAY };
 

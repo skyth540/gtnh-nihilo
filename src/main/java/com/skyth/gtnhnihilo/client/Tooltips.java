@@ -13,6 +13,7 @@ import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.content.BlockCrucible;
+import com.skyth.gtnhnihilo.content.RottenViscera;
 import com.skyth.gtnhnihilo.content.SkyContent;
 import com.skyth.gtnhnihilo.content.TileBarrel;
 import com.skyth.gtnhnihilo.content.TileCrucible;
@@ -21,6 +22,7 @@ import com.skyth.gtnhnihilo.living.SkyLiving;
 import com.skyth.gtnhnihilo.recipe.BarrelRegistry;
 import com.skyth.gtnhnihilo.recipe.ChestLoot;
 import com.skyth.gtnhnihilo.recipe.CrucibleRegistry;
+import com.skyth.gtnhnihilo.recipe.VisceraBoneMeal;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
@@ -61,6 +63,17 @@ public class Tooltips {
             tt.add(G + tr("gtnhnihilo.tt.cobble_gen", A, G));
         } else if (b == SkyContent.twilightGravel) {
             tt.add(G + tr("gtnhnihilo.tt.twilight_gravel"));
+        } else if (b == SkyContent.cottonBush) {
+            tt.add(G + tr("gtnhnihilo.tt.cotton_bush"));
+        } else if (b == VisceraBoneMeal.viscera()) {
+            if (s.getItemDamage() == RottenViscera.FRESH) tt.add(G + tr("gtnhnihilo.tt.viscera"));
+            else if (s.getItemDamage() == RottenViscera.ROTTEN) {
+                // Chisel says on all of its blocks that mobs cannot spawn there
+                String none = tr("item.chisel.nomobspawnsonthisblock.desc"),
+                    more = G + tr("gtnhnihilo.tt.viscera.rotten");
+                tt.removeIf(line -> line.contains(none));
+                tt.add(more);
+            }
         } else if (b == SkyContent.barrel) {
             barrel(s.getItemDamage() == 1, tt);
         } else if (b == SkyContent.crucible) {

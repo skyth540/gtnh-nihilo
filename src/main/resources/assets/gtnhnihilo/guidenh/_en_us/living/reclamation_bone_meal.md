@@ -39,7 +39,7 @@ Droppers and AE2 formation planes work too.
 
 | Where | Use it on | Grows |
 | --- | --- | --- |
-| Overworld | Grass | Tall flowers, ferns, Biomes O' Plenty flowers, Natura berry bushes, coconut saplings |
+| Overworld | Grass | Tall flowers, ferns, Biomes O' Plenty flowers, Natura berry bushes, <ItemLink id="gtnhnihilo:cotton_bush" />, coconut saplings |
 | Overworld | Sand | Dead bushes and Biomes O' Plenty desert plants |
 | Overworld | Stone | Miner's Delight |
 | Twilight Forest | Grass | Sickly, canopy, mangrove, darkwood and rainbow oak saplings |

@@ -1,0 +1,178 @@
+package com.skyth.gtnhnihilo.content;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.monster.IMob;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.world.EnumDifficulty;
+import net.minecraft.world.WorldServer;
+
+import com.skyth.gtnhnihilo.Check;
+import com.skyth.gtnhnihilo.recipe.VisceraBoneMeal;
+
+/** Cotton Bush and Rotten Viscera. */
+public final class PlantSelfTest {
+
+    private PlantSelfTest() {}
+
+    public static void run(WorldServer w, EntityPlayer p, int x, int y, int z, Check check) {
+        cottonBush(w, p, x, y, z, check);
+        if (VisceraBoneMeal.viscera() != null) rottenViscera(w, x + 16, y, z, check);
+    }
+
+    private static void cottonBush(WorldServer w, EntityPlayer p, int x, int y, int z, Check check) {
+        BlockCottonBush bush = (BlockCottonBush) SkyContent.cottonBush;
+        Item item = Item.getItemFromBlock(bush);
+        w.setBlock(x, y, z, Blocks.stone);
+        ItemStack s = new ItemStack(item, 3);
+        boolean onStone = item.onItemUse(s, p, w, x, y, z, 1, 0.5f, 1, 0.5f);
+        w.setBlock(x, y, z, Blocks.grass);
+        boolean onGrass = item.onItemUse(s, p, w, x, y, z, 1, 0.5f, 1, 0.5f);
+        boolean onSmall = item.onItemUse(s, p, w, x, y + 1, z, 1, 0.5f, 1, 0.5f);
+        check.check(
+            "Cotton Bush: planted on grass, not on stone or a small bush",
+            !onStone && onGrass && !onSmall && s.stackSize == 2 && w.getBlock(x, y + 1, z) == bush,
+            onStone + " " + onGrass + " " + onSmall + " " + s.stackSize);
+
+        Random rand = new Random(5);
+        w.setBlock(x, y + 1, z, bush, 0, 3);
+        w.setBlock(x + 1, y + 1, z, Blocks.glowstone); // light at any time of day
+        w.setBlock(x + 1, y + 3, z, Blocks.glowstone);
+        int ripe = -1;
+        for (int i = 1; i <= 6000; i++) {
+            for (int h = 1; h <= 5; h++) if (w.getBlock(x, y + h, z) == bush) bush.updateTick(w, x, y + h, z, rand);
+            if (ripe < 0 && w.getBlockMetadata(x, y + 1, z) == BlockCottonBush.RIPE) ripe = i;
+        }
+        boolean stack = true;
+        for (int h = 1; h <= 3; h++)
+            stack &= w.getBlock(x, y + h, z) == bush && w.getBlockMetadata(x, y + h, z) == BlockCottonBush.RIPE;
+        check.check(
+            "Cotton Bush ripens and grows three high, no higher",
+            ripe > 3 && ripe < 400 && stack && w.isAirBlock(x, y + 4, z),
+            "ripe after " + ripe + " random ticks, three ripe " + stack);
+
+        drops(w, x, y, z);
+        p.setPosition(x + 0.5, y + 2, z + 0.5);
+        boolean picked = bush.onBlockActivated(w, x, y + 1, z, p, 1, 0, 0, 0);
+        boolean again = bush.onBlockActivated(w, x, y + 1, z, p, 1, 0, 0, 0);
+        List<ItemStack> got = drops(w, x, y, z);
+        check.check(
+            "picking a ripe Cotton Bush gives 1 string and leaves it full-grown",
+            picked && !again
+                && got.size() == 1
+                && got.get(0)
+                    .getItem() == Items.string
+                && got.get(0).stackSize == 1
+                && w.getBlockMetadata(x, y + 1, z) == BlockCottonBush.FULL,
+            got.toString());
+
+        w.setBlockToAir(x, y + 3, z);
+        w.setBlockToAir(x, y + 2, z);
+        w.setBlock(x, y + 1, z, bush, 0, 3);
+        for (int i = 0; i < 60 && bush.func_149851_a(w, x, y + 1, z, false); i++)
+            bush.func_149853_b(w, rand, x, y + 1, z);
+        check.check(
+            "bone meal grows a Cotton Bush to full size and one on top, but doesn't ripen it",
+            w.getBlockMetadata(x, y + 1, z) == BlockCottonBush.FULL && w.getBlock(x, y + 2, z) == bush,
+            "meta " + w.getBlockMetadata(x, y + 1, z));
+        List<ItemStack> broken = bush.getDrops(w, x, y + 1, z, BlockCottonBush.RIPE, 0);
+        check.check(
+            "a broken Cotton Bush drops itself",
+            broken.size() == 1 && broken.get(0)
+                .isItemEqual(new ItemStack(item)),
+            broken.toString());
+        for (int h = 0; h <= 4; h++) for (int dx = 0; dx <= 1; dx++) w.setBlockToAir(x + dx, y + h, z);
+    }
+
+    private static void rottenViscera(WorldServer w, int x, int y, int z, Check check) {
+        Block viscera = VisceraBoneMeal.viscera();
+        EntityItem young = new EntityItem(w, x, y, z, new ItemStack(viscera, 5));
+        young.age = RottenViscera.ROT_TICKS - 1;
+        RottenViscera.rot(young);
+        EntityItem old = new EntityItem(w, x, y, z, new ItemStack(viscera, 5));
+        old.age = RottenViscera.ROT_TICKS;
+        RottenViscera.rot(old);
+        EntityItem other = new EntityItem(w, x, y, z, new ItemStack(Blocks.dirt));
+        other.age = RottenViscera.ROT_TICKS;
+        RottenViscera.rot(other);
+        check.check(
+            "thrown Viscera rots after 3 minutes, all of the stack and nothing else",
+            RottenViscera.ROT_TICKS < old.lifespan && young.getEntityItem()
+                .isItemEqual(new ItemStack(viscera))
+                && old.getEntityItem()
+                    .isItemEqual(new ItemStack(viscera, 1, RottenViscera.ROTTEN))
+                && old.getEntityItem().stackSize == 5
+                && old.age == 0
+                && other.getEntityItem()
+                    .isItemEqual(new ItemStack(Blocks.dirt)),
+            old.getEntityItem()
+                .toString());
+
+        // a closed 5x5 room, 3 high, with a Rotten Viscera floor
+        for (int dx = -3; dx <= 3; dx++) for (int dy = 0; dy <= 4; dy++) for (int dz = -3; dz <= 3; dz++) {
+            boolean wall = Math.abs(dx) == 3 || Math.abs(dz) == 3 || dy == 4;
+            w.setBlock(
+                x + dx,
+                y + dy,
+                z + dz,
+                dy == 0 ? viscera : wall ? Blocks.stone : Blocks.air,
+                dy == 0 ? RottenViscera.ROTTEN : 0,
+                3);
+        }
+        EnumDifficulty was = w.difficultySetting;
+        w.difficultySetting = EnumDifficulty.NORMAL;
+        w.setBlock(x, y + 3, z, Blocks.glowstone);
+        int lit = spawns(w, x, y, z);
+        w.setBlockToAir(x, y + 3, z);
+        int dark = spawns(w, x, y, z);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) w.setBlock(x + dx, y, z + dz, viscera);
+        int fresh = spawns(w, x, y, z);
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++) w.setBlock(x + dx, y, z + dz, viscera, RottenViscera.ROTTEN, 3);
+        w.difficultySetting = EnumDifficulty.PEACEFUL;
+        int peaceful = spawns(w, x, y, z);
+        w.difficultySetting = was;
+        check.check(
+            "Rotten Viscera spawns monsters in the dark, up to 6, none in light, on Peaceful or on fresh Viscera",
+            dark >= 1 && dark <= 6 + 4 && lit == 0 && peaceful == 0 && fresh == 0 && viscera.getTickRandomly(),
+            "dark " + dark + ", lit " + lit + ", peaceful " + peaceful + ", fresh " + fresh);
+        for (int dx = -3; dx <= 3; dx++)
+            for (int dy = 0; dy <= 4; dy++) for (int dz = -3; dz <= 3; dz++) w.setBlockToAir(x + dx, y + dy, z + dz);
+    }
+
+    /** Monsters after 300 tries on the room's floor; removes them again. */
+    private static int spawns(WorldServer w, int x, int y, int z) {
+        for (int i = 0; i < 300; i++) RottenViscera.spawn(w, x - 2 + i % 5, y + 1, z - 2 + i / 5 % 5);
+        int n = 0;
+        for (Object o : w.getEntitiesWithinAABB(IMob.class, box(x, y, z))) {
+            w.removePlayerEntityDangerously((Entity) o); // at once; a dead one would be counted again
+            n++;
+        }
+        return n;
+    }
+
+    private static List<ItemStack> drops(WorldServer w, int x, int y, int z) {
+        List<ItemStack> out = new ArrayList<>();
+        for (Object o : w.getEntitiesWithinAABB(EntityItem.class, box(x, y, z))) {
+            EntityItem it = (EntityItem) o;
+            if (it.isDead) continue;
+            out.add(it.getEntityItem());
+            it.setDead();
+        }
+        return out;
+    }
+
+    private static AxisAlignedBB box(int x, int y, int z) {
+        return AxisAlignedBB.getBoundingBox(x - 3, y - 2, z - 3, x + 4, y + 5, z + 4);
+    }
+}

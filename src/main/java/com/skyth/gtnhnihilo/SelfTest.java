@@ -25,6 +25,7 @@ import net.minecraftforge.common.util.FakePlayerFactory;
 
 import com.mojang.authlib.GameProfile;
 import com.skyth.gtnhnihilo.content.AirSelfTest;
+import com.skyth.gtnhnihilo.content.PlantSelfTest;
 import com.skyth.gtnhnihilo.content.SluiceSelfTest;
 import com.skyth.gtnhnihilo.endgame.DungeonSelfTest;
 import com.skyth.gtnhnihilo.endgame.EndSelfTest;
@@ -89,6 +90,7 @@ public final class SelfTest {
             BlockSelfTest.testStoneBarrel(w, p, x + 9, y, z);
             BlockSelfTest.testCrucibles(w, p, x + 12, y, z);
             BlockSelfTest.testReclamation(w, p, x + 15, y, z + 30); // its own 5x5 of grass
+            PlantSelfTest.run(w, p, x + 180, y, z + 200, SelfTest::check);
             PoolSelfTest.run(w, p, x + 18, y, z, SelfTest::check);
             GapSelfTest.run(w, x + 300, y, z + 800, SelfTest::check); // rubble, soul sand
             CraftingSelfTest.testCrafting(w);

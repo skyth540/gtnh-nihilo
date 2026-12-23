@@ -242,6 +242,7 @@ public final class ReclamationPool {
         p.metas("BiomesOPlenty:flowers2", 7, 8, SCALE);
         // raspberry, blueberry, blackberry, maloberry: the metas a broken bush drops
         p.metas("Natura:BerryBush", 0, 3, 2 * SCALE);
+        p.add("gtnhnihilo:cotton_bush", 2 * SCALE);
         // (Botania's flowers: Floral Fertilizer)
         // (Thaumcraft's plants: the Vending Machine sells Greatwood and Silverwood saplings and Vishroom, a
         // Silverwood grows Shimmerleaf, the LV Assembler makes Shimmerleaf and Cinderpearl from Glow Flower seeds)
