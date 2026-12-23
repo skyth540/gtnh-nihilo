@@ -184,6 +184,11 @@ public final class AirSelfTest {
                     ((TileEntity) e).updateEntity();
                 got = ((MTEHatchOutput) out.getMetaTileEntity()).getFluid();
             }
+            // the hatch has no room for another batch now
+            if (got != null && got.amount > ((MTEHatchOutput) out.getMetaTileEntity()).getCapacity() / 2
+                && m.checkProcessing()
+                    .wasSuccessful())
+                return "runs on with a full hatch";
             boolean ok = m.mMachine
                 && (want == null ? got == null : got != null && got.getFluid() == want && got.amount == litres);
             return ok ? ""

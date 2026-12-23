@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -225,9 +226,23 @@ public class MTEVoidPump extends MTEEnhancedMultiBlockBase<MTEVoidPump>
         return l.toArray(new String[0]);
     }
 
+    /** Without it GT takes any output as fitting: a full machine would run on and throw away what it makes. */
     @Override
     public boolean supportsVoidProtection() {
-        return false;
+        return true;
+    }
+
+    @Override
+    public void saveNBTData(NBTTagCompound nbt) {
+        super.saveNBTData(nbt);
+        nbt.setBoolean("waitsWhenFull", true);
+    }
+
+    /** Machines from before 1.0.8 saved "void everything", which nobody could choose. */
+    @Override
+    public void loadNBTData(NBTTagCompound nbt) {
+        super.loadNBTData(nbt);
+        if (!nbt.hasKey("waitsWhenFull")) setVoidingMode(getDefaultVoidingMode());
     }
 
     // ---- looks ----

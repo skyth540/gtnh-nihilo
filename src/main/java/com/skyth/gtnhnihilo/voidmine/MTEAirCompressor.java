@@ -240,9 +240,10 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
         return CheckRecipeResultRegistry.SUCCESSFUL;
     }
 
+    /** Without it GT takes any output as fitting: a full machine would run on and throw away what it makes. */
     @Override
     public boolean supportsVoidProtection() {
-        return false;
+        return true;
     }
 
     // ---- looks ----

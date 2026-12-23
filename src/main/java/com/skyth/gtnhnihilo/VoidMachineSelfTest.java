@@ -5,9 +5,11 @@ import static com.skyth.gtnhnihilo.SelfTest.*;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -22,6 +24,7 @@ import com.skyth.gtnhnihilo.voidmine.VoidTables;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.OrePrefixes;
+import gregtech.api.enums.VoidingMode;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
@@ -129,6 +132,12 @@ final class VoidMachineSelfTest {
                 + (fluids.isEmpty() ? "?" : fluids.get(0).Registry)
                 + ")");
 
+        MTEHatchOutput tank = (MTEHatchOutput) po.getMetaTileEntity();
+        if (tank.mFluid != null) tank.mFluid.amount = tank.getCapacity();
+        String idle = waits(pump);
+        tank.mFluid = null;
+        check("Void Pump waits while its output hatch is full", idle.isEmpty(), idle);
+
         // Void Excavator: robust tungstensteel cube, IV energy above, output bus below, maintenance beside
         IGregTechTileEntity xc = placeMachine(w, p, SkyVoid.excavator, x + 10, y, z);
         MTEVoidExcavator exc = (MTEVoidExcavator) xc.getMetaTileEntity();
@@ -150,6 +159,27 @@ final class VoidMachineSelfTest {
             "Void Excavator forms and digs " + MTEVoidExcavator.ORES_PER_CYCLE + " ores",
             exc.mMachine && dug == MTEVoidExcavator.ORES_PER_CYCLE,
             "formed=" + exc.mMachine + " dug=" + dug + " " + mbState(exc));
+        for (int i = 0; i < xo.getSizeInventory(); i++)
+            xo.setInventorySlotContents(i, new ItemStack(Blocks.bedrock, 64));
+        idle = waits(exc);
+        for (int i = 0; i < xo.getSizeInventory(); i++) xo.setInventorySlotContents(i, null);
+        check("Void Excavator waits while its output bus is full", idle.isEmpty(), idle);
+    }
+
+    /** With its output full: stops, runs when told to void, and one saved before 1.0.8 stops too. Empty if so. */
+    private static String waits(MTEMultiBlockBase m) {
+        if (m.checkProcessing()
+            .wasSuccessful()) return "runs on";
+        m.setVoidingMode(VoidingMode.VOID_ALL);
+        if (!m.checkProcessing()
+            .wasSuccessful()) return "can't be told to void";
+        NBTTagCompound now = new NBTTagCompound();
+        m.saveNBTData(now);
+        m.loadNBTData(now);
+        if (m.getVoidingMode() != VoidingMode.VOID_ALL) return "forgets the player's choice";
+        now.removeTag("waitsWhenFull");
+        m.loadNBTData(now);
+        return m.getVoidingMode() == VoidingMode.VOID_NONE ? "" : "an old one still voids";
     }
 
     private static IGregTechTileEntity placeMachine(WorldServer w, EntityPlayer p, ItemStack stack, int x, int y,
