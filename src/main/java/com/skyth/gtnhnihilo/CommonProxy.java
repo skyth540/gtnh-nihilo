@@ -119,6 +119,7 @@ public class CommonProxy {
         SkyContent.recipes();
         VisceraBoneMeal.init();
         if (SkyContent.stringberryBush != null) BlockStringberryBush.copyBerryRules();
+        if (VisceraBoneMeal.viscera() != null) RottenViscera.removeFromChisels();
         if (Config.stoneGeneration) {
             SkyFluids.postInit();
             RockBreakerStones.init();

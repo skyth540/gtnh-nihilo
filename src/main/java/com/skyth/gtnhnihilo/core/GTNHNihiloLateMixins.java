@@ -24,8 +24,11 @@ public class GTNHNihiloLateMixins implements ILateMixinLoader {
         boolean gregtech = loadedMods.contains("gregtech");
         // any sapling dries into a Dead Bush on the drying rack
         if (loadedMods.contains("TConstruct")) mixins.add("MixinDryingRecipe_AnySapling");
-        // mobs spawn on Chisel's Block of Rotten Flesh
-        if (loadedMods.contains("chisel")) mixins.add("MixinBlockCarvable_RottenViscera");
+        // mobs spawn on Chisel's Block of Rotten Flesh, and it chisels into fresh Viscera but not the other way
+        if (loadedMods.contains("chisel")) {
+            mixins.add("MixinBlockCarvable_RottenViscera");
+            mixins.add("MixinCarving_RottenViscera");
+        }
         // planet stones from the Rock Breaker and the Boldarnator only on their own planet
         if (gregtech) {
             mixins.add("MixinMTERockBreaker_PlanetStone");

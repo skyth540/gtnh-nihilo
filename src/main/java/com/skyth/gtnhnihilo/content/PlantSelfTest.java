@@ -1,8 +1,12 @@
 package com.skyth.gtnhnihilo.content;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
@@ -11,14 +15,24 @@ import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.WorldServer;
+import net.minecraftforge.oredict.OreDictionary;
 
+import com.cricketcraft.chisel.api.carving.CarvingUtils;
 import com.skyth.gtnhnihilo.Check;
+import com.skyth.gtnhnihilo.recipe.Stacks;
 import com.skyth.gtnhnihilo.recipe.VisceraBoneMeal;
+
+import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.util.GTRecipe;
 
 /** Stringberry Bush and Rotten Viscera. */
 public final class PlantSelfTest {
@@ -27,6 +41,7 @@ public final class PlantSelfTest {
 
     public static void run(WorldServer w, EntityPlayer p, int x, int y, int z, Check check) {
         stringberryBush(w, p, x, y, z, check);
+        stringberry(w, check);
         if (VisceraBoneMeal.viscera() != null) rottenViscera(w, x + 16, y, z, check);
     }
 
@@ -67,11 +82,11 @@ public final class PlantSelfTest {
         boolean again = bush.onBlockActivated(w, x, y + 1, z, p, 1, 0, 0, 0);
         List<ItemStack> got = drops(w, x, y, z);
         check.check(
-            "picking a ripe Stringberry Bush gives 1 string and leaves it full-grown",
+            "picking a ripe Stringberry Bush gives 1 stringberry and leaves it full-grown",
             picked && !again
                 && got.size() == 1
                 && got.get(0)
-                    .getItem() == Items.string
+                    .getItem() == SkyContent.stringberry
                 && got.get(0).stackSize == 1
                 && w.getBlockMetadata(x, y + 1, z) == BlockStringberryBush.FULL,
             got.toString());
@@ -92,6 +107,55 @@ public final class PlantSelfTest {
                 .isItemEqual(new ItemStack(item)),
             broken.toString());
         for (int h = 0; h <= 4; h++) for (int dx = 0; dx <= 1; dx++) w.setBlockToAir(x + dx, y + h, z);
+    }
+
+    /** Same food value and ore names as Natura's raspberry, same string recipes as cotton. */
+    private static void stringberry(WorldServer w, Check check) {
+        ItemStack berry = new ItemStack(SkyContent.stringberry);
+        ItemStack rasp = Stacks.resolve("Natura:berry@0", 1);
+        if (rasp != null) {
+            ItemFood a = SkyContent.stringberry, b = (ItemFood) rasp.getItem();
+            check.check(
+                "a stringberry is food like a raspberry",
+                a.func_150905_g(berry) == b.func_150905_g(rasp) && a.func_150906_h(berry) == b.func_150906_h(rasp)
+                    && a.getMaxItemUseDuration(berry) == b.getMaxItemUseDuration(rasp),
+                a.func_150905_g(berry) + " " + a.func_150906_h(berry));
+            Set<String> want = ores(rasp);
+            want.remove("cropRaspberry");
+            want.addAll(Arrays.asList(ItemStringberry.ORE, "cropCotton"));
+            check.check(
+                "a stringberry has the ore names of a raspberry and of cotton",
+                ores(berry).equals(want),
+                ores(berry).toString());
+        }
+        InventoryCrafting grid = new InventoryCrafting(new Container() {
+
+            @Override
+            public boolean canInteractWith(EntityPlayer player) {
+                return true;
+            }
+        }, 2, 2);
+        for (int i = 0; i < 3; i++) grid.setInventorySlotContents(i, berry.copy());
+        ItemStack hand = CraftingManager.getInstance()
+            .findMatchingRecipe(grid, w);
+        GTRecipe mill = RecipeMaps.wiremillRecipes.findRecipeQuery()
+            .items(berry)
+            .voltage(32)
+            .find();
+        check.check(
+            "3 stringberries -> 1 string in the hand, 1 -> 1 in the Wiremill",
+            isString(hand) && mill != null && mill.mInputs[0].stackSize == 1 && isString(mill.mOutputs[0]),
+            hand + ", " + (mill == null ? "no Wiremill recipe" : mill.mOutputs[0]));
+    }
+
+    private static boolean isString(ItemStack s) {
+        return s != null && s.getItem() == Items.string && s.stackSize == 1;
+    }
+
+    private static Set<String> ores(ItemStack s) {
+        return Arrays.stream(OreDictionary.getOreIDs(s))
+            .mapToObj(OreDictionary::getOreName)
+            .collect(Collectors.toCollection(TreeSet::new));
     }
 
     private static void rottenViscera(WorldServer w, int x, int y, int z, Check check) {
@@ -117,6 +181,15 @@ public final class PlantSelfTest {
                     .isItemEqual(new ItemStack(Blocks.dirt)),
             old.getEntityItem()
                 .toString());
+
+        List<ItemStack> fromFresh = CarvingUtils.getChiselRegistry()
+            .getItemsForChiseling(new ItemStack(viscera, 1, RottenViscera.FRESH));
+        List<ItemStack> fromRotten = CarvingUtils.getChiselRegistry()
+            .getItemsForChiseling(new ItemStack(viscera, 1, RottenViscera.ROTTEN));
+        check.check(
+            "Rotten Viscera chisels into fresh, nothing chisels into rotten",
+            metas(fromFresh).equals("0 2 3") && metas(fromRotten).equals("0 2 3"),
+            "fresh into " + metas(fromFresh) + ", rotten into " + metas(fromRotten));
 
         // a closed 5x5 room, 3 high, with a Rotten Viscera floor
         for (int dx = -3; dx <= 3; dx++) for (int dy = 0; dy <= 4; dy++) for (int dz = -3; dz <= 3; dz++) {
@@ -149,11 +222,23 @@ public final class PlantSelfTest {
         int peaceful = spawns(w, x, y, z);
         w.difficultySetting = was;
         check.check(
-            "Rotten Viscera spawns monsters in the dark, up to 6, none in light, on Peaceful or on fresh Viscera",
-            dark >= 1 && dark <= 6 + 4 && lit == 0 && peaceful == 0 && fresh == 0 && viscera.getTickRandomly(),
+            "Rotten Viscera spawns monsters in dark and light, up to 6, none on Peaceful or on fresh Viscera",
+            dark >= 1 && dark <= 6 + 4
+                && lit >= 1
+                && lit <= 6 + 4
+                && peaceful == 0
+                && fresh == 0
+                && viscera.getTickRandomly(),
             "dark " + dark + ", lit " + lit + ", peaceful " + peaceful + ", fresh " + fresh);
         for (int dx = -3; dx <= 3; dx++)
             for (int dy = 0; dy <= 4; dy++) for (int dz = -3; dz <= 3; dz++) w.setBlockToAir(x + dx, y + dy, z + dz);
+    }
+
+    private static String metas(List<ItemStack> stacks) {
+        return stacks.stream()
+            .map(s -> "" + s.getItemDamage())
+            .sorted()
+            .collect(Collectors.joining(" "));
     }
 
     /** Monsters after 300 tries on the room's floor. */

@@ -34,6 +34,7 @@ public class GTNHNihiloCore implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("MixinBlockLiquid_StoneGen"); // stone generation by dimension
         mixins.add("MixinBlockFluidBase_StoneGen");
         mixins.add("MixinBlockDynamicLiquid_ShrineWater"); // ring water flows only toward the shrine
+        mixins.add("MixinEntityMob_RottenViscera"); // rotten Viscera spawns monsters in any light
         if (FMLLaunchHandler.side()
             .isClient()) {
             mixins.add("MixinGuiGameOver_DoubleClick"); // void deaths: double click on "Title screen"

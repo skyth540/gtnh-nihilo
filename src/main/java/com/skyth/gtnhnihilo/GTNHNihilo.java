@@ -8,6 +8,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.skyth.gtnhnihilo.content.CrushedStones;
+import com.skyth.gtnhnihilo.content.ItemStringberry;
 import com.skyth.gtnhnihilo.recipe.GridToolRules;
 import com.skyth.gtnhnihilo.recipe.SifterVeins;
 import com.skyth.gtnhnihilo.recipe.SkyRecipeMaps;
@@ -77,6 +78,7 @@ public class GTNHNihilo {
     public void loadComplete(FMLLoadCompleteEvent event) {
         ToolAssembly.init();
         if (Config.gridToolRules) GridToolRules.init();
+        ItemStringberry.loadComplete();
         if (Config.voidMachines) SkyVoid.loadComplete(); // after bartworks' tables
         if (Config.sieving) {
             CrushedStones.init(); // planet stone -> crushed -> dust

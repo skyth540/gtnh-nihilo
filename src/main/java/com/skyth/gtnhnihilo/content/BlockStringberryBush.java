@@ -10,7 +10,6 @@ import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
@@ -29,7 +28,8 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * Stringberry Bush: a berry bush that grows string. It follows Natura's berry bushes in everything: the odds and light
+ * Stringberry Bush: a berry bush that grows stringberries. It follows Natura's berry bushes in everything: the odds and
+ * light
  * it
  * grows with, its sizes, picking it with either mouse button, stacking up to three high, bone meal. Meta 0 small, 4
  * medium, 8 full, 12 ripe, as Natura numbers them, so what other mods do to a berry bush fits this one too.
@@ -115,7 +115,7 @@ public class BlockStringberryBush extends BlockLeavesBase implements IPlantable,
         if (w.getBlockMetadata(x, y, z) != RIPE) return false;
         if (w.isRemote) return true;
         w.setBlock(x, y, z, this, FULL, 3);
-        EntityItem it = new EntityItem(w, p.posX, p.posY - 1, p.posZ, new ItemStack(Items.string));
+        EntityItem it = new EntityItem(w, p.posX, p.posY - 1, p.posZ, new ItemStack(SkyContent.stringberry));
         w.spawnEntityInWorld(it);
         if (!(p instanceof FakePlayer)) it.onCollideWithPlayer(p);
         return true;

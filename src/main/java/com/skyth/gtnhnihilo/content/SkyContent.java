@@ -67,6 +67,7 @@ public final class SkyContent {
     public static Block rubble;
     public static Block stringberryBush;
     public static Item reclamationBoneMeal, mesh;
+    public static ItemStringberry stringberry;
 
     private SkyContent() {}
 
@@ -88,6 +89,9 @@ public final class SkyContent {
         if (Loader.isModLoaded("TwilightForest"))
             twilightGravel = register(new BlockTwilightGravel(), "twilight_gravel", ItemBlock.class);
         stringberryBush = register(new BlockStringberryBush(), "stringberry_bush", BlockStringberryBush.Item.class);
+        stringberry = new ItemStringberry();
+        GameRegistry.registerItem(stringberry, "stringberry");
+        ItemStringberry.registerOres(stringberry);
         reclamationBoneMeal = new ItemReclamationBoneMeal();
         GameRegistry.registerItem(reclamationBoneMeal, "reclamation_bone_meal");
         mesh = new ItemMesh();
@@ -227,6 +231,8 @@ public final class SkyContent {
         GTModHandler.addCraftingRecipe( // steam age, before any Assembler: bronze rods around a Flint Mesh
             new ItemStack(mesh, 1, ItemMesh.BRONZE),
             new Object[] { "RhR", "RMR", "RfR", 'R', "stickBronze", 'M', new ItemStack(mesh, 1, ItemMesh.FLINT) });
+
+        ItemStringberry.recipes(stringberry);
 
         // ---- Barrels and crucibles ----
         // no slab: GTNH slabs need a saw (metal)
