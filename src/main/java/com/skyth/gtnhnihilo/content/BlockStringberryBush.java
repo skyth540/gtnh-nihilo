@@ -29,11 +29,12 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * Cotton Bush: a berry bush that grows string. It follows Natura's berry bushes in everything: the odds and light it
+ * Stringberry Bush: a berry bush that grows string. It follows Natura's berry bushes in everything: the odds and light
+ * it
  * grows with, its sizes, picking it with either mouse button, stacking up to three high, bone meal. Meta 0 small, 4
  * medium, 8 full, 12 ripe, as Natura numbers them, so what other mods do to a berry bush fits this one too.
  */
-public class BlockCottonBush extends BlockLeavesBase implements IPlantable, IGrowable {
+public class BlockStringberryBush extends BlockLeavesBase implements IPlantable, IGrowable {
 
     public static final int STEP = 4, FULL = 8, RIPE = 12;
     private static final int MAX_HEIGHT = 3;
@@ -41,12 +42,12 @@ public class BlockCottonBush extends BlockLeavesBase implements IPlantable, IGro
     @SideOnly(Side.CLIENT)
     private IIcon fancy, fast, ripeFancy, ripeFast;
 
-    public BlockCottonBush() {
+    public BlockStringberryBush() {
         super(Material.leaves, false);
         setTickRandomly(true);
         setHardness(0.3f);
         setStepSound(soundTypeGrass);
-        setBlockName("gtnhnihilo.cotton_bush");
+        setBlockName("gtnhnihilo.stringberry_bush");
         setCreativeTab(SkyContent.TAB);
     }
 
@@ -64,9 +65,10 @@ public class BlockCottonBush extends BlockLeavesBase implements IPlantable, IGro
                 .invoke(null, Class.forName("mods.natura.blocks.crops.BerryBush"));
             if (berry != null)
                 m.getMethod("register" + register, Class.class, Class.forName("iguanaman.hungeroverhaul.util." + rule))
-                    .invoke(null, BlockCottonBush.class, berry);
+                    .invoke(null, BlockStringberryBush.class, berry);
         } catch (ReflectiveOperationException e) {
-            GTNHNihilo.LOG.warn("Hunger Overhaul's berry bush rules not copied to the Cotton Bush ({})", module, e);
+            GTNHNihilo.LOG
+                .warn("Hunger Overhaul's berry bush rules not copied to the Stringberry Bush ({})", module, e);
         }
     }
 
@@ -224,10 +226,10 @@ public class BlockCottonBush extends BlockLeavesBase implements IPlantable, IGro
     @Override
     @SideOnly(Side.CLIENT)
     public void registerBlockIcons(IIconRegister r) {
-        fancy = r.registerIcon("gtnhnihilo:cotton_bush_fancy");
-        fast = r.registerIcon("gtnhnihilo:cotton_bush_fast");
-        ripeFancy = r.registerIcon("gtnhnihilo:cotton_bush_ripe_fancy");
-        ripeFast = r.registerIcon("gtnhnihilo:cotton_bush_ripe_fast");
+        fancy = r.registerIcon("gtnhnihilo:stringberry_bush_fancy");
+        fast = r.registerIcon("gtnhnihilo:stringberry_bush_fast");
+        ripeFancy = r.registerIcon("gtnhnihilo:stringberry_bush_ripe_fancy");
+        ripeFast = r.registerIcon("gtnhnihilo:stringberry_bush_ripe_fast");
         blockIcon = fancy;
     }
 
@@ -238,7 +240,7 @@ public class BlockCottonBush extends BlockLeavesBase implements IPlantable, IGro
         return meta == RIPE ? ripeFancy : fancy;
     }
 
-    /** Planted like a berry bush: on the top of soil, or of a full-grown Cotton Bush. */
+    /** Planted like a berry bush: on the top of soil, or of a full-grown Stringberry Bush. */
     public static class Item extends ItemBlock {
 
         public Item(Block block) {
@@ -249,7 +251,7 @@ public class BlockCottonBush extends BlockLeavesBase implements IPlantable, IGro
         public boolean onItemUse(ItemStack s, EntityPlayer p, World w, int x, int y, int z, int side, float hx,
             float hy, float hz) {
             if (side != 1 || !p.canPlayerEdit(x, y, z, side, s) || !p.canPlayerEdit(x, y + 1, z, side, s)) return false;
-            BlockCottonBush bush = (BlockCottonBush) field_150939_a;
+            BlockStringberryBush bush = (BlockStringberryBush) field_150939_a;
             if (!w.getBlock(x, y, z)
                 .canSustainPlant(w, x, y, z, ForgeDirection.UP, bush) || !w.isAirBlock(x, y + 1, z)) return false;
             w.setBlock(x, y + 1, z, bush, 0, 3);

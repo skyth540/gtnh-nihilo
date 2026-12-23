@@ -20,18 +20,18 @@ import net.minecraft.world.WorldServer;
 import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.recipe.VisceraBoneMeal;
 
-/** Cotton Bush and Rotten Viscera. */
+/** Stringberry Bush and Rotten Viscera. */
 public final class PlantSelfTest {
 
     private PlantSelfTest() {}
 
     public static void run(WorldServer w, EntityPlayer p, int x, int y, int z, Check check) {
-        cottonBush(w, p, x, y, z, check);
+        stringberryBush(w, p, x, y, z, check);
         if (VisceraBoneMeal.viscera() != null) rottenViscera(w, x + 16, y, z, check);
     }
 
-    private static void cottonBush(WorldServer w, EntityPlayer p, int x, int y, int z, Check check) {
-        BlockCottonBush bush = (BlockCottonBush) SkyContent.cottonBush;
+    private static void stringberryBush(WorldServer w, EntityPlayer p, int x, int y, int z, Check check) {
+        BlockStringberryBush bush = (BlockStringberryBush) SkyContent.stringberryBush;
         Item item = Item.getItemFromBlock(bush);
         w.setBlock(x, y, z, Blocks.stone);
         ItemStack s = new ItemStack(item, 3);
@@ -40,7 +40,7 @@ public final class PlantSelfTest {
         boolean onGrass = item.onItemUse(s, p, w, x, y, z, 1, 0.5f, 1, 0.5f);
         boolean onSmall = item.onItemUse(s, p, w, x, y + 1, z, 1, 0.5f, 1, 0.5f);
         check.check(
-            "Cotton Bush: planted on grass, not on stone or a small bush",
+            "Stringberry Bush: planted on grass, not on stone or a small bush",
             !onStone && onGrass && !onSmall && s.stackSize == 2 && w.getBlock(x, y + 1, z) == bush,
             onStone + " " + onGrass + " " + onSmall + " " + s.stackSize);
 
@@ -51,13 +51,13 @@ public final class PlantSelfTest {
         int ripe = -1;
         for (int i = 1; i <= 6000; i++) {
             for (int h = 1; h <= 5; h++) if (w.getBlock(x, y + h, z) == bush) bush.updateTick(w, x, y + h, z, rand);
-            if (ripe < 0 && w.getBlockMetadata(x, y + 1, z) == BlockCottonBush.RIPE) ripe = i;
+            if (ripe < 0 && w.getBlockMetadata(x, y + 1, z) == BlockStringberryBush.RIPE) ripe = i;
         }
         boolean stack = true;
         for (int h = 1; h <= 3; h++)
-            stack &= w.getBlock(x, y + h, z) == bush && w.getBlockMetadata(x, y + h, z) == BlockCottonBush.RIPE;
+            stack &= w.getBlock(x, y + h, z) == bush && w.getBlockMetadata(x, y + h, z) == BlockStringberryBush.RIPE;
         check.check(
-            "Cotton Bush ripens and grows three high, no higher",
+            "Stringberry Bush ripens and grows three high, no higher",
             ripe > 3 && ripe < 400 && stack && w.isAirBlock(x, y + 4, z),
             "ripe after " + ripe + " random ticks, three ripe " + stack);
 
@@ -67,13 +67,13 @@ public final class PlantSelfTest {
         boolean again = bush.onBlockActivated(w, x, y + 1, z, p, 1, 0, 0, 0);
         List<ItemStack> got = drops(w, x, y, z);
         check.check(
-            "picking a ripe Cotton Bush gives 1 string and leaves it full-grown",
+            "picking a ripe Stringberry Bush gives 1 string and leaves it full-grown",
             picked && !again
                 && got.size() == 1
                 && got.get(0)
                     .getItem() == Items.string
                 && got.get(0).stackSize == 1
-                && w.getBlockMetadata(x, y + 1, z) == BlockCottonBush.FULL,
+                && w.getBlockMetadata(x, y + 1, z) == BlockStringberryBush.FULL,
             got.toString());
 
         w.setBlockToAir(x, y + 3, z);
@@ -82,12 +82,12 @@ public final class PlantSelfTest {
         for (int i = 0; i < 60 && bush.func_149851_a(w, x, y + 1, z, false); i++)
             bush.func_149853_b(w, rand, x, y + 1, z);
         check.check(
-            "bone meal grows a Cotton Bush to full size and one on top, but doesn't ripen it",
-            w.getBlockMetadata(x, y + 1, z) == BlockCottonBush.FULL && w.getBlock(x, y + 2, z) == bush,
+            "bone meal grows a Stringberry Bush to full size and one on top, but doesn't ripen it",
+            w.getBlockMetadata(x, y + 1, z) == BlockStringberryBush.FULL && w.getBlock(x, y + 2, z) == bush,
             "meta " + w.getBlockMetadata(x, y + 1, z));
-        List<ItemStack> broken = bush.getDrops(w, x, y + 1, z, BlockCottonBush.RIPE, 0);
+        List<ItemStack> broken = bush.getDrops(w, x, y + 1, z, BlockStringberryBush.RIPE, 0);
         check.check(
-            "a broken Cotton Bush drops itself",
+            "a broken Stringberry Bush drops itself",
             broken.size() == 1 && broken.get(0)
                 .isItemEqual(new ItemStack(item)),
             broken.toString());
@@ -135,6 +135,12 @@ public final class PlantSelfTest {
         int lit = spawns(w, x, y, z);
         w.setBlockToAir(x, y + 3, z);
         int dark = spawns(w, x, y, z);
+        for (int i = 0; i < 300; i++) viscera.updateTick(w, x - 2 + i % 5, y, z - 2 + i / 5 % 5, w.rand);
+        int ticked = remove(w, x, y, z);
+        check.check(
+            "Rotten Viscera's own ticks spawn monsters with no player at the right distance",
+            ticked >= 1 && ticked <= 6 + 4,
+            ticked + " after 300 ticks");
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) w.setBlock(x + dx, y, z + dz, viscera);
         int fresh = spawns(w, x, y, z);
         for (int dx = -2; dx <= 2; dx++)
@@ -150,9 +156,14 @@ public final class PlantSelfTest {
             for (int dy = 0; dy <= 4; dy++) for (int dz = -3; dz <= 3; dz++) w.setBlockToAir(x + dx, y + dy, z + dz);
     }
 
-    /** Monsters after 300 tries on the room's floor; removes them again. */
+    /** Monsters after 300 tries on the room's floor. */
     private static int spawns(WorldServer w, int x, int y, int z) {
         for (int i = 0; i < 300; i++) RottenViscera.spawn(w, x - 2 + i % 5, y + 1, z - 2 + i / 5 % 5);
+        return remove(w, x, y, z);
+    }
+
+    /** Removes the room's monsters and counts them. */
+    private static int remove(WorldServer w, int x, int y, int z) {
         int n = 0;
         for (Object o : w.getEntitiesWithinAABB(IMob.class, box(x, y, z))) {
             w.removePlayerEntityDangerously((Entity) o); // at once; a dead one would be counted again

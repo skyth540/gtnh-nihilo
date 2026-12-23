@@ -65,7 +65,7 @@ public final class SkyContent {
     public static Block cobbleGen, twilightGravel;
     /** Mossy and Brick Rubble (null when the rubble module is off). */
     public static Block rubble;
-    public static Block cottonBush;
+    public static Block stringberryBush;
     public static Item reclamationBoneMeal, mesh;
 
     private SkyContent() {}
@@ -87,7 +87,7 @@ public final class SkyContent {
         cobbleGen = register(new BlockCobbleGen(), "cobble_gen", ItemBlock.class);
         if (Loader.isModLoaded("TwilightForest"))
             twilightGravel = register(new BlockTwilightGravel(), "twilight_gravel", ItemBlock.class);
-        cottonBush = register(new BlockCottonBush(), "cotton_bush", BlockCottonBush.Item.class);
+        stringberryBush = register(new BlockStringberryBush(), "stringberry_bush", BlockStringberryBush.Item.class);
         reclamationBoneMeal = new ItemReclamationBoneMeal();
         GameRegistry.registerItem(reclamationBoneMeal, "reclamation_bone_meal");
         mesh = new ItemMesh();

@@ -63,8 +63,8 @@ public class Tooltips {
             tt.add(G + tr("gtnhnihilo.tt.cobble_gen", A, G));
         } else if (b == SkyContent.twilightGravel) {
             tt.add(G + tr("gtnhnihilo.tt.twilight_gravel"));
-        } else if (b == SkyContent.cottonBush) {
-            tt.add(G + tr("gtnhnihilo.tt.cotton_bush"));
+        } else if (b == SkyContent.stringberryBush) {
+            tt.add(G + tr("gtnhnihilo.tt.stringberry_bush"));
         } else if (b == VisceraBoneMeal.viscera()) {
             if (s.getItemDamage() == RottenViscera.FRESH) tt.add(G + tr("gtnhnihilo.tt.viscera"));
             else if (s.getItemDamage() == RottenViscera.ROTTEN) {

@@ -4,7 +4,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.skyth.gtnhnihilo.content.BlockCobbleGen;
-import com.skyth.gtnhnihilo.content.BlockCottonBush;
+import com.skyth.gtnhnihilo.content.BlockStringberryBush;
 import com.skyth.gtnhnihilo.content.BlockTwilightGravel;
 import com.skyth.gtnhnihilo.content.DimensionAirs;
 import com.skyth.gtnhnihilo.content.FluidNature;
@@ -118,7 +118,7 @@ public class CommonProxy {
         }
         SkyContent.recipes();
         VisceraBoneMeal.init();
-        if (SkyContent.cottonBush != null) BlockCottonBush.copyBerryRules();
+        if (SkyContent.stringberryBush != null) BlockStringberryBush.copyBerryRules();
         if (Config.stoneGeneration) {
             SkyFluids.postInit();
             RockBreakerStones.init();

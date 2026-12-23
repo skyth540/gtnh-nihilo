@@ -27,7 +27,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
  * Chisel's Viscera lying on the ground as an item rots into its own variant, the Block of Rotten Flesh. Placed Viscera
  * never rots. Chisel lets no mobs spawn on its blocks; they do spawn on this variant, and besides the game's own
  * spawning each block now and then spawns one of the biome's monsters on top of itself, by the same rules (darkness,
- * distance to players, room, mods that forbid spawns). MixinBlockCarvable_RottenViscera calls this.
+ * room, mods that forbid spawns) but at any distance from players. MixinBlockCarvable_RottenViscera calls this.
  */
 public final class RottenViscera {
 
@@ -37,7 +37,6 @@ public final class RottenViscera {
     public static final int ROT_TICKS = 3 * 60 * 20;
     /** No more once this many monsters are around, as with a mob spawner. */
     private static final int MAX_NEARBY = 6, NEARBY = 8;
-    private static final int MIN_PLAYER = 24, MAX_PLAYER = 128;
 
     private RottenViscera() {}
 
@@ -48,9 +47,6 @@ public final class RottenViscera {
     /** A block gets a random tick about every 68 seconds; half of them try to spawn something. */
     public static void randomTick(World w, int x, int y, int z, Random rand) {
         if (!(w instanceof WorldServer ws) || rand.nextBoolean()) return;
-        double px = x + 0.5, py = y + 1, pz = z + 0.5;
-        if (w.getClosestPlayer(px, py, pz, MAX_PLAYER) == null || w.getClosestPlayer(px, py, pz, MIN_PLAYER) != null)
-            return;
         spawn(ws, x, y + 1, z);
     }
 
