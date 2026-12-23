@@ -28,10 +28,9 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * Stringberry Bush: a berry bush that grows stringberries. It grows up, stacks up to three high, is picked and takes
- * bone
- * meal like Natura's berry bushes, but a full-grown one ripens faster, about every 6 minutes. Meta 0 small, 4 medium, 8
- * full, 12 ripe, as Natura numbers them, so what other mods do to a berry bush fits this one too.
+ * Stringberry Bush: a berry bush that grows stringberries. It grows up, stacks up to three high, is picked and
+ * takes bone meal like Natura's berry bushes, but a full-grown one ripens faster, about every 6 minutes. Meta 0 small,
+ * 4 medium, 8 full, 12 ripe, as Natura numbers them, so what other mods do to a berry bush fits this one too.
  */
 public class BlockStringberryBush extends BlockLeavesBase implements IPlantable, IGrowable {
 
