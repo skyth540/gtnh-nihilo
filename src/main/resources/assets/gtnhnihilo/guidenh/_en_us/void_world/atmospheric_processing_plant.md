@@ -20,10 +20,10 @@ Takes in the [air](dimension_air.md) of the dimension it stands in. Its solenoid
 
 | Solenoids | Air | Without an atmosphere |
 | --- | --- | --- |
-| ZPM | 4 million L/s | 40,000 L/s |
-| UV | 16 million L/s | 160,000 L/s |
-| UHV | 64 million L/s | 640,000 L/s |
-| UEV | 256 million L/s | 2.56 million L/s |
+| ZPM | 4,000,000 L/s | 40,000 L/s |
+| UV | 16,000,000 L/s | 160,000 L/s |
+| UHV | 64,000,000 L/s | 640,000 L/s |
+| UEV | 256,000,000 L/s | 2,560,000 L/s |
 
 Each tier above is 4x faster again. Solenoids below ZPM are too weak.
 

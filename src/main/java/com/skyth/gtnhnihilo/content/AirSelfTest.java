@@ -6,6 +6,7 @@ import java.util.function.Function;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.InventoryCrafting;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
@@ -89,6 +90,23 @@ public final class AirSelfTest {
                 && station("de.katzenpapst.amunra.mothership.MothershipWorldProvider"),
             "");
         c.check("a trace of gas comes in at 1, 8 and 400,000 L/s", thin(x, y, z), "");
+        StringBuilder missing = new StringBuilder();
+        for (DimensionAirs.Air a : DimensionAirs.AIRS) {
+            ItemStack tiny = ItemTinyDust.of(a.key);
+            if (tiny == null || tiny.getItem() != ItemTinyDust.item) continue;
+            ItemStack dust = ItemTinyDust.dust(tiny.getItemDamage());
+            for (GTRecipe r : RecipeMaps.centrifugeRecipes.getAllRecipes())
+                if (r.mInputs.length > 0 && dust.isItemEqual(r.mInputs[0])) for (FluidStack f : r.mFluidOutputs) {
+                    String n = f.getFluid()
+                        .getName();
+                    // Deimos dust gives an acid, which isn't in any air
+                    if (!n.equals("sulfuricacid") && !a.parts.containsKey(n)) missing.append(a.key)
+                        .append(' ')
+                        .append(n)
+                        .append(' ');
+                }
+        }
+        c.check("an airless place's gas holds the gases in its dust", missing.length() == 0, missing.toString());
         String free = freePower();
         c.check("burning an air's gases never pays for separating them", free.isEmpty(), free);
         c.check("GT's gas turbine fuels are known", burns(FluidRegistry.getFluidStack("methane", 1000)) == 104_000, "");
@@ -243,10 +261,27 @@ public final class AirSelfTest {
         return bad.toString();
     }
 
+    /** An air page shows the dimension's block, one gas and, in an airless place, its dust. Empty if all do. */
+    private static String badPages() {
+        StringBuilder bad = new StringBuilder();
+        for (GTRecipe r : DimensionAirs.INTAKE.getAllRecipes()) {
+            String where = r.getNeiDesc()[0];
+            boolean station = where.endsWith("Space Station");
+            boolean block = r.mInputs.length == 1 && r.mInputs[0] != null
+                && String.valueOf(Item.itemRegistry.getNameForObject(r.mInputs[0].getItem()))
+                    .startsWith("gtneioreplugin:blockDimensionDisplay_");
+            if (block == station || r.mFluidOutputs.length != 1 || r.mOutputs.length > 1) bad.append(where)
+                .append("; ");
+        }
+        return bad.toString();
+    }
+
     /** With the Freezing Upgrade Chip: what it makes, what it takes, and that the chip isn't lost. */
     private static void upgraded(int x, int y, int z, Check c) {
         Fluid end = DimensionAirs.AIRS[0].gas, liquid = DimensionAirs.AIRS[0].liquid;
         Fluid nether = FluidRegistry.getFluid("netherair"), toxic = FluidRegistry.getFluid("toxicair");
+        String pages = badPages();
+        c.check("every air page has its dimension's block and one gas", pages.isEmpty(), pages);
         c.check(
             "every air freezes but the Everglades'",
             DimensionAirs.frozen(FluidRegistry.getFluid("air")) == FluidRegistry.getFluid("liquidair")
@@ -260,7 +295,7 @@ public final class AirSelfTest {
         for (FluidStack f : apart) total += f.amount;
         c.check(
             "200,000 kL of Ender Air, separated, are what 100,000 kL of its liquid distill into",
-            apart.length == 6 && Math.abs(total - 98_700_000) <= 6,
+            apart.length == 7 && Math.abs(total - 98_700_000) <= 6,
             apart.length + " fluids, " + total + " L");
         int most = DimensionAirs.freeze(FluidRegistry.getFluid("air"), 2_000_000_000L, true, new Random(1)).length;
         for (DimensionAirs.Air a : DimensionAirs.AIRS) {
@@ -354,7 +389,7 @@ public final class AirSelfTest {
                 // separated gases need a hatch each, so with one hatch it waits; ask it what it would make
                 if (mode == 2 && want != null && m.mMachine && t > 200) {
                     if (m.checkProcessing()
-                        .wasSuccessful()) return "six gases into one hatch";
+                        .wasSuccessful()) return "seven gases into one hatch";
                     w.setBlockToAir(x - 1, y, z);
                     place(w, ItemList.Hatch_Output_ME.get(1), x - 1, y, z);
                     m.checkStructure(true, te);
@@ -364,7 +399,7 @@ public final class AirSelfTest {
                     long all = 0;
                     if (m.checkProcessing()
                         .wasSuccessful()) for (FluidStack f : m.mOutputFluids) all += f.amount;
-                    return Math.abs(all - 493_500) <= 6 && m.mOutputFluids.length == 6 && m.lEUt == -1_966_080 ? ""
+                    return Math.abs(all - 493_500) <= 6 && m.mOutputFluids.length == 7 && m.lEUt == -1_966_080 ? ""
                         : "separated " + all + " L at " + m.lEUt;
                 }
             }

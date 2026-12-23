@@ -40,6 +40,7 @@ public class GTNHNihiloLateMixins implements ILateMixinLoader {
         if (loadedMods.contains("guidenh")) {
             mixins.add("MixinImportPonderElementCompiler_Loop");
             mixins.add("MixinLytGuidebookScene_Loop");
+            mixins.add("MixinLytGuidebookScene_SliderNames");
         }
         if (loadedMods.contains("NotEnoughItems")) {
             // NEI lists this mod's items in a fixed order, sluices and meshes together

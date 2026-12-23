@@ -12,14 +12,14 @@ An <ItemLink id="gregtech:gt.blockmachines:861" /> takes in the air of the dimen
 
 | Where | Air | Gases |
 | --- | --- | --- |
-| The End | Ender Air | Helium, Nitrogen, Oxygen, Liquid Ender, Krypton, Ender Goo |
+| The End | Ender Air | Helium, Nitrogen, Oxygen, Liquid Ender, Krypton, Ender Goo, Helium-3 |
 | Twilight Forest | Twilight Air | Nitrogen, Oxygen, Argon, Carbon Dioxide, Methane |
 | Mars | Mars Air | Carbon Dioxide, Nitrogen, Argon, Oxygen, Carbon Monoxide |
 | Venus | Venus Air | Carbon Dioxide, Nitrogen, Sulfur Dioxide, Argon, Carbon Monoxide, Helium, Neon |
-| Titan | Titan Air | Nitrogen, Methane, Hydrogen, Ethane |
+| Titan | Titan Air | Nitrogen, Methane, Ethane, Hydrogen |
 | Barnarda C | Barnarda C Air | Oxygen, Argon, Unknown Water |
-| Barnarda E | Barnarda E Air | Carbon Dioxide, Nitrogen |
-| T Ceti E | T Ceti E Air | Carbon Dioxide, Oxygen, Helium, Argon, Unknown Water |
+| Barnarda E | Barnarda E Air | Carbon Dioxide, Nitrogen, Oxygen, Argon |
+| T Ceti E | T Ceti E Air | Carbon Dioxide, Oxygen, Helium, Argon, Hydrogen, Unknown Water, Krypton |
 | Neper | Neper Air | Nitrogen, Oxygen, Argon, Helium, Krypton |
 | Maahes | Maahes Air | Carbon Dioxide, Methane, Hydrogen, Argon, Xenon |
 
@@ -37,22 +37,22 @@ These only hold a trace of gas, so the hatch fills 5,000 times slower.
 | Deimos | Deimos Exosphere | Hydrogen, Helium, Oxygen |
 | Asteroids | Asteroid Gas | Hydrogen, Helium, Water, Neon |
 | Ceres | Ceres Exosphere | Water, Hydrogen, Oxygen |
-| Europa | Europa Exosphere | Oxygen, Hydrogen, Water |
+| Europa | Europa Exosphere | Oxygen, Hydrogen, Nitrogen, Water |
 | Ganymede | Ganymede Exosphere | Oxygen, Hydrogen, Water |
 | Callisto | Callisto Exosphere | Oxygen, Carbon Dioxide, Hydrogen |
-| Mercury | Mercury Exosphere | Oxygen, Sodium, Hydrogen, Helium |
-| Io | Io Exosphere | Sulfur Dioxide, Oxygen, Sodium |
-| Enceladus | Enceladus Exosphere | Water, Nitrogen, Carbon Dioxide, Methane |
-| Miranda | Miranda Exosphere | Hydrogen, Helium, Methane |
-| Oberon | Oberon Exosphere | Carbon Dioxide, Hydrogen, Helium |
-| Ross128ba | Ross128ba Exosphere | Argon, Helium, Neon, Xenon |
-| Proteus | Proteus Exosphere | Hydrogen, Helium, Methane |
-| Triton | Triton Exosphere | Nitrogen, Carbon Monoxide, Methane |
-| Pluto | Pluto Exosphere | Nitrogen, Methane, Carbon Monoxide |
+| Mercury | Mercury Exosphere | Oxygen, Sodium, Hydrogen, Helium, Helium-3 |
+| Io | Io Exosphere | Sulfur Dioxide, Oxygen, Sulfuric Gas, Sodium |
+| Enceladus | Enceladus Exosphere | Water, Nitrogen, Carbon Dioxide, Oxygen, Methane |
+| Miranda | Miranda Exosphere | Hydrogen, Helium, Argon, Methane, Hydrogen Sulfide |
+| Oberon | Oberon Exosphere | Carbon Dioxide, Hydrogen, Argon, Carbon Monoxide, Helium |
+| Ross128ba | Ross128ba Exosphere | Argon, Helium, Neon, Xenon, Helium-3 |
+| Proteus | Proteus Exosphere | Hydrogen, Helium, Methane, Deuterium, Radon |
+| Triton | Triton Exosphere | Nitrogen, Carbon Monoxide, Ethylene, Methane |
+| Pluto | Pluto Exosphere | Nitrogen, Methane, Oxygen, Carbon Monoxide, Fluorine |
 | Haumea | Haumea Exosphere | Nitrogen, Water, Ammonia |
-| Makemake | Makemake Exosphere | Methane, Nitrogen, Ethane |
+| Makemake | Makemake Exosphere | Methane, Nitrogen, Ethane, Hydrofluoric Acid |
 | Kuiper Belt | Kuiper Belt Gas | Hydrogen, Helium, Methane, Neon |
-| Alpha Centauri Bb | Alpha Centauri Bb Exosphere | Oxygen, Sodium, Helium |
+| Alpha Centauri Bb | Alpha Centauri Bb Exosphere | Oxygen, Sodium, Helium, Mercury |
 | Vega B | Vega B Exosphere | Hydrogen, Helium, Neon |
 | Barnarda F | Barnarda F Exosphere | Nitrogen, Methane, Carbon Monoxide |
 | Anubis | Anubis Exosphere | Carbon Dioxide, Argon, Helium, Xenon |

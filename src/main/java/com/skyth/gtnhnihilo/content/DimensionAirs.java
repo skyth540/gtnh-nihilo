@@ -96,16 +96,16 @@ public final class DimensionAirs {
     }
 
     // spotless:off
-    /** The planets' gases are the ones their mods list for them. */
+    /** The gases the planets' mods list for them, those in the ground's fluids and those in its stone dust. */
     public static final Air[] AIRS = {
-        new Air("ender", "The End", "", 0xB9A3D6).of("helium", 400000).of("nitrogen", 390000).of("oxygen", 190000).of("ender", 5000).of("krypton", 1000).of("endergoo", 1000),
+        new Air("ender", "The End", "", 0xB9A3D6).of("helium", 400000).of("nitrogen", 389500).of("oxygen", 190000).of("ender", 5000).of("krypton", 1000).of("endergoo", 1000).of("helium-3", 500),
         new Air("twilight", "Twilight Forest", "WorldProviderTwilightForest", 0x8FB8A0).of("nitrogen", 750000).of("oxygen", 230000).of("argon", 9000).of("carbondioxide", 4000).of("methane", 1000),
         new Air("mars", "Mars", "WorldProviderMars", 0xD9A07A).of("carbondioxide", 953000).of("nitrogen", 27000).of("argon", 16000).of("oxygen", 1300).of("carbonmonoxide", 700),
         new Air("venus", "Venus", "WorldProviderVenus", 0xE0C070).of("carbondioxide", 965000).of("nitrogen", 34500).of("sulfurdioxide", 150).of("argon", 70).of("carbonmonoxide", 17).of("helium", 12).of("neon", 7),
-        new Air("titan", "Titan", "WorldProviderTitan", 0xD8A040).of("nitrogen", 942000).of("methane", 56500).of("hydrogen", 1000).of("ethane", 10),
+        new Air("titan", "Titan", "WorldProviderTitan", 0xD8A040).of("nitrogen", 940000).of("methane", 56500).of("ethane", 2500).of("hydrogen", 1000),
         new Air("barnardac", "Barnarda C", "WorldProviderBarnardaC", 0x90B8E0).of("oxygen", 790000).of("argon", 200000).of("unknowwater", 10000),
-        new Air("barnardae", "Barnarda E", "WorldProviderBarnardaE", 0xA8A8B8).of("carbondioxide", 850000).of("nitrogen", 150000),
-        new Air("tcetie", "T Ceti E", "WorldProviderTCetiE", 0x80C0B8).of("carbondioxide", 595000).of("oxygen", 250000).of("helium", 100000).of("argon", 50000).of("unknowwater", 5000),
+        new Air("barnardae", "Barnarda E", "WorldProviderBarnardaE", 0xA8A8B8).of("carbondioxide", 790000).of("nitrogen", 150000).of("oxygen", 50000).of("argon", 10000),
+        new Air("tcetie", "T Ceti E", "WorldProviderTCetiE", 0x80C0B8).of("carbondioxide", 580000).of("oxygen", 250000).of("helium", 100000).of("argon", 50000).of("hydrogen", 12000).of("unknowwater", 5000).of("krypton", 3000),
         new Air("neper", "Neper", "NeperWorldProvider", 0xA0C8D8).of("nitrogen", 770000).of("oxygen", 210000).of("argon", 14000).of("helium", 5000).of("krypton", 1000),
         new Air("maahes", "Maahes", "MaahesWorldProvider", 0xB0A890).of("carbondioxide", 850000).of("methane", 50000).of("hydrogen", 50000).of("argon", 49500).of("xenon", 500),
         // no atmosphere: the traces of gas around them, or what the star blows past
@@ -115,22 +115,22 @@ public final class DimensionAirs {
         new Air("deimos", "Deimos", "WorldProviderDeimos", 0xC0A890).thin().of("hydrogen", 800000).of("helium", 150000).of("oxygen", 50000),
         new Air("asteroids", "Asteroids", "WorldProviderAsteroids", 0xA8A098).thin().of("hydrogen", 850000).of("helium", 100000).of("water", 40000).of("neon", 10000),
         new Air("ceres", "Ceres", "WorldProviderCeres", 0xB8C8D0).thin().of("water", 900000).of("hydrogen", 60000).of("oxygen", 40000),
-        new Air("europa", "Europa", "WorldProviderEuropa", 0xD0E0F0).thin().of("oxygen", 850000).of("hydrogen", 100000).of("water", 50000),
+        new Air("europa", "Europa", "WorldProviderEuropa", 0xD0E0F0).thin().of("oxygen", 800000).of("hydrogen", 100000).of("nitrogen", 50000).of("water", 50000),
         new Air("ganymede", "Ganymede", "WorldProviderGanymede", 0xB0B8C0).thin().of("oxygen", 700000).of("hydrogen", 250000).of("water", 50000),
         new Air("callisto", "Callisto", "WorldProviderCallisto", 0x989088).thin().of("oxygen", 680000).of("carbondioxide", 300000).of("hydrogen", 20000),
-        new Air("mercury", "Mercury", "WorldProviderMercury", 0xE0B880).thin().of("oxygen", 420000).of("liquid_sodium", 290000).of("hydrogen", 220000).of("helium", 70000),
-        new Air("io", "Io", "WorldProviderIo", 0xE8D860).thin().of("sulfurdioxide", 900000).of("oxygen", 60000).of("liquid_sodium", 40000),
-        new Air("enceladus", "Enceladus", "WorldProviderEnceladus", 0xE0F0F8).thin().of("water", 910000).of("nitrogen", 40000).of("carbondioxide", 32000).of("methane", 18000),
-        new Air("miranda", "Miranda", "WorldProviderMiranda", 0xB8C8C8).thin().of("hydrogen", 780000).of("helium", 180000).of("methane", 40000),
-        new Air("oberon", "Oberon", "WorldProviderOberon", 0xC0A8A0).thin().of("carbondioxide", 700000).of("hydrogen", 250000).of("helium", 50000),
-        new Air("ross128ba", "Ross128ba", "WorldProviderRoss128ba", 0xD0B0A0).thin().of("argon", 500000).of("helium", 350000).of("neon", 130000).of("xenon", 20000),
-        new Air("proteus", "Proteus", "WorldProviderProteus", 0x90A0B8).thin().of("hydrogen", 820000).of("helium", 150000).of("methane", 30000),
-        new Air("triton", "Triton", "WorldProviderTriton", 0xE0C8D0).thin().of("nitrogen", 985000).of("carbonmonoxide", 10000).of("methane", 5000),
-        new Air("pluto", "Pluto", "WorldProviderPluto", 0xD8C8B0).thin().of("nitrogen", 985000).of("methane", 10000).of("carbonmonoxide", 5000),
+        new Air("mercury", "Mercury", "WorldProviderMercury", 0xE0B880).thin().of("oxygen", 415000).of("liquid_sodium", 285000).of("hydrogen", 210000).of("helium", 70000).of("helium-3", 20000),
+        new Air("io", "Io", "WorldProviderIo", 0xE8D860).thin().of("sulfurdioxide", 850000).of("oxygen", 60000).of("gas_sulfuricgas", 50000).of("liquid_sodium", 40000),
+        new Air("enceladus", "Enceladus", "WorldProviderEnceladus", 0xE0F0F8).thin().of("water", 890000).of("nitrogen", 40000).of("carbondioxide", 32000).of("oxygen", 20000).of("methane", 18000),
+        new Air("miranda", "Miranda", "WorldProviderMiranda", 0xB8C8C8).thin().of("hydrogen", 710000).of("helium", 180000).of("argon", 50000).of("methane", 40000).of("liquid_hydricsulfur", 20000),
+        new Air("oberon", "Oberon", "WorldProviderOberon", 0xC0A8A0).thin().of("carbondioxide", 650000).of("hydrogen", 200000).of("argon", 50000).of("carbonmonoxide", 50000).of("helium", 50000),
+        new Air("ross128ba", "Ross128ba", "WorldProviderRoss128ba", 0xD0B0A0).thin().of("argon", 495000).of("helium", 345000).of("neon", 130000).of("xenon", 20000).of("helium-3", 10000),
+        new Air("proteus", "Proteus", "WorldProviderProteus", 0x90A0B8).thin().of("hydrogen", 805000).of("helium", 150000).of("methane", 30000).of("deuterium", 10000).of("radon", 5000),
+        new Air("triton", "Triton", "WorldProviderTriton", 0xE0C8D0).thin().of("nitrogen", 980000).of("carbonmonoxide", 10000).of("ethylene", 5000).of("methane", 5000),
+        new Air("pluto", "Pluto", "WorldProviderPluto", 0xD8C8B0).thin().of("nitrogen", 970000).of("methane", 10000).of("oxygen", 10000).of("carbonmonoxide", 5000).of("fluorine", 5000),
         new Air("haumea", "Haumea", "WorldProviderHaumea", 0xE0E0E8).thin().of("nitrogen", 600000).of("water", 300000).of("ammonia", 100000),
-        new Air("makemake", "Makemake", "WorldProviderMakemake", 0xD8A088).thin().of("methane", 600000).of("nitrogen", 300000).of("ethane", 100000),
+        new Air("makemake", "Makemake", "WorldProviderMakemake", 0xD8A088).thin().of("methane", 580000).of("nitrogen", 300000).of("ethane", 100000).of("hydrofluoricacid_gt5u", 20000),
         new Air("kuiper", "Kuiper Belt", "WorldProviderKuiper", 0x98A8C0).thin().of("hydrogen", 880000).of("helium", 90000).of("methane", 20000).of("neon", 10000),
-        new Air("centauri", "Alpha Centauri Bb", "WorldProviderACentauri", 0xF0A060).thin().of("oxygen", 540000).of("liquid_sodium", 400000).of("helium", 60000),
+        new Air("centauri", "Alpha Centauri Bb", "WorldProviderACentauri", 0xF0A060).thin().of("oxygen", 500000).of("liquid_sodium", 380000).of("helium", 60000).of("mercury", 60000),
         new Air("vegab", "Vega B", "WorldProviderVegaB", 0xA0C0F0).thin().of("hydrogen", 700000).of("helium", 280000).of("neon", 20000),
         new Air("barnardaf", "Barnarda F", "WorldProviderBarnardaF", 0xA8B0C8).thin().of("nitrogen", 550000).of("methane", 400000).of("carbonmonoxide", 50000),
         new Air("anubis", "Anubis", "AnubisWorldProvider", 0xD0C0A0).thin().of("carbondioxide", 600000).of("argon", 290000).of("helium", 100000).of("xenon", 10000),
@@ -175,10 +175,12 @@ public final class DimensionAirs {
             LiquefiedGases.wear(a.liquid, () -> FluidRegistry.getFluid("liquidair"));
         }
         INTAKE = RecipeMapBuilder.of("gtnhnihilo.recipe.airintake")
-            .maxIO(0, 1, 0, 1)
+            // the dust of an airless place is one output more than the map has, so the other pages show no box for it
+            .maxIO(1, 0, 0, 1)
             .minInputs(0, 0)
             .neiHandlerInfo(b -> b.setDisplayStack(new ItemStack(GregTechAPI.sBlockMachines, 1, HATCH)))
-            .frontend(SkyRecipeMaps.NoLogoFrontend::new)
+            .frontend(SkyRecipeMaps.AirFrontend::new)
+            .neiRecipeComparator(SkyRecipeMaps.BY_ORDER)
             .build();
         plant = new MTEAtmosphericPlant(
             ID_PLANT,
@@ -400,19 +402,33 @@ public final class DimensionAirs {
         return Math.max(gt, (burns * 3 / 2 + ticks - 1) / ticks);
     }
 
+    /** The ore plugin's code of each place, for its block on the NEI pages. The Space Station has none. */
+    private static final Map<String, String> WORLDS = new HashMap<>();
+    static {
+        String[] codes = { "Overworld", "Ow", "Nether", "Ne", "Everglades", "Eg", "The End", "ED", "Twilight Forest",
+            "TF", "Mars", "Ma", "Venus", "Ve", "Titan", "Ti", "Barnarda C", "BC", "Barnarda E", "BE", "T Ceti E", "TE",
+            "Neper", "Np", "Maahes", "Mh", "Moon", "Mo", "Phobos", "Ph", "Deimos", "De", "Asteroids", "As", "Ceres",
+            "Ce", "Europa", "Eu", "Ganymede", "Ga", "Callisto", "Ca", "Mercury", "Me", "Io", "Io", "Enceladus", "En",
+            "Miranda", "Mi", "Oberon", "Ob", "Ross128ba", "Ra", "Proteus", "Pr", "Triton", "Tr", "Pluto", "Pl",
+            "Haumea", "Ha", "Makemake", "MM", "Kuiper Belt", "KB", "Alpha Centauri Bb", "CB", "Vega B", "VB",
+            "Barnarda F", "BF", "Anubis", "An", "Horus", "Ho", "Seth", "Se", "Mehen Belt", "MB" };
+        for (int i = 0; i < codes.length; i += 2) WORLDS.put(codes[i], codes[i + 1]);
+    }
+
     private static void page(String where, Fluid air, int slower, ItemStack dust) {
         if (air == null) return;
         GTRecipeBuilder b = GTValues.RA.stdBuilder();
+        ItemStack world = WORLDS.containsKey(where) ? SkyRecipeMaps.dimension(WORLDS.get(where)) : null;
+        if (world != null) b.itemInputs(world);
         if (dust != null) b.itemOutputs(dust);
         Collection<GTRecipe> added = b.fluidOutputs(new FluidStack(air, 5000 / slower))
             .duration(20)
             .eut(0)
             .setNEIDesc(
-                SkyRecipeMaps.nei(
-                    "Dimension: " + where,
-                    String.format("Extreme: %,d L/s", 40_000 / slower),
-                    slower == 1 ? "Atmospheric: 2 billion L/s"
-                        : String.format("Atmospheric: %,d L/s", 2_000_000_000 / slower)))
+                "Dimension: " + where,
+                // the long line above the short one: NEI's buttons are beside the last
+                String.format("Atmospheric: %,d L/s", 2_000_000_000 / slower),
+                String.format("Extreme: %,d L/s", 40_000 / slower))
             .fake()
             .ignoreCollision()
             .addTo(INTAKE);
@@ -421,6 +437,7 @@ public final class DimensionAirs {
             String.format(
                 "Dust only in the Atmospheric Processing Plant: 1 for every %,d L",
                 MTEAtmosphericPlant.DUST_LITRES));
+        SkyRecipeMaps.ordered(added);
         if (added.isEmpty()) GTNHNihilo.LOG.warn("No Air Intake Hatch page for {}", where);
     }
 }

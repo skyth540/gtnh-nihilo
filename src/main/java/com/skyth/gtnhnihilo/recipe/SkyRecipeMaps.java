@@ -157,6 +157,40 @@ public final class SkyRecipeMaps {
         }
     }
 
+    /** Air Intake: the dimension's block, arrow and gas in one row, and the dust of an airless place after the gas. */
+    @ParametersAreNonnullByDefault
+    public static class AirFrontend extends NoLogoFrontend {
+
+        public AirFrontend(BasicUIPropertiesBuilder ui, NEIRecipePropertiesBuilder nei) {
+            super(ui, nei);
+        }
+
+        @Override
+        public List<Pos2d> getItemInputPositions(int count) {
+            return row(52, 24, count);
+        }
+
+        @Override
+        public List<Pos2d> getFluidOutputPositions(int count) {
+            return row(106, 24, count);
+        }
+
+        @Override
+        public List<Pos2d> getItemOutputPositions(int count) {
+            return row(124, 24, count);
+        }
+
+        /** The Space Station has no block in the ore plugin: its own floor stands in, on the page only. */
+        @Override
+        public void prepareRecipe(CachedDefaultRecipe r) {
+            super.prepareRecipe(r);
+            if (!r.mInputs.isEmpty()) return;
+            ItemStack floor = Stacks.resolve("GalacticraftCore:tile.gcBlockCore@4", 1);
+            if (floor != null)
+                r.mInputs.add(new FixedPositionedStack(r, floor.setStackDisplayName("Space Station"), false, 48, 14));
+        }
+    }
+
     /**
      * Biome Shrine ritual, seen from above: a 5x5 grid with the Token of Travel in the middle, the 8 catalysts around
      * it (they float around the token on the shrine) and the 5x5 ring of the biome's two blocks on the outside, half of
@@ -512,16 +546,17 @@ public final class SkyRecipeMaps {
         .build();
 
     /**
-     * NEI order of the Sluice and Barrel pages: the order they were added in. GT sorts by EU/t, then duration; all of
+     * NEI order of the Sluice, Barrel and Air Intake pages: the order they were added in. GT sorts by EU/t, then
+     * duration; all of
      * these are 0 EU/t, so the finest meshes (shortest times) came first. Declared above the maps that read it.
      */
     private static final Map<GTRecipe, Integer> NEI_ORDER = new IdentityHashMap<>();
 
-    private static final Comparator<GTRecipe> BY_ORDER = Comparator
+    public static final Comparator<GTRecipe> BY_ORDER = Comparator
         .comparingInt(r -> NEI_ORDER.getOrDefault(r, Integer.MAX_VALUE));
 
     /** Records the NEI order of the recipes just added; returns them. */
-    private static Collection<GTRecipe> ordered(Collection<GTRecipe> added) {
+    public static Collection<GTRecipe> ordered(Collection<GTRecipe> added) {
         for (GTRecipe r : added) NEI_ORDER.putIfAbsent(r, NEI_ORDER.size());
         return added;
     }
