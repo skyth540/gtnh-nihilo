@@ -12,11 +12,14 @@ import static gregtech.api.util.GTStructureUtility.ofSolenoidCoil;
 
 import java.util.List;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import org.jetbrains.annotations.NotNull;
@@ -31,11 +34,13 @@ import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.SoundResource;
 import gregtech.api.enums.Textures;
+import gregtech.api.interfaces.INEIPreviewModifier;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.ICasingTextureProvider;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
+import gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase;
+import gregtech.api.modularui2.GTGuiTextures;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
@@ -43,6 +48,7 @@ import gregtech.api.recipe.check.SimpleCheckRecipeResult;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.MultiblockTooltipBuilder;
+import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 import gregtech.common.misc.GTStructureChannels;
 import gtPlusPlus.core.block.ModBlocks;
 
@@ -55,18 +61,28 @@ import gtPlusPlus.core.block.ModBlocks;
  * cooler between them. A compression pipe leads down into an iridium tank, which no planet's air corrodes.
  * <p>
  * The solenoids' tier sets the speed: {@link #LITRES} a second at ZPM, 4x per tier above, for one amp of that tier.
+ * <p>
+ * The {@link ItemFreezingChip} upgrades it, as GT's Maceration Upgrade Chip does the Industrial Maceration Stack: with
+ * Fridge Casings for the cooler, Neutronium Compressor Casings for the cylinders and Coolant Ducts for the pipe it also
+ * freezes the air, or freezes and distills it. One ZPM compressor's air takes 2,800 Vacuum Freezer recipes at once.
  */
-public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor>
-    implements ISurvivalConstructable, ICasingTextureProvider {
+public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompressor>
+    implements ISurvivalConstructable, INEIPreviewModifier, ICasingTextureProvider {
 
     public static final int MIN_TIER = 7; // ZPM
-    public static final int MIN_CASINGS = 117;
+    /** 125 at most, so 25 hatches: plain air separates into 10 gases, each in its own. */
+    public static final int MIN_CASINGS = 100;
     public static final int LITRES = 4_000_000;
     /** How much slower a trace of gas comes in. */
     public static final int THIN = 100;
     private static final int X = 5, Y = 8, Z = 1;
 
-    private static final String MAIN = "main";
+    /** What an upgraded one makes of the air. */
+    public static final int GAS = 0, LIQUID = 1, APART = 2;
+    /** Amps of the solenoids' tier each of those takes. */
+    private static final int[] AMPS = { 1, 4, 8 };
+
+    private static final String MAIN = "main", UPGRADED = "upgraded", CHIP = "freezingChip";
     // spotless:off
     /** From the top down. */
     private static final String[][] SHAPE = {
@@ -86,6 +102,7 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
 
     private int casings;
     private Byte coils;
+    private boolean upgraded;
 
     public MTEAirCompressor(int id, String name, String nameRegional) {
         super(id, name, nameRegional);
@@ -114,12 +131,29 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
         return s;
     }
 
+    /** The same shape with the cooler, the cylinders and the pipe swapped. */
+    private static String[][] upgradedShape() {
+        String[][] s = new String[SHAPE.length][];
+        for (int i = 0; i < s.length; i++) {
+            s[i] = SHAPE[i].clone();
+            for (int j = 0; j < s[i].length; j++) s[i][j] = s[i][j].replace('O', 'F')
+                .replace('H', 'N')
+                .replace('P', 'D');
+        }
+        return s;
+    }
+
+    private String piece() {
+        return upgraded ? UPGRADED : MAIN;
+    }
+
     private static IStructureDefinition<MTEAirCompressor> definition;
 
     @Override
     public IStructureDefinition<MTEAirCompressor> getStructureDefinition() {
         if (definition == null) definition = StructureDefinition.<MTEAirCompressor>builder()
             .addShape(MAIN, transpose(SHAPE))
+            .addShape(UPGRADED, transpose(upgradedShape()))
             .addElement(
                 'C',
                 buildHatchAdder(MTEAirCompressor.class).atLeast(Energy, OutputHatch, Maintenance)
@@ -134,6 +168,9 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
             .addElement('W', ofBlock(GregTechAPI.sBlockCasings4, 14)) // Osmiridium
             .addElement('T', ofBlock(GregTechAPI.sBlockCasings10, 0)) // MagTech
             .addElement('P', ofBlock(GregTechAPI.sBlockCasings10, 5)) // Compression Pipe
+            .addElement('N', ofBlock(GregTechAPI.sBlockCasings10, 6)) // Neutronium Compressor
+            .addElement('F', ofBlock(GregTechAPI.sBlockCasings14, 4)) // Fridge
+            .addElement('D', ofBlock(GregTechAPI.sBlockCasings10, 9)) // Coolant Duct
             .addElement('S', GTStructureChannels.SOLENOID.use(ofSolenoidCoil(MTEAirCompressor::coils, m -> m.coils)))
             .addElement('-', isAir())
             .build();
@@ -146,25 +183,117 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        buildPiece(MAIN, withSolenoids(stackSize), hintsOnly, X, Y, Z);
+        buildPiece(piece(), withSolenoids(stackSize), hintsOnly, X, Y, Z);
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
         coils = null;
-        return survivalBuildPiece(MAIN, withSolenoids(stackSize), X, Y, Z, elementBudget, env, false, true);
+        return survivalBuildPiece(piece(), withSolenoids(stackSize), X, Y, Z, elementBudget, env, false, true);
     }
 
     @Override
     public void checkMachine(IGregTechTileEntity base, ItemStack stack, List<StructureError> errors) {
         casings = 0;
         coils = null;
-        if (!checkPiece(MAIN, X, Y, Z, errors)) return;
+        if (!checkPiece(piece(), X, Y, Z, errors)) return;
         checkCasingMin(errors, casings, MIN_CASINGS);
         checkHasEnergyHatch(errors);
         checkHasMaintenanceHatch(errors);
         checkHasOutputHatch(errors);
+    }
+
+    // ---- the upgrade ----
+
+    /** NEI's structure page: the second tier is the upgraded one. */
+    @Override
+    public void onPreviewConstruct(ItemStack trigger) {
+        upgraded = trigger.stackSize >= 2;
+    }
+
+    @Override
+    public boolean onRightclick(IGregTechTileEntity base, EntityPlayer p, ForgeDirection side, float x, float y,
+        float z) {
+        ItemStack held = p.getHeldItem();
+        if (upgraded || held == null || !(held.getItem() instanceof ItemFreezingChip))
+            return super.onRightclick(base, p, side, x, y, z);
+        if (base.isServerSide()) {
+            upgrade();
+            if (!p.capabilities.isCreativeMode && --held.stackSize <= 0) p.setCurrentItemOrArmor(0, null);
+            p.inventory.markDirty();
+        }
+        return true;
+    }
+
+    void upgrade() {
+        upgraded = true;
+        machineMode = LIQUID;
+        mUpdated = true; // it has to be rebuilt
+        markDirty();
+    }
+
+    /** The client draws the hologram, so it has to know. */
+    @Override
+    public byte getUpdateData() {
+        return (byte) (upgraded ? 1 : 0);
+    }
+
+    @Override
+    public void onValueUpdate(byte value) {
+        upgraded = value == 1;
+    }
+
+    @Override
+    public void saveNBTData(NBTTagCompound nbt) {
+        super.saveNBTData(nbt);
+        nbt.setBoolean(CHIP, upgraded);
+    }
+
+    @Override
+    public void loadNBTData(NBTTagCompound nbt) {
+        super.loadNBTData(nbt);
+        upgraded = nbt.getBoolean(CHIP);
+    }
+
+    /** The chip stays in the controller when it's picked up. */
+    @Override
+    public void setItemNBT(NBTTagCompound nbt) {
+        super.setItemNBT(nbt);
+        if (upgraded) nbt.setBoolean(CHIP, true);
+    }
+
+    @Override
+    public void addAdditionalTooltipInformation(ItemStack stack, List<String> tooltip) {
+        super.addAdditionalTooltipInformation(stack, tooltip);
+        if (stack.hasTagCompound() && stack.getTagCompound()
+            .getBoolean(CHIP))
+            tooltip.add(
+                1,
+                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.upgraded"));
+    }
+
+    @Override
+    public boolean supportsMachineModeSwitch() {
+        return upgraded;
+    }
+
+    @Override
+    public int nextMachineMode() {
+        return (machineMode + 1) % AMPS.length;
+    }
+
+    @Override
+    public String getMachineModeKey() {
+        return "gtnhnihilo.air_compressor.mode." + machineMode;
+    }
+
+    @Override
+    protected @NotNull MTEMultiBlockBaseGui<?> getGui() {
+        return new MTEMultiBlockBaseGui<>(this).withMachineModeIcons(
+            GTGuiTextures.OVERLAY_BUTTON_MACHINEMODE_COMPRESSING,
+            GTGuiTextures.OVERLAY_BUTTON_MACHINEMODE_LPF_FLUID,
+            GTGuiTextures.OVERLAY_BUTTON_MACHINEMODE_DISTILLING);
     }
 
     @Override
@@ -180,6 +309,10 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
                     EnumChatFormatting.GREEN + String.format("%,d", LITRES) + g))
             .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.power"))
             .addInfo(StatCollector.translateToLocalFormatted("gtnhnihilo.mbtt.air_compressor.thin", THIN))
+            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.chip"))
+            .addInfo(
+                StatCollector
+                    .translateToLocalFormatted("gtnhnihilo.mbtt.air_compressor.chip_power", AMPS[LIQUID], AMPS[APART]))
             .beginStructureBlock(12, 11, 7, true)
             .addController(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.controller"))
             .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings8.7.name"), MIN_CASINGS, false)
@@ -192,6 +325,13 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
             .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings10.0.name"), 16, false)
             .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings.cyclotron_coils.name"), 16, true)
             .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings10.5.name"), 10, false)
+            .addStructureInfo("")
+            .addStructureInfo(
+                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.upgraded"))
+            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings10.6.name"), 24, false)
+            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings14.4.name"), 12, false)
+            .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings10.9.name"), 10, false)
+            .addStructureInfo("")
             .addEnergyHatch(any, 1)
             .addMaintenanceHatch(any, 1)
             .addOutputHatch(any, 1)
@@ -229,12 +369,19 @@ public class MTEAirCompressor extends MTEEnhancedMultiBlockBase<MTEAirCompressor
         int tier = coils;
         if (tier < MIN_TIER) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.weak_solenoids");
         if (getInputVoltageTier() < tier) return CheckRecipeResultRegistry.insufficientMachineTier(tier);
-        FluidStack out = new FluidStack(DimensionAirs.here(w), batch(tier, DimensionAirs.isThin(w)));
-        if (!canOutputAll(new FluidStack[] { out })) return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
+        int mode = upgraded ? machineMode : GAS;
+        long eut = GTValues.VP[tier] * AMPS[mode];
+        if (getMaxInputEu() < eut) return CheckRecipeResultRegistry.insufficientPower(eut);
+        Fluid air = DimensionAirs.here(w);
+        int litres = batch(tier, DimensionAirs.isThin(w));
+        FluidStack[] out = mode == GAS ? new FluidStack[] { new FluidStack(air, litres) }
+            : DimensionAirs.freeze(air, litres, mode == APART, w.rand);
+        if (out == null) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.wont_freeze");
+        if (!canOutputAll(out)) return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
         mOutputItems = null;
-        mOutputFluids = new FluidStack[] { out };
+        mOutputFluids = out;
         mMaxProgresstime = ticks(tier);
-        mEUt = -(int) Math.min(Integer.MAX_VALUE, GTValues.VP[tier]);
+        lEUt = -eut;
         mEfficiency = 10000;
         mEfficiencyIncrease = 10000;
         return CheckRecipeResultRegistry.SUCCESSFUL;

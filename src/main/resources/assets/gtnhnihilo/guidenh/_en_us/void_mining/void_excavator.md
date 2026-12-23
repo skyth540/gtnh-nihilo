@@ -18,6 +18,8 @@ bindings:
 
 Mines **32 Raw Ores every 20 seconds** from the dimension it stands in, at 7,680 EU/t. Each energy hatch tier above IV makes it twice as fast for 4x the EU/t (10 seconds at LuV, 5 at ZPM).
 
+The [air](../void_world/dimension_air.md) of its dimension in an Input Hatch makes it 2x as fast, frozen air 4x. It takes 10,000 L/s with an IV energy hatch, twice as much for each tier above.
+
 ## Building it
 
 At least 14 **Robust Tungstensteel Machine Casings**. An Energy Hatch, an Output Bus and a Maintenance Hatch go on any casing. The output bus needs room for all 32 ores.

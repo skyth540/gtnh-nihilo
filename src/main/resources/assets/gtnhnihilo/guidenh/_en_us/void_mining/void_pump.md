@@ -35,6 +35,10 @@ A programmed circuit picks the fluid.
 
 Each hatch tier above the lowest doubles the fluid for four times the EU.
 
+## Air
+
+The [air](../void_world/dimension_air.md) of its dimension in an Input Hatch gives 4x the fluid, frozen air 16x. It takes 10,000 L/s with an IV energy hatch, twice as much for each tier above and half for each below.
+
 ## Fluids at home and nearby
 
 | Where | Hatch | Circuit: fluid (L/s at that hatch) |

@@ -3,6 +3,7 @@ package com.skyth.gtnhnihilo;
 import static com.skyth.gtnhnihilo.SelfTest.*;
 
 import java.util.List;
+import java.util.function.IntSupplier;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
@@ -13,6 +14,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.skyth.gtnhnihilo.voidmine.MTEVoidExcavator;
@@ -27,6 +29,7 @@ import gregtech.api.enums.OrePrefixes;
 import gregtech.api.enums.VoidingMode;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.api.objects.GTUOFluid;
@@ -138,6 +141,14 @@ final class VoidMachineSelfTest {
         tank.mFluid = null;
         check("Void Pump waits while its output hatch is full", idle.isEmpty(), idle);
 
+        IGregTechTileEntity ph = placeMachine(w, p, ItemList.Hatch_Input_MV.get(1L), x + 4, y, z);
+        String lifted = onAir(pump, pc, ph, 1_250, 1_250, () -> {
+            int n = 0;
+            for (FluidStack f : pump.mOutputFluids) n += f.amount;
+            return n;
+        }, 4, 16);
+        check("Void Pump brings up 4x on the dimension's air, 16x on it frozen", lifted.isEmpty(), lifted);
+
         // Void Excavator: robust tungstensteel cube, IV energy above, output bus below, maintenance beside
         IGregTechTileEntity xc = placeMachine(w, p, SkyVoid.excavator, x + 10, y, z);
         MTEVoidExcavator exc = (MTEVoidExcavator) xc.getMetaTileEntity();
@@ -159,11 +170,47 @@ final class VoidMachineSelfTest {
             "Void Excavator forms and digs " + MTEVoidExcavator.ORES_PER_CYCLE + " ores",
             exc.mMachine && dug == MTEVoidExcavator.ORES_PER_CYCLE,
             "formed=" + exc.mMachine + " dug=" + dug + " " + mbState(exc));
+        IGregTechTileEntity xh = placeMachine(w, p, ItemList.Hatch_Input_IV.get(1L), x + 9, y, z);
+        for (int i = 0; i < xo.getSizeInventory(); i++) xo.setInventorySlotContents(i, null);
+        String flushed = onAir(exc, xc, xh, 100_000, 50_000, () -> {
+            int n = 0;
+            for (ItemStack i : exc.mOutputItems) n += i.stackSize;
+            return n * 400 / exc.mMaxProgresstime;
+        }, 2, 4);
+        check("Void Excavator digs 2x on the dimension's air, 4x on it frozen", flushed.isEmpty(), flushed);
         for (int i = 0; i < xo.getSizeInventory(); i++)
             xo.setInventorySlotContents(i, new ItemStack(Blocks.bedrock, 64));
         idle = waits(exc);
         for (int i = 0; i < xo.getSizeInventory(); i++) xo.setInventorySlotContents(i, null);
         check("Void Excavator waits while its output bus is full", idle.isEmpty(), idle);
+    }
+
+    /**
+     * The machine in the Overworld with just enough air for a cycle, a litre too little, the wrong air, none, and
+     * frozen air: how much it makes and that it takes exactly its share. Empty if all is right.
+     */
+    private static String onAir(MTEMultiBlockBase m, IGregTechTileEntity c, IGregTechTileEntity hatch, int litres,
+        int frozen, IntSupplier made, int gas, int liquid) {
+        MTEHatchInput in = (MTEHatchInput) hatch.getMetaTileEntity();
+        m.checkStructure(true, c);
+        String[] fluids = { "air", "air", "netherair", null, "liquidair" };
+        int[] held = { litres, litres - 1, litres, 0, frozen + 7 };
+        int[] times = { gas, 1, 1, 1, liquid }, left = { 0, litres - 1, litres, 0, 7 };
+        String bad = "";
+        in.mFluid = null;
+        if (!m.checkProcessing()
+            .wasSuccessful()) return "doesn't run: " + mbState(m);
+        int plain = made.getAsInt();
+        for (int i = 0; i < fluids.length; i++) {
+            in.mFluid = fluids[i] == null ? null : FluidRegistry.getFluidStack(fluids[i], held[i]);
+            boolean ran = m.checkProcessing()
+                .wasSuccessful();
+            int n = ran ? made.getAsInt() : -1, rest = in.mFluid == null ? 0 : in.mFluid.amount;
+            if (n != plain * times[i] || rest != left[i])
+                bad += held[i] + " L of " + fluids[i] + ": " + n + " of " + plain + ", " + rest + " L left; ";
+        }
+        in.mFluid = null;
+        return bad;
     }
 
     /** With its output full: stops, runs when told to void, and one saved before 1.0.8 stops too. Empty if so. */

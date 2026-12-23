@@ -5,6 +5,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static gregtech.api.enums.HatchElement.Energy;
 import static gregtech.api.enums.HatchElement.InputBus;
+import static gregtech.api.enums.HatchElement.InputHatch;
 import static gregtech.api.enums.HatchElement.Maintenance;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
@@ -27,6 +28,7 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructa
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
+import com.skyth.gtnhnihilo.Config;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
@@ -92,7 +94,7 @@ public class MTEVoidPump extends MTEEnhancedMultiBlockBase<MTEVoidPump>
                 transpose(new String[][] { { "ccc", "ccc", "ccc" }, { "c~c", "c-c", "ccc" }, { "ccc", "ccc", "ccc" } }))
             .addElement(
                 'c',
-                buildHatchAdder(MTEVoidPump.class).atLeast(Energy, OutputHatch, Maintenance, InputBus)
+                buildHatchAdder(MTEVoidPump.class).atLeast(Energy, OutputHatch, Maintenance, InputBus, InputHatch)
                     .casingIndex(CASING_INDEX)
                     .hint(1)
                     .buildAndChain(onElementPass(m -> m.casings++, ofBlock(GregTechAPI.sBlockCasings2, 0))))
@@ -143,14 +145,22 @@ public class MTEVoidPump extends MTEEnhancedMultiBlockBase<MTEVoidPump>
                     "gtnhnihilo.mbtt.void_pump.power",
                     EnumChatFormatting.YELLOW + String.format("%,d", GTValues.VP[MIN_VOLTAGE]) + g,
                     voltage(MIN_VOLTAGE)))
-            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.void_pump.overclock"))
-            .beginStructureBlock(3, 3, 3, true)
+            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.void_pump.overclock"));
+        if (Config.dimensionAirs) tt.addInfo(
+            StatCollector
+                .translateToLocalFormatted("gtnhnihilo.mbtt.void_pump.air", AirDrive.PUMP_GAS, AirDrive.PUMP_LIQUID))
+            .addInfo(
+                StatCollector.translateToLocalFormatted(
+                    "gtnhnihilo.mbtt.void_pump.air_use",
+                    EnumChatFormatting.GREEN + String.format("%,d", AirDrive.LITRES) + g));
+        tt.beginStructureBlock(3, 3, 3, true)
             .addController(StatCollector.translateToLocal("gtnhnihilo.mbtt.front_center"))
             .addCasingInfoMin(StatCollector.translateToLocal("gtnhnihilo.mbtt.solid_steel"), MIN_CASINGS, false)
             .addEnergyHatch(StatCollector.translateToLocal("gtnhnihilo.mbtt.any_casing"), 1)
             .addMaintenanceHatch(StatCollector.translateToLocal("gtnhnihilo.mbtt.any_casing"), 1)
             .addOutputHatch(StatCollector.translateToLocal("gtnhnihilo.mbtt.any_casing"), 1)
             .addInputBus(StatCollector.translateToLocal("gtnhnihilo.mbtt.any_casing_circuit"), 1)
+            .addInputHatch(StatCollector.translateToLocal("gtnhnihilo.mbtt.any_casing_air"), 1)
             .toolTipFinisher();
         return tt;
     }
@@ -194,9 +204,12 @@ public class MTEVoidPump extends MTEEnhancedMultiBlockBase<MTEVoidPump>
         if (c < 1 || c > fluids.size()) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.void_circuit");
         GTUOFluid f = fluids.get(c - 1);
         int over = Math.min(hatch - req, 10);
-        long amount = (long) VoidTables.pumpAmount(f) << over;
+        FluidStack air = AirDrive.find(this, AirDrive.litres(hatch), AirDrive.litres(hatch));
+        long amount = ((long) VoidTables.pumpAmount(f) << over)
+            * AirDrive.times(this, air, AirDrive.PUMP_GAS, AirDrive.PUMP_LIQUID);
         FluidStack out = new FluidStack(f.getFluid(), (int) Math.min(Integer.MAX_VALUE, amount));
         if (!canOutputAll(new FluidStack[] { out })) return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
+        if (air != null) depleteInput(air);
         mOutputItems = null;
         mOutputFluids = new FluidStack[] { out };
         mMaxProgresstime = CYCLE_TICKS;

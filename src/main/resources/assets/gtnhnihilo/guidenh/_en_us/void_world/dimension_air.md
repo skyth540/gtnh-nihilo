@@ -17,11 +17,11 @@ An <ItemLink id="gregtech:gt.blockmachines:861" /> takes in the air of the dimen
 | Mars | Mars Air | Carbon Dioxide, Nitrogen, Argon, Oxygen, Carbon Monoxide |
 | Venus | Venus Air | Carbon Dioxide, Nitrogen, Sulfur Dioxide, Argon, Carbon Monoxide, Helium, Neon |
 | Titan | Titan Air | Nitrogen, Methane, Hydrogen, Ethane |
-| Barnarda C | Barnarda C Air | Oxygen, Water, Argon |
+| Barnarda C | Barnarda C Air | Oxygen, Argon, Unknown Water |
 | Barnarda E | Barnarda E Air | Carbon Dioxide, Nitrogen |
-| T Ceti E | T Ceti E Air | Carbon Dioxide, Oxygen, Helium, Argon |
-| Neper | Neper Air | Nitrogen, Oxygen, Argon, Helium |
-| Maahes | Maahes Air | Carbon Dioxide, Methane, Hydrogen, Argon |
+| T Ceti E | T Ceti E Air | Carbon Dioxide, Oxygen, Helium, Argon, Unknown Water |
+| Neper | Neper Air | Nitrogen, Oxygen, Argon, Helium, Krypton |
+| Maahes | Maahes Air | Carbon Dioxide, Methane, Hydrogen, Argon, Xenon |
 
 The Nether has Nether Air and the Everglades have Toxic Air. Ross128b and the other dimensions have plain air.
 
@@ -55,8 +55,8 @@ These only hold a trace of gas, so the hatch fills 5,000 times slower.
 | Alpha Centauri Bb | Alpha Centauri Bb Exosphere | Oxygen, Sodium, Helium |
 | Vega B | Vega B Exosphere | Hydrogen, Helium, Neon |
 | Barnarda F | Barnarda F Exosphere | Nitrogen, Methane, Carbon Monoxide |
-| Anubis | Anubis Exosphere | Carbon Dioxide, Argon, Helium |
-| Horus | Horus Exosphere | Oxygen, Sodium, Sulfur Dioxide |
+| Anubis | Anubis Exosphere | Carbon Dioxide, Argon, Helium, Xenon |
+| Horus | Horus Exosphere | Oxygen, Sodium, Sulfur Dioxide, Radon |
 | Seth | Seth Exosphere | Water, Oxygen, Hydrogen |
 | Mehen Belt | Mehen Belt Gas | Hydrogen, Helium, Neon, Krypton |
 
@@ -65,5 +65,16 @@ A Large Rocket Engine can't run on these. Pipe plain air into its Air Intake Hat
 ## Processing
 
 These airs work like plain air: centrifuge them, or freeze them into a liquid and centrifuge or distill that.
+
+## Driving void machines
+
+A [Void Pump](../void_mining/void_pump.md) or [Void Excavator](../void_mining/void_excavator.md) with an Input Hatch works faster on the air of the dimension it stands in. Frozen air works better than gas.
+
+| Machine | Gas | Frozen |
+| --- | --- | --- |
+| Void Pump | 4x | 16x |
+| Void Excavator | 2x | 4x |
+
+Both take 10,000 L/s with an IV energy hatch, twice as much for each tier above. The Everglades' Toxic Air can't be frozen.
 
 &[Air by dimension in NEI](nei:handler?handlerId=gtnhnihilo.recipe.airintake)

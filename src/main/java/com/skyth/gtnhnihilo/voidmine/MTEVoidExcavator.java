@@ -4,6 +4,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static gregtech.api.enums.HatchElement.Energy;
+import static gregtech.api.enums.HatchElement.InputHatch;
 import static gregtech.api.enums.HatchElement.Maintenance;
 import static gregtech.api.enums.HatchElement.OutputBus;
 import static gregtech.api.objects.XSTR.XSTR_INSTANCE;
@@ -19,6 +20,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.FluidStack;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -26,6 +28,7 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructa
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
+import com.skyth.gtnhnihilo.Config;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
@@ -62,6 +65,10 @@ public class MTEVoidExcavator extends MTEEnhancedMultiBlockBase<MTEVoidExcavator
     public static final int MIN_VOLTAGE = 5; // IV
     public static final int CYCLE_TICKS = 400;
     public static final int ORES_PER_CYCLE = 32;
+    /**
+     * Air for one cycle without the speed-up, so {@link AirDrive#LITRES} a second at IV and twice that per tier above.
+     */
+    static final int AIR_PER_CYCLE = AirDrive.LITRES * CYCLE_TICKS / 20;
 
     private static final String MAIN = "main";
     private int casings;
@@ -91,7 +98,7 @@ public class MTEVoidExcavator extends MTEEnhancedMultiBlockBase<MTEVoidExcavator
                 transpose(new String[][] { { "ccc", "ccc", "ccc" }, { "c~c", "c-c", "ccc" }, { "ccc", "ccc", "ccc" } }))
             .addElement(
                 'c',
-                buildHatchAdder(MTEVoidExcavator.class).atLeast(Energy, OutputBus, Maintenance)
+                buildHatchAdder(MTEVoidExcavator.class).atLeast(Energy, OutputBus, Maintenance, InputHatch)
                     .casingIndex(CASING_INDEX)
                     .hint(1)
                     .buildAndChain(onElementPass(m -> m.casings++, ofBlock(GregTechAPI.sBlockCasings4, 0))))
@@ -139,8 +146,15 @@ public class MTEVoidExcavator extends MTEEnhancedMultiBlockBase<MTEVoidExcavator
                 StatCollector.translateToLocalFormatted(
                     "gtnhnihilo.mbtt.void_excavator.far",
                     GTValues.VN[VoidTables.arrivalVoltage(5)]))
-            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.void_excavator.overclock"))
-            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.void_excavator.tiers"))
+            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.void_excavator.overclock"));
+        if (Config.dimensionAirs) tt.addInfo(
+            StatCollector
+                .translateToLocalFormatted("gtnhnihilo.mbtt.void_excavator.air", AirDrive.DIG_GAS, AirDrive.DIG_LIQUID))
+            .addInfo(
+                StatCollector.translateToLocalFormatted(
+                    "gtnhnihilo.mbtt.void_excavator.air_use",
+                    EnumChatFormatting.GREEN + String.format("%,d", AirDrive.LITRES) + EnumChatFormatting.GRAY));
+        tt.addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.void_excavator.tiers"))
             .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.void_excavator.info4"))
             .beginStructureBlock(3, 3, 3, true)
             .addController(StatCollector.translateToLocal("gtnhnihilo.mbtt.front_center"))
@@ -151,6 +165,7 @@ public class MTEVoidExcavator extends MTEEnhancedMultiBlockBase<MTEVoidExcavator
             .addEnergyHatch(StatCollector.translateToLocal("gtnhnihilo.mbtt.any_casing"), 1)
             .addMaintenanceHatch(StatCollector.translateToLocal("gtnhnihilo.mbtt.any_casing"), 1)
             .addOutputBus(StatCollector.translateToLocal("gtnhnihilo.mbtt.any_casing"), 1)
+            .addInputHatch(StatCollector.translateToLocal("gtnhnihilo.mbtt.any_casing_air"), 1)
             .toolTipFinisher();
         return tt;
     }
@@ -170,12 +185,15 @@ public class MTEVoidExcavator extends MTEEnhancedMultiBlockBase<MTEVoidExcavator
         if (!VoidTables.ours(t)) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.void_too_far");
         int req = Math.max(MIN_VOLTAGE, VoidTables.arrivalVoltage(t.rocketTier));
         if (getInputVoltageTier() < req) return CheckRecipeResultRegistry.insufficientMachineTier(req);
+        // it digs faster on air, not more at once, so the ores still fit the same output bus
+        FluidStack air = AirDrive.find(this, AIR_PER_CYCLE / AirDrive.DIG_LIQUID, AIR_PER_CYCLE / AirDrive.DIG_GAS);
         ItemStack[] outs = roll(t, ORES_PER_CYCLE);
         if (!canOutputAll(outs)) return CheckRecipeResultRegistry.ITEM_OUTPUT_FULL;
+        if (air != null) depleteInput(air);
         int[] oc = overclock((int) getInputVoltageTier());
         mOutputItems = outs;
         mOutputFluids = null;
-        mMaxProgresstime = oc[0];
+        mMaxProgresstime = Math.max(1, oc[0] / AirDrive.times(this, air, AirDrive.DIG_GAS, AirDrive.DIG_LIQUID));
         mEUt = -oc[1];
         mEfficiency = 10000;
         mEfficiencyIncrease = 10000;

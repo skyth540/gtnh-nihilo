@@ -1,9 +1,12 @@
 package com.skyth.gtnhnihilo.content;
 
+import java.util.Random;
 import java.util.function.Function;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldProvider;
@@ -21,6 +24,7 @@ import com.skyth.gtnhnihilo.voidmine.MTEAirCompressor;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
+import gregtech.api.enums.VoidingMode;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.recipe.RecipeMap;
@@ -146,6 +150,7 @@ public final class AirSelfTest {
         c.check("Large Air Compressor with ZPM solenoids: 40,000 L/s of Moon Exosphere on the Moon", mo.isEmpty(), mo);
         c.check("Large Air Compressor: doesn't run on LuV solenoids", weak.isEmpty(), weak);
         c.check("Large Air Compressor: ZPM solenoids don't run on a LuV energy hatch", low.isEmpty(), low);
+        upgraded(x, y, z, c);
         StringBuilder off = new StringBuilder();
         for (int t = 7; t <= 9; t++) for (boolean thin : new boolean[] { false, true }) {
             int b = MTEAirCompressor.batch(t, thin), n = 20 / MTEAirCompressor.ticks(t);
@@ -158,15 +163,95 @@ public final class AirSelfTest {
             "" + off);
     }
 
+    /** With the Freezing Upgrade Chip: what it makes, what it takes, and that the chip isn't lost. */
+    private static void upgraded(int x, int y, int z, Check c) {
+        Fluid end = DimensionAirs.AIRS[0].gas, liquid = DimensionAirs.AIRS[0].liquid;
+        Fluid nether = FluidRegistry.getFluid("netherair"), toxic = FluidRegistry.getFluid("toxicair");
+        c.check(
+            "every air freezes but the Everglades'",
+            DimensionAirs.frozen(FluidRegistry.getFluid("air")) == FluidRegistry.getFluid("liquidair")
+                && DimensionAirs.frozen(end) == liquid
+                && DimensionAirs.frozen(nether) == FluidRegistry.getFluid("nethersemifluid")
+                && DimensionAirs.frozen(toxic) == null
+                && DimensionAirs.freeze(toxic, 1000, true, new Random(1)) == null,
+            "");
+        FluidStack[] apart = DimensionAirs.freeze(end, 200_000_000L, true, new Random(1));
+        long total = 0;
+        for (FluidStack f : apart) total += f.amount;
+        c.check(
+            "200,000 kL of Ender Air, separated, are what 100,000 kL of its liquid distill into",
+            apart.length == 6 && Math.abs(total - 98_700_000) <= 6,
+            apart.length + " fluids, " + total + " L");
+        int most = DimensionAirs.freeze(FluidRegistry.getFluid("air"), 2_000_000_000L, true, new Random(1)).length;
+        for (DimensionAirs.Air a : DimensionAirs.AIRS) {
+            FluidStack[] of = DimensionAirs.freeze(a.gas, 2_000_000_000L, true, new Random(1));
+            if (of != null) most = Math.max(most, of.length);
+        }
+        c.check(
+            "the Large Air Compressor has room for a hatch for every gas of an air",
+            most >= 10 && most + 2 <= 125 - MTEAirCompressor.MIN_CASINGS,
+            most + " gases");
+        FluidStack[] drop = DimensionAirs
+            .freeze(DimensionAirs.of(DimensionManager.createProviderFor(moon())).gas, 10, true, new Random(1));
+        long rare = 0;
+        Random r = new Random(1);
+        for (int i = 0; i < 20_000; i++) for (FluidStack f : DimensionAirs
+            .freeze(DimensionAirs.of(DimensionManager.createProviderFor(moon())).gas, 10_000, true, r))
+            if (f.getFluid() == FluidRegistry.getFluid("helium-3")) rare += f.amount;
+        c.check(
+            "a thin place's rare gases aren't rounded away: 0.5 L of Helium-3 a batch on the Moon",
+            drop != null && rare > 9_500 && rare < 10_500,
+            rare + " L in 20,000 batches");
+        for (int mode = 0; mode <= 2; mode++) {
+            String got = runCompressor(
+                1,
+                x,
+                y,
+                z,
+                7,
+                ItemList.Hatch_Energy_UV,
+                mode == 0 ? end : liquid,
+                mode == 0 ? 1_000_000 : 500_000,
+                mode);
+            c.check("upgraded Large Air Compressor in the End, mode " + mode, got.isEmpty(), got);
+        }
+        String low = runCompressor(1, x, y, z, 7, ItemList.Hatch_Energy_ZPM, null, 0, 1);
+        c.check("upgraded Large Air Compressor: a ZPM energy hatch can't freeze", low.isEmpty(), low);
+    }
+
     /** Builds one, runs a cycle, takes it down. Empty if it made {@code litres} of {@code want}, else what happened. */
     private static String runCompressor(int dim, int x, int y, int z, int solenoids, ItemList energy, Fluid want,
         int litres) {
+        return runCompressor(dim, x, y, z, solenoids, energy, want, litres, -1);
+    }
+
+    /** {@code mode}: -1 without the chip, else what the upgraded one is set to. */
+    private static String runCompressor(int dim, int x, int y, int z, int solenoids, ItemList energy, Fluid want,
+        int litres, int mode) {
         WorldServer w = MinecraftServer.getServer()
             .worldServerForDimension(dim);
         clear(w, x, y, z);
         try {
             IGregTechTileEntity te = place(w, DimensionAirs.compressor, x, y, z);
             MTEAirCompressor m = (MTEAirCompressor) te.getMetaTileEntity();
+            if (mode >= 0) {
+                EntityPlayer p = FakePlayerFactory.get(w, new GameProfile(null, "[SkyAirTest]"));
+                p.setCurrentItemOrArmor(0, new ItemStack(DimensionAirs.chip, 2));
+                m.onRightclick(te, p, ForgeDirection.NORTH, 0.5f, 0.5f, 0.5f);
+                int left = p.getHeldItem() == null ? 0 : p.getHeldItem().stackSize;
+                p.setCurrentItemOrArmor(0, null);
+                NBTTagCompound item = new NBTTagCompound(), saved = new NBTTagCompound();
+                m.setItemNBT(item);
+                m.saveNBTData(saved);
+                NBTTagCompound without = (NBTTagCompound) saved.copy();
+                without.removeTag("freezingChip");
+                m.loadNBTData(without);
+                boolean plain = !m.supportsMachineModeSwitch();
+                m.loadNBTData(saved);
+                if (left != 1 || !item.getBoolean("freezingChip") || !plain || !m.supportsMachineModeSwitch())
+                    return "chip: " + left + " left, in the item " + item + ", saved " + saved;
+                m.machineMode = mode;
+            }
             m.construct(DimensionAirs.compressor, false); // with the lowest solenoids that work
             if (solenoids != MTEAirCompressor.MIN_TIER)
                 for (int dx = -3; dx <= 3; dx++) for (int dy = 3; dy <= 5; dy++) for (int dz = 1; dz <= 3; dz++)
@@ -179,10 +264,21 @@ public final class AirSelfTest {
             te.enableWorking();
             FluidStack got = null;
             for (int t = 0; t < 300 && got == null; t++) {
-                in.increaseStoredEnergyUnits(524_288, true);
+                in.increaseStoredEnergyUnits(4_194_304, true);
                 for (IGregTechTileEntity e : new IGregTechTileEntity[] { te, in, out, fix })
                     ((TileEntity) e).updateEntity();
                 got = ((MTEHatchOutput) out.getMetaTileEntity()).getFluid();
+                // separated gases need a hatch each, so with one hatch it waits; ask it what it would make
+                if (mode == 2 && m.mMachine && t > 200) {
+                    if (m.checkProcessing()
+                        .wasSuccessful()) return "six gases into one hatch";
+                    m.setVoidingMode(VoidingMode.VOID_ALL);
+                    long all = 0;
+                    if (m.checkProcessing()
+                        .wasSuccessful()) for (FluidStack f : m.mOutputFluids) all += f.amount;
+                    return Math.abs(all - 493_500) <= 6 && m.mOutputFluids.length == 6 && m.lEUt == -983_040 ? ""
+                        : "separated " + all + " L at " + m.lEUt;
+                }
             }
             // the hatch has no room for another batch now
             if (got != null && got.amount > ((MTEHatchOutput) out.getMetaTileEntity()).getCapacity() / 2

@@ -6,6 +6,7 @@ navigation:
   position: 51
 item_ids:
   - gregtech:gt.blockmachines:17426
+  - gtnhnihilo:freezing_chip
 ---
 
 # Large Air Compressor
@@ -28,3 +29,23 @@ Each tier above is 4x faster again. Solenoids below ZPM are too weak.
 ## Building it
 
 An Energy Hatch, an Output Hatch and a Maintenance Hatch go on any **Advanced Iridium Plated Machine Casing**. The Energy Hatch must be at least the solenoids' tier.
+
+## Freezing Upgrade Chip
+
+Right-click the controller with a <ItemLink id="gtnhnihilo:freezing_chip" />. The compressor then also freezes the air, or freezes and separates it. A button in its screen switches between them.
+
+| Makes | Power |
+| --- | --- |
+| Air | 1 A |
+| Frozen air | 4 A |
+| Separated gases | 8 A |
+
+These blocks have to be replaced:
+
+| Part | Block |
+| --- | --- |
+| Cylinders | 24 Neutronium Compressor Casings |
+| Cooler | 12 Fridge Casings |
+| Pipe | 10 Coolant Ducts |
+
+Separated gases need an Output Hatch each.

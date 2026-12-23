@@ -10,6 +10,7 @@ import java.util.Map;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.GTNHNihilo;
 import com.skyth.gtnhnihilo.recipe.SkyRecipeMaps;
 
@@ -191,6 +192,7 @@ public final class SkyVoid {
                 SkyRecipeMaps.notes(
                     added,
                     "The Void Excavator doubles its ores per energy hatch tier above.",
+                    Config.dimensionAirs ? "The dimension's air, piped in, makes it dig 2x as fast. Frozen, 4x." : null,
                     "Chance: each Raw Ore's share of what comes up.");
             }
             ores++;
@@ -215,7 +217,8 @@ public final class SkyVoid {
                         .ignoreCollision()
                         .addTo(VOID_FLUIDS),
                     "Never runs dry.",
-                    "Each energy hatch tier above " + GTValues.VN[req] + " doubles the fluid.");
+                    "Each energy hatch tier above " + GTValues.VN[req] + " doubles the fluid.",
+                    Config.dimensionAirs ? "The dimension's air, piped in, makes it 4x. Frozen, 16x." : null);
                 fluids++;
             }
         }

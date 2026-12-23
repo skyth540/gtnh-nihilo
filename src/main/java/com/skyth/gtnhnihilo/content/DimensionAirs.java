@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
@@ -18,8 +19,10 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.skyth.gtnhnihilo.GTNHNihilo;
 import com.skyth.gtnhnihilo.recipe.SkyRecipeMaps;
+import com.skyth.gtnhnihilo.voidmine.ItemFreezingChip;
 import com.skyth.gtnhnihilo.voidmine.MTEAirCompressor;
 
+import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
@@ -30,7 +33,9 @@ import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBackend;
 import gregtech.api.recipe.RecipeMapBuilder;
 import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTOreDictUnificator;
+import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTRecipeBuilder;
 import gregtech.api.util.GTRecipeConstants;
 import gregtech.api.util.recipe.Scanning;
@@ -94,11 +99,11 @@ public final class DimensionAirs {
         new Air("mars", "Mars", "WorldProviderMars", 0xD9A07A).of("carbondioxide", 953000).of("nitrogen", 27000).of("argon", 16000).of("oxygen", 1300).of("carbonmonoxide", 700),
         new Air("venus", "Venus", "WorldProviderVenus", 0xE0C070).of("carbondioxide", 965000).of("nitrogen", 34500).of("sulfurdioxide", 150).of("argon", 70).of("carbonmonoxide", 17).of("helium", 12).of("neon", 7),
         new Air("titan", "Titan", "WorldProviderTitan", 0xD8A040).of("nitrogen", 942000).of("methane", 56500).of("hydrogen", 1000).of("ethane", 10),
-        new Air("barnardac", "Barnarda C", "WorldProviderBarnardaC", 0x90B8E0).of("oxygen", 700000).of("water", 200000).of("argon", 100000),
+        new Air("barnardac", "Barnarda C", "WorldProviderBarnardaC", 0x90B8E0).of("oxygen", 790000).of("argon", 200000).of("unknowwater", 10000),
         new Air("barnardae", "Barnarda E", "WorldProviderBarnardaE", 0xA8A8B8).of("carbondioxide", 850000).of("nitrogen", 150000),
-        new Air("tcetie", "T Ceti E", "WorldProviderTCetiE", 0x80C0B8).of("carbondioxide", 600000).of("oxygen", 250000).of("helium", 100000).of("argon", 50000),
-        new Air("neper", "Neper", "NeperWorldProvider", 0xA0C8D8).of("nitrogen", 770000).of("oxygen", 210000).of("argon", 15000).of("helium", 5000),
-        new Air("maahes", "Maahes", "MaahesWorldProvider", 0xB0A890).of("carbondioxide", 700000).of("methane", 150000).of("hydrogen", 100000).of("argon", 50000),
+        new Air("tcetie", "T Ceti E", "WorldProviderTCetiE", 0x80C0B8).of("carbondioxide", 595000).of("oxygen", 250000).of("helium", 100000).of("argon", 50000).of("unknowwater", 5000),
+        new Air("neper", "Neper", "NeperWorldProvider", 0xA0C8D8).of("nitrogen", 770000).of("oxygen", 210000).of("argon", 14000).of("helium", 5000).of("krypton", 1000),
+        new Air("maahes", "Maahes", "MaahesWorldProvider", 0xB0A890).of("carbondioxide", 700000).of("methane", 150000).of("hydrogen", 100000).of("argon", 49500).of("xenon", 500),
         // no atmosphere: the traces of gas around them, or what the star blows past
         new Air("station", "Space Station", "WorldProviderOrbit|MothershipWorldProvider", 0xF0E0A0).thin().of("hydrogen", 950000).of("helium", 49000).of("neon", 900).of("helium-3", 100),
         new Air("moon", "Moon", "WorldProviderMoon", 0xC8C8D0).thin().of("argon", 400000).of("helium", 300000).of("neon", 250000).of("hydrogen", 49900).of("helium-3", 100),
@@ -124,8 +129,8 @@ public final class DimensionAirs {
         new Air("centauri", "Alpha Centauri Bb", "WorldProviderACentauri", 0xF0A060).thin().of("oxygen", 540000).of("liquid_sodium", 400000).of("helium", 60000),
         new Air("vegab", "Vega B", "WorldProviderVegaB", 0xA0C0F0).thin().of("hydrogen", 700000).of("helium", 280000).of("neon", 20000),
         new Air("barnardaf", "Barnarda F", "WorldProviderBarnardaF", 0xA8B0C8).thin().of("nitrogen", 550000).of("methane", 400000).of("carbonmonoxide", 50000),
-        new Air("anubis", "Anubis", "AnubisWorldProvider", 0xD0C0A0).thin().of("carbondioxide", 600000).of("argon", 300000).of("helium", 100000),
-        new Air("horus", "Horus", "HorusWorldProvider", 0xE09060).thin().of("oxygen", 500000).of("liquid_sodium", 300000).of("sulfurdioxide", 200000),
+        new Air("anubis", "Anubis", "AnubisWorldProvider", 0xD0C0A0).thin().of("carbondioxide", 600000).of("argon", 290000).of("helium", 100000).of("xenon", 10000),
+        new Air("horus", "Horus", "HorusWorldProvider", 0xE09060).thin().of("oxygen", 500000).of("liquid_sodium", 300000).of("sulfurdioxide", 190000).of("radon", 10000),
         new Air("seth", "Seth", "SethWorldProvider", 0xC0E0F0).thin().of("water", 800000).of("oxygen", 120000).of("hydrogen", 80000),
         new Air("mehen", "Mehen Belt", "MehenWorldProvider", 0xB0A0C0).thin().of("hydrogen", 800000).of("helium", 150000).of("neon", 40000).of("krypton", 10000),
     };
@@ -135,12 +140,15 @@ public final class DimensionAirs {
     public static final int DISTILLED = 100_000_000;
     /** GT's Air Intake Hatch, and what it takes in each second. */
     private static final int HATCH = 861;
+    /** GT's Endothermic Fridge, the Mega Vacuum Freezer of before. */
+    private static final int ENDOTHERMIC_FRIDGE = 15518;
     /** How much slower a trace of gas comes in: 1 L/s in the basic hatch. */
     private static final int THIN = 5000;
 
     /** The Large Air Compressor's MetaTileEntity ID: free in the pack, after the Void Excavator's. */
     public static final int ID_COMPRESSOR = 17426;
     public static ItemStack compressor;
+    public static ItemFreezingChip chip;
 
     /** NEI: which air an Air Intake Hatch takes in where. */
     public static RecipeMap<RecipeMapBackend> INTAKE;
@@ -172,6 +180,8 @@ public final class DimensionAirs {
             ID_COMPRESSOR,
             "multimachine.gtnhnihilo.aircompressor",
             "Large Air Compressor").getStackForm(1L);
+        chip = new ItemFreezingChip();
+        GameRegistry.registerItem(chip, "freezing_chip");
     }
 
     private static Fluid fluid(Air a, String name) {
@@ -211,6 +221,51 @@ public final class DimensionAirs {
         if (own != null) return own;
         int dim = w.provider.dimensionId;
         return FluidRegistry.getFluid(dim == -1 ? "netherair" : dim == DimensionEverglades.DIMID ? "toxicair" : "air");
+    }
+
+    // ---- freezing and separating, by the recipes in the Vacuum Freezer and the Distillation Tower ----
+
+    private static final Map<Fluid, GTRecipe> FREEZING = new HashMap<>(), DISTILLING = new HashMap<>();
+
+    /** The recipe in {@code map} that takes only this fluid and makes a fluid; null if there is none. */
+    private static GTRecipe alone(RecipeMap<?> map, Map<Fluid, GTRecipe> known, Fluid in) {
+        if (known.containsKey(in)) return known.get(in);
+        GTRecipe found = null;
+        for (GTRecipe r : map.getAllRecipes()) if (r.mFluidInputs.length == 1 && r.mFluidInputs[0].getFluid() == in
+            && r.mInputs.length == 0
+            && r.mFluidOutputs.length > 0) {
+                found = r;
+                break;
+            }
+        known.put(in, found);
+        return found;
+    }
+
+    /** What this air freezes into, or null: the Everglades' Toxic Air doesn't freeze. */
+    public static Fluid frozen(Fluid gas) {
+        GTRecipe r = alone(RecipeMaps.vacuumFreezerRecipes, FREEZING, gas);
+        return r == null ? null : r.mFluidOutputs[0].getFluid();
+    }
+
+    /** {@code litres} of this air frozen, and distilled too if {@code apart}; null if it doesn't freeze. */
+    public static FluidStack[] freeze(Fluid gas, long litres, boolean apart, Random random) {
+        GTRecipe f = alone(RecipeMaps.vacuumFreezerRecipes, FREEZING, gas);
+        if (f == null) return null;
+        double liquid = (double) litres * f.mFluidOutputs[0].amount / f.mFluidInputs[0].amount;
+        if (!apart) return new FluidStack[] { new FluidStack(f.mFluidOutputs[0].getFluid(), clamp(liquid)) };
+        GTRecipe d = alone(RecipeMaps.distillationTowerRecipes, DISTILLING, f.mFluidOutputs[0].getFluid());
+        if (d == null) return null;
+        List<FluidStack> out = new ArrayList<>();
+        for (FluidStack part : d.mFluidOutputs) {
+            // part of a litre comes out as a whole one now and then, so the rare gases of a thin place aren't lost
+            int n = clamp(liquid * part.amount / d.mFluidInputs[0].amount + random.nextDouble());
+            if (n > 0) out.add(new FluidStack(part.getFluid(), n));
+        }
+        return out.toArray(new FluidStack[0]);
+    }
+
+    private static int clamp(double litres) {
+        return (int) Math.min(Integer.MAX_VALUE, litres);
     }
 
     static Air of(WorldProvider p) {
@@ -280,6 +335,13 @@ public final class DimensionAirs {
             .duration(120 * 20)
             .eut(TierEU.RECIPE_ZPM)
             .addTo(GTRecipeConstants.AssemblyLine);
+        // GT's Maceration Upgrade Chip: four of the machine it stands in for, plates in the corners, a circuit between
+        GTModHandler.addCraftingRecipe(
+            new ItemStack(chip),
+            GTModHandler.RecipeBits.BITSD,
+            new Object[] { "PFP", "FCF", "PFP", 'P', OrePrefixes.plate.get(Materials.Infinity), 'F',
+                new ItemStack(GregTechAPI.sBlockMachines, 1, ENDOTHERMIC_FRIDGE), 'C',
+                OrePrefixes.circuit.get(Materials.UHV) });
         GTNHNihilo.LOG.info("Dimension airs: {}", AIRS.length);
     }
 
