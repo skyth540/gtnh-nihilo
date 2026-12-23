@@ -37,8 +37,8 @@ Right-click the controller with a <ItemLink id="gtnhnihilo:freezing_chip" />. Th
 | Makes | Power |
 | --- | --- |
 | Air | 1 A |
-| Frozen air | 4 A |
-| Separated gases | 8 A |
+| Frozen air | 8 A |
+| Separated gases | 16 A |
 
 These blocks have to be replaced:
 
@@ -48,4 +48,4 @@ These blocks have to be replaced:
 | Cooler | 12 Fridge Casings |
 | Pipe | 10 Coolant Ducts |
 
-Separated gases need an Output Hatch each.
+Separated gases need an Output Hatch each, or one Output Hatch (ME) for all of them.

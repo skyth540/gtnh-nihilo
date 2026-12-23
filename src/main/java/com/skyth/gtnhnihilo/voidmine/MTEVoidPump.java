@@ -204,7 +204,8 @@ public class MTEVoidPump extends MTEEnhancedMultiBlockBase<MTEVoidPump>
         if (c < 1 || c > fluids.size()) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.void_circuit");
         GTUOFluid f = fluids.get(c - 1);
         int over = Math.min(hatch - req, 10);
-        FluidStack air = AirDrive.find(this, AirDrive.litres(hatch), AirDrive.litres(hatch));
+        FluidStack air = hatch < AirDrive.MIN_TIER ? null
+            : AirDrive.find(this, AirDrive.litres(hatch), AirDrive.litres(hatch));
         long amount = ((long) VoidTables.pumpAmount(f) << over)
             * AirDrive.times(this, air, AirDrive.PUMP_GAS, AirDrive.PUMP_LIQUID);
         FluidStack out = new FluidStack(f.getFluid(), (int) Math.min(Integer.MAX_VALUE, amount));

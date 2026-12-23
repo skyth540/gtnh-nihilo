@@ -80,7 +80,7 @@ public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompr
     /** What an upgraded one makes of the air. */
     public static final int GAS = 0, LIQUID = 1, APART = 2;
     /** Amps of the solenoids' tier each of those takes. */
-    private static final int[] AMPS = { 1, 4, 8 };
+    private static final int[] AMPS = { 1, 8, 16 };
 
     private static final String MAIN = "main", UPGRADED = "upgraded", CHIP = "freezingChip";
     // spotless:off

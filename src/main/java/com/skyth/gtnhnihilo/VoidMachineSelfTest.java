@@ -141,12 +141,26 @@ final class VoidMachineSelfTest {
         tank.mFluid = null;
         check("Void Pump waits while its output hatch is full", idle.isEmpty(), idle);
 
-        IGregTechTileEntity ph = placeMachine(w, p, ItemList.Hatch_Input_MV.get(1L), x + 4, y, z);
-        String lifted = onAir(pump, pc, ph, 1_250, 1_250, () -> {
+        IGregTechTileEntity ph = placeMachine(w, p, ItemList.Hatch_Input_IV.get(1L), x + 4, y, z);
+        IntSupplier litres = () -> {
             int n = 0;
             for (FluidStack f : pump.mOutputFluids) n += f.amount;
             return n;
-        }, 4, 16);
+        };
+        pump.checkStructure(true, pc);
+        MTEHatchInput held = (MTEHatchInput) ph.getMetaTileEntity();
+        held.mFluid = FluidRegistry.getFluidStack("liquidair", 50_000);
+        boolean ran = pump.checkProcessing()
+            .wasSuccessful();
+        check(
+            "Void Pump leaves air alone below IV",
+            ran && litres.getAsInt() == 180 && held.mFluid != null && held.mFluid.amount == 50_000,
+            ran + " " + litres.getAsInt() + " L, " + (held.mFluid == null ? 0 : held.mFluid.amount) + " L of air left");
+        w.setBlockToAir(x + 5, y + 1, z);
+        placeMachine(w, p, ItemList.Hatch_Energy_IV.get(1L), x + 5, y + 1, z);
+        w.setBlockToAir(x + 5, y - 1, z);
+        placeMachine(w, p, ItemList.Hatch_Output_IV.get(1L), x + 5, y - 1, z);
+        String lifted = onAir(pump, pc, ph, 10_000, 10_000, litres, 4, 16);
         check("Void Pump brings up 4x on the dimension's air, 16x on it frozen", lifted.isEmpty(), lifted);
 
         // Void Excavator: robust tungstensteel cube, IV energy above, output bus below, maintenance beside

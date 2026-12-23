@@ -64,7 +64,7 @@ A Large Rocket Engine can't run on these. Pipe plain air into its Air Intake Hat
 
 ## Processing
 
-These airs work like plain air: centrifuge them, or freeze them into a liquid and centrifuge or distill that.
+These airs work like plain air: centrifuge them, or freeze them into a liquid and centrifuge or distill that. Airs with a lot of hydrogen or methane take more power, always more than burning the gases gives back.
 
 ## Driving void machines
 
@@ -75,6 +75,6 @@ A [Void Pump](../void_mining/void_pump.md) or [Void Excavator](../void_mining/vo
 | Void Pump | 4x | 16x |
 | Void Excavator | 2x | 4x |
 
-Both take 10,000 L/s with an IV energy hatch, twice as much for each tier above. The Everglades' Toxic Air can't be frozen.
+Both need an IV energy hatch or better for this and take 10,000 L/s at IV, twice as much for each tier above. The Everglades' Toxic Air can't be frozen.
 
 &[Air by dimension in NEI](nei:handler?handlerId=gtnhnihilo.recipe.airintake)

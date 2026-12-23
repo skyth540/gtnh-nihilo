@@ -79,6 +79,10 @@ public final class DimensionAirs {
             return this;
         }
 
+        boolean thinned() {
+            return thin;
+        }
+
         /** What {@code total} litres hold, rounded down to {@code step}; what comes to nothing is left out. */
         private FluidStack[] split(long total, int step, int most) {
             List<FluidStack> l = new ArrayList<>();
@@ -103,7 +107,7 @@ public final class DimensionAirs {
         new Air("barnardae", "Barnarda E", "WorldProviderBarnardaE", 0xA8A8B8).of("carbondioxide", 850000).of("nitrogen", 150000),
         new Air("tcetie", "T Ceti E", "WorldProviderTCetiE", 0x80C0B8).of("carbondioxide", 595000).of("oxygen", 250000).of("helium", 100000).of("argon", 50000).of("unknowwater", 5000),
         new Air("neper", "Neper", "NeperWorldProvider", 0xA0C8D8).of("nitrogen", 770000).of("oxygen", 210000).of("argon", 14000).of("helium", 5000).of("krypton", 1000),
-        new Air("maahes", "Maahes", "MaahesWorldProvider", 0xB0A890).of("carbondioxide", 700000).of("methane", 150000).of("hydrogen", 100000).of("argon", 49500).of("xenon", 500),
+        new Air("maahes", "Maahes", "MaahesWorldProvider", 0xB0A890).of("carbondioxide", 850000).of("methane", 50000).of("hydrogen", 50000).of("argon", 49500).of("xenon", 500),
         // no atmosphere: the traces of gas around them, or what the star blows past
         new Air("station", "Space Station", "WorldProviderOrbit|MothershipWorldProvider", 0xF0E0A0).thin().of("hydrogen", 950000).of("helium", 49000).of("neon", 900).of("helium-3", 100),
         new Air("moon", "Moon", "WorldProviderMoon", 0xC8C8D0).thin().of("argon", 400000).of("helium", 300000).of("neon", 250000).of("hydrogen", 49900).of("helium-3", 100),
@@ -301,7 +305,7 @@ public final class DimensionAirs {
                 .fluidInputs(new FluidStack(a.gas, 2000))
                 .fluidOutputs(new FluidStack(a.liquid, 1000))
                 .duration(28)
-                .eut(TierEU.RECIPE_HV)
+                .eut(power(TierEU.RECIPE_HV, 28, burns(a.split(DISTILLED, 1, 11)) / (DISTILLED / 1000)))
                 .addTo(RecipeMaps.vacuumFreezerRecipes);
             GTValues.RA.stdBuilder()
                 .fluidInputs(new FluidStack(a.liquid, 53000))
@@ -351,12 +355,13 @@ public final class DimensionAirs {
      */
     private static void single(Air a) {
         FluidStack[] out = a.split(5000, 100, 2);
+        int cells = out.length < 2 ? 0 : Math.round(out[1].amount / 1000f);
+        long burns = burns(out[0]) + (cells == 0 ? 0 : burns(new FluidStack(out[1].getFluid(), cells * 1000)));
         GTRecipeBuilder b = GTValues.RA.stdBuilder()
             .fluidInputs(new FluidStack(a.gas, 10000))
             .fluidOutputs(out[0])
             .duration(1600)
-            .eut(7);
-        int cells = out.length < 2 ? 0 : Math.round(out[1].amount / 1000f);
+            .eut(power(7, 1600, burns));
         ItemStack full = cells == 0 ? null
             : FluidContainerRegistry
                 .fillFluidContainer(new FluidStack(out[1].getFluid(), 1000), ItemList.Cell_Empty.get(1));
@@ -366,6 +371,25 @@ public final class DimensionAirs {
                 .itemOutputs(full);
         }
         b.addTo(RecipeMaps.centrifugeRecipes);
+    }
+
+    /** What a gas turbine makes of these at 100%, in EU. GT fills its fuel list later, from the same numbers. */
+    private static long burns(FluidStack... fluids) {
+        long eu = 0;
+        for (FluidStack f : fluids) for (Materials m : Materials.values())
+            if (m.mFuelPower > 0 && m.mFuelType == 1 && (m.mGas == f.getFluid() || m.mFluid == f.getFluid())) {
+                eu += (long) m.mFuelPower * f.amount;
+                break;
+            }
+        return eu;
+    }
+
+    /**
+     * EU/t for a recipe whose gases burn for that much: GT's number for air, or more so that it takes 1.5 times what
+     * they give back, as GT's Electrolyzer does with water. Hydrogen and methane out of the void aren't free power.
+     */
+    private static long power(long gt, int ticks, long burns) {
+        return Math.max(gt, (burns * 3 / 2 + ticks - 1) / ticks);
     }
 
     private static void page(String where, Fluid air, int slower) {

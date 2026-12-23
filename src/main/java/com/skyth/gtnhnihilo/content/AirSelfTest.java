@@ -23,6 +23,7 @@ import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.voidmine.MTEAirCompressor;
 
 import gregtech.api.GregTechAPI;
+import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.VoidingMode;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -84,6 +85,9 @@ public final class AirSelfTest {
                 && station("de.katzenpapst.amunra.mothership.MothershipWorldProvider"),
             "");
         c.check("a trace of gas comes in at 1, 8 and 400,000 L/s", thin(x, y, z), "");
+        String free = freePower();
+        c.check("burning an air's gases never pays for separating them", free.isEmpty(), free);
+        c.check("GT's gas turbine fuels are known", burns(FluidRegistry.getFluidStack("methane", 1000)) == 104_000, "");
         compressor(x, y, z, c);
         Fluid goo = FluidRegistry.getFluid("endergoo");
         long got = 0;
@@ -163,6 +167,46 @@ public final class AirSelfTest {
             "" + off);
     }
 
+    /** EU a gas turbine makes of these at 100%, by GT's finished fuel list. */
+    private static long burns(FluidStack... fluids) {
+        long eu = 0;
+        for (FluidStack f : fluids) {
+            GTRecipe fuel = RecipeMaps.gasTurbineFuels.getBackend()
+                .findFuel(f.getFluid());
+            if (fuel != null) eu += (long) fuel.mSpecialValue * f.amount;
+        }
+        return eu;
+    }
+
+    /** Burning what an air holds must not pay for taking it apart, whichever way. Empty if so. */
+    private static String freePower() {
+        StringBuilder bad = new StringBuilder();
+        for (DimensionAirs.Air a : DimensionAirs.AIRS) {
+            double frozen = 0;
+            for (GTRecipe r : RecipeMaps.vacuumFreezerRecipes.getAllRecipes())
+                if (takes(r, a.gas)) frozen = (double) r.mEUt * r.mDuration / r.mFluidOutputs[0].amount;
+            // the compressor freezes 2 L of gas to 1 L; a full atmosphere is its cheapest
+            double chip = GTValues.VP[7] * 8 * 20d / MTEAirCompressor.litres(7, a.thinned()) * 2;
+            for (RecipeMap<?> map : new RecipeMap<?>[] { RecipeMaps.centrifugeRecipes,
+                RecipeMaps.centrifugeNonCellRecipes, RecipeMaps.distillationTowerRecipes })
+                for (GTRecipe r : map.getAllRecipes()) {
+                    boolean gas = takes(r, a.gas);
+                    if (!gas && !takes(r, a.liquid)) continue;
+                    long burns = burns(r.mFluidOutputs);
+                    for (ItemStack i : r.mOutputs) if (i != null) {
+                        FluidStack f = GTUtility.getFluidForFilledItem(i, true);
+                        if (f != null) burns += burns(f) * i.stackSize;
+                    }
+                    double eu = (double) r.mEUt * r.mDuration;
+                    if (!gas) eu += Math.min(frozen, chip) * r.mFluidInputs[0].amount;
+                    if (burns * 1.49 > eu) bad.append(a.key)
+                        .append(gas ? " gas " : " liquid ")
+                        .append(String.format("%.2f ", burns / eu));
+                }
+        }
+        return bad.toString();
+    }
+
     /** With the Freezing Upgrade Chip: what it makes, what it takes, and that the chip isn't lost. */
     private static void upgraded(int x, int y, int z, Check c) {
         Fluid end = DimensionAirs.AIRS[0].gas, liquid = DimensionAirs.AIRS[0].liquid;
@@ -209,7 +253,7 @@ public final class AirSelfTest {
                 y,
                 z,
                 7,
-                ItemList.Hatch_Energy_UV,
+                mode == 2 ? ItemList.Hatch_Energy_UHV : ItemList.Hatch_Energy_UV,
                 mode == 0 ? end : liquid,
                 mode == 0 ? 1_000_000 : 500_000,
                 mode);
@@ -217,6 +261,8 @@ public final class AirSelfTest {
         }
         String low = runCompressor(1, x, y, z, 7, ItemList.Hatch_Energy_ZPM, null, 0, 1);
         c.check("upgraded Large Air Compressor: a ZPM energy hatch can't freeze", low.isEmpty(), low);
+        String two = runCompressor(1, x, y, z, 7, ItemList.Hatch_Energy_UV, null, 0, 2);
+        c.check("upgraded Large Air Compressor: one UV energy hatch can't separate", two.isEmpty(), two);
     }
 
     /** Builds one, runs a cycle, takes it down. Empty if it made {@code litres} of {@code want}, else what happened. */
@@ -269,14 +315,19 @@ public final class AirSelfTest {
                     ((TileEntity) e).updateEntity();
                 got = ((MTEHatchOutput) out.getMetaTileEntity()).getFluid();
                 // separated gases need a hatch each, so with one hatch it waits; ask it what it would make
-                if (mode == 2 && m.mMachine && t > 200) {
+                if (mode == 2 && want != null && m.mMachine && t > 200) {
                     if (m.checkProcessing()
                         .wasSuccessful()) return "six gases into one hatch";
+                    w.setBlockToAir(x - 1, y, z);
+                    place(w, ItemList.Hatch_Output_ME.get(1), x - 1, y, z);
+                    m.checkStructure(true, te);
+                    if (!m.mMachine || !m.checkProcessing()
+                        .wasSuccessful()) return "not into an ME hatch";
                     m.setVoidingMode(VoidingMode.VOID_ALL);
                     long all = 0;
                     if (m.checkProcessing()
                         .wasSuccessful()) for (FluidStack f : m.mOutputFluids) all += f.amount;
-                    return Math.abs(all - 493_500) <= 6 && m.mOutputFluids.length == 6 && m.lEUt == -983_040 ? ""
+                    return Math.abs(all - 493_500) <= 6 && m.mOutputFluids.length == 6 && m.lEUt == -1_966_080 ? ""
                         : "separated " + all + " L at " + m.lEUt;
                 }
             }

@@ -19,14 +19,16 @@ final class AirDrive {
     static final int PUMP_GAS = 4, PUMP_LIQUID = 16;
     /** How much faster the excavator digs, below what GT's Void Miner makes of a noble gas. */
     static final int DIG_GAS = 2, DIG_LIQUID = 4;
+    /** The weakest energy hatch that can use air: IV, where GT's own biggest drilling rig starts. */
+    static final int MIN_TIER = 5;
     /** Litres a second on an IV energy hatch. Each tier above works twice as fast and takes twice as much. */
     static final int LITRES = 10_000;
 
     private AirDrive() {}
 
-    /** Litres the pump takes a second on an energy hatch of this tier. */
+    /** Litres the pump takes a second on an energy hatch of this tier, IV or above. */
     static int litres(int tier) {
-        return tier >= 5 ? LITRES << Math.min(tier - 5, 10) : LITRES >> (5 - tier);
+        return LITRES << Math.min(tier - MIN_TIER, 10);
     }
 
     /** The air in the machine's input hatches it can run a cycle on, frozen before gas; null if there isn't enough. */
