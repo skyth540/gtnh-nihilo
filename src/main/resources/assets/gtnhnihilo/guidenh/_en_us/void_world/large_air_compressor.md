@@ -10,11 +10,11 @@ item_ids:
 
 # Large Air Compressor
 
-<GameScene zoom="3" interactive={true} width="240" height="240" align="right" wrap="square">
+Takes in the [air](dimension_air.md) of the dimension it stands in. Its solenoids set the speed, and it uses 1 A of their tier.
+
+<GameScene zoom="1.3" interactive={true} width="260" height="210">
   <ImportStructureLib controller="gregtech:gt.blockmachines:17426" />
 </GameScene>
-
-Takes in the [air](dimension_air.md) of the dimension it stands in. Its solenoids set the speed, and it uses 1 A of their tier.
 
 | Solenoids | Air | Without an atmosphere |
 | --- | --- | --- |

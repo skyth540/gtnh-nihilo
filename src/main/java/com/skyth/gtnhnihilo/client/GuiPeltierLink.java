@@ -216,10 +216,13 @@ public class GuiPeltierLink extends GuiScreen {
 
     private String status() {
         if (data.current.isEmpty()) return tr("status_none");
-        String line = StatCollector.translateToLocalFormatted("gtnhnihilo.peltier.gui.status_on", data.current);
-        return line + " - "
-            + StatCollector.translateToLocal(
-                "gtnhnihilo.peltier.short." + PeltierLink.State.values()[data.state].name()
-                    .toLowerCase(Locale.ROOT));
+        String state = StatCollector.translateToLocal(
+            "gtnhnihilo.peltier.short." + PeltierLink.State.values()[data.state].name()
+                .toLowerCase(Locale.ROOT));
+        String line = StatCollector.translateToLocalFormatted("gtnhnihilo.peltier.gui.status_on", data.current) + " - "
+            + state;
+        // the list marks the link too, so with a long name the state alone will do
+        return fontRendererObj.getStringWidth(line) <= W - 16 ? line
+            : Character.toUpperCase(state.charAt(0)) + state.substring(1);
     }
 }
