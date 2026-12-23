@@ -14,7 +14,10 @@ import com.skyth.gtnhnihilo.content.SkyContent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/** Used on a Large Air Compressor's controller, like GT's Maceration Upgrade Chip: see {@link MTEAirCompressor}. */
+/**
+ * Used on an Atmospheric Processing Plant's controller, like GT's Maceration Upgrade Chip: see
+ * {@link MTEAtmosphericPlant}.
+ */
 public class ItemFreezingChip extends Item {
 
     public ItemFreezingChip() {

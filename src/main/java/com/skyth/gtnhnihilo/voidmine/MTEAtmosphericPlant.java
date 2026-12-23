@@ -6,6 +6,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElement
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static gregtech.api.enums.HatchElement.Energy;
 import static gregtech.api.enums.HatchElement.Maintenance;
+import static gregtech.api.enums.HatchElement.OutputBus;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 import static gregtech.api.util.GTStructureUtility.ofSolenoidCoil;
@@ -53,20 +54,20 @@ import gregtech.common.misc.GTStructureChannels;
 import gtPlusPlus.core.block.ModBlocks;
 
 /**
- * Large Air Compressor: takes in the air of the dimension it stands in ({@link DimensionAirs}). It fills the gap
- * between GT's ZPM and UHV Air Intake Hatches. A motor (solenoid windings between MagTech plates) turns a shaft with a
- * flywheel of osmiridium, the heaviest casing metal. The crankcase is Tension Resistant: two pistons pull at it. They
- * draw air through the intakes on their heads. Squeezed air gets hot: Volcanus cylinders vent the heat, with a
- * cryogenic
- * cooler between them. A compression pipe leads down into an iridium tank, which no planet's air corrodes.
+ * Atmospheric Processing Plant: takes in the air of the dimension it stands in ({@link DimensionAirs}). It fills the
+ * gap between GT's ZPM and UHV Air Intake Hatches. A motor (solenoid windings between MagTech plates) turns a shaft
+ * with a flywheel of osmiridium, the heaviest casing metal. The crankcase is Tension Resistant: two pistons pull at it.
+ * They draw air through the intakes on their heads. Squeezed air gets hot: Volcanus cylinders vent the heat, with a
+ * cryogenic cooler between them. A compression pipe leads down into an iridium tank, which no planet's air corrodes.
+ * Where there is no air, the dust of the ground comes in too ({@link com.skyth.gtnhnihilo.content.ItemTinyDust}).
  * <p>
  * The solenoids' tier sets the speed: {@link #LITRES} a second at ZPM, 4x per tier above, for one amp of that tier.
  * <p>
  * The {@link ItemFreezingChip} upgrades it, as GT's Maceration Upgrade Chip does the Industrial Maceration Stack: with
  * Fridge Casings for the cooler, Neutronium Compressor Casings for the cylinders and Coolant Ducts for the pipe it also
- * freezes the air, or freezes and distills it. One ZPM compressor's air takes 2,800 Vacuum Freezer recipes at once.
+ * freezes the air, or freezes and distills it. One ZPM plant's air takes 2,800 Vacuum Freezer recipes at once.
  */
-public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompressor>
+public class MTEAtmosphericPlant extends MTEExtendedPowerMultiBlockBase<MTEAtmosphericPlant>
     implements ISurvivalConstructable, INEIPreviewModifier, ICasingTextureProvider {
 
     public static final int MIN_TIER = 7; // ZPM
@@ -75,6 +76,8 @@ public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompr
     public static final int LITRES = 4_000_000;
     /** How much slower a trace of gas comes in. */
     public static final int THIN = 100;
+    /** Without an atmosphere, a tiny pile of dust comes in with every so many litres: one a second at ZPM. */
+    public static final int DUST_LITRES = 40_000;
     private static final int X = 5, Y = 8, Z = 1;
 
     /** What an upgraded one makes of the air. */
@@ -103,18 +106,20 @@ public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompr
     private int casings;
     private Byte coils;
     private boolean upgraded;
+    /** Taken in since the last pile of dust. */
+    private long sinceDust;
 
-    public MTEAirCompressor(int id, String name, String nameRegional) {
+    public MTEAtmosphericPlant(int id, String name, String nameRegional) {
         super(id, name, nameRegional);
     }
 
-    public MTEAirCompressor(String name) {
+    public MTEAtmosphericPlant(String name) {
         super(name);
     }
 
     @Override
     public IMetaTileEntity newMetaEntity(IGregTechTileEntity tileEntity) {
-        return new MTEAirCompressor(mName);
+        return new MTEAtmosphericPlant(mName);
     }
 
     // ---- structure ----
@@ -147,16 +152,16 @@ public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompr
         return upgraded ? UPGRADED : MAIN;
     }
 
-    private static IStructureDefinition<MTEAirCompressor> definition;
+    private static IStructureDefinition<MTEAtmosphericPlant> definition;
 
     @Override
-    public IStructureDefinition<MTEAirCompressor> getStructureDefinition() {
-        if (definition == null) definition = StructureDefinition.<MTEAirCompressor>builder()
+    public IStructureDefinition<MTEAtmosphericPlant> getStructureDefinition() {
+        if (definition == null) definition = StructureDefinition.<MTEAtmosphericPlant>builder()
             .addShape(MAIN, transpose(SHAPE))
             .addShape(UPGRADED, transpose(upgradedShape()))
             .addElement(
                 'C',
-                buildHatchAdder(MTEAirCompressor.class).atLeast(Energy, OutputHatch, Maintenance)
+                buildHatchAdder(MTEAtmosphericPlant.class).atLeast(Energy, OutputHatch, OutputBus, Maintenance)
                     .casingIndex(casingIndex())
                     .hint(1)
                     .buildAndChain(onElementPass(m -> m.casings++, ofBlock(GregTechAPI.sBlockCasings8, 7))))
@@ -171,7 +176,7 @@ public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompr
             .addElement('N', ofBlock(GregTechAPI.sBlockCasings10, 6)) // Neutronium Compressor
             .addElement('F', ofBlock(GregTechAPI.sBlockCasings14, 4)) // Fridge
             .addElement('D', ofBlock(GregTechAPI.sBlockCasings10, 9)) // Coolant Duct
-            .addElement('S', GTStructureChannels.SOLENOID.use(ofSolenoidCoil(MTEAirCompressor::coils, m -> m.coils)))
+            .addElement('S', GTStructureChannels.SOLENOID.use(ofSolenoidCoil(MTEAtmosphericPlant::coils, m -> m.coils)))
             .addElement('-', isAir())
             .build();
         return definition;
@@ -270,7 +275,7 @@ public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompr
             .getBoolean(CHIP))
             tooltip.add(
                 1,
-                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.upgraded"));
+                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtnhnihilo.mbtt.atmospheric_plant.upgraded"));
     }
 
     @Override
@@ -285,7 +290,7 @@ public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompr
 
     @Override
     public String getMachineModeKey() {
-        return "gtnhnihilo.air_compressor.mode." + machineMode;
+        return "gtnhnihilo.atmospheric_plant.mode." + machineMode;
     }
 
     @Override
@@ -301,20 +306,26 @@ public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompr
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
         String g = EnumChatFormatting.GRAY.toString(),
             any = StatCollector.translateToLocal("gtnhnihilo.mbtt.any_casing");
-        tt.addMachineType(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.type"))
-            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.info"))
+        tt.addMachineType(StatCollector.translateToLocal("gtnhnihilo.mbtt.atmospheric_plant.type"))
+            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.atmospheric_plant.info"))
             .addInfo(
                 StatCollector.translateToLocalFormatted(
-                    "gtnhnihilo.mbtt.air_compressor.rate",
+                    "gtnhnihilo.mbtt.atmospheric_plant.rate",
                     EnumChatFormatting.GREEN + String.format("%,d", LITRES) + g))
-            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.power"))
-            .addInfo(StatCollector.translateToLocalFormatted("gtnhnihilo.mbtt.air_compressor.thin", THIN))
-            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.chip"))
+            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.atmospheric_plant.power"))
+            .addInfo(StatCollector.translateToLocalFormatted("gtnhnihilo.mbtt.atmospheric_plant.thin", THIN))
             .addInfo(
-                StatCollector
-                    .translateToLocalFormatted("gtnhnihilo.mbtt.air_compressor.chip_power", AMPS[LIQUID], AMPS[APART]))
+                StatCollector.translateToLocalFormatted(
+                    "gtnhnihilo.mbtt.atmospheric_plant.dust",
+                    String.format("%,d", DUST_LITRES)))
+            .addInfo(StatCollector.translateToLocal("gtnhnihilo.mbtt.atmospheric_plant.chip"))
+            .addInfo(
+                StatCollector.translateToLocalFormatted(
+                    "gtnhnihilo.mbtt.atmospheric_plant.chip_power",
+                    AMPS[LIQUID],
+                    AMPS[APART]))
             .beginStructureBlock(12, 11, 7, true)
-            .addController(StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.controller"))
+            .addController(StatCollector.translateToLocal("gtnhnihilo.mbtt.atmospheric_plant.controller"))
             .addCasingInfoMin(StatCollector.translateToLocal("gt.blockcasings8.7.name"), MIN_CASINGS, false)
             .addCasingInfoExactly(StatCollector.translateToLocal("gtplusplus.blockcasings.3.11.name"), 24, false)
             .addCasingInfoExactly(StatCollector.translateToLocal("gtplusplus.blockcasings.3.10.name"), 12, false)
@@ -327,7 +338,7 @@ public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompr
             .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings10.5.name"), 10, false)
             .addStructureInfo("")
             .addStructureInfo(
-                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtnhnihilo.mbtt.air_compressor.upgraded"))
+                EnumChatFormatting.AQUA + StatCollector.translateToLocal("gtnhnihilo.mbtt.atmospheric_plant.upgraded"))
             .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings10.6.name"), 24, false)
             .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings14.4.name"), 12, false)
             .addCasingInfoExactly(StatCollector.translateToLocal("gt.blockcasings10.9.name"), 10, false)
@@ -335,6 +346,7 @@ public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompr
             .addEnergyHatch(any, 1)
             .addMaintenanceHatch(any, 1)
             .addOutputHatch(any, 1)
+            .addOutputBus(StatCollector.translateToLocal("gtnhnihilo.mbtt.atmospheric_plant.bus"), 1)
             .addSubChannelUsage(GTStructureChannels.SOLENOID)
             .toolTipFinisher();
         return tt;
@@ -378,7 +390,18 @@ public class MTEAirCompressor extends MTEExtendedPowerMultiBlockBase<MTEAirCompr
             : DimensionAirs.freeze(air, litres, mode == APART, w.rand);
         if (out == null) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.wont_freeze");
         if (!canOutputAll(out)) return CheckRecipeResultRegistry.FLUID_OUTPUT_FULL;
-        mOutputItems = null;
+        ItemStack dust = DimensionAirs.dust(w);
+        long since = sinceDust + litres;
+        if (dust != null) {
+            // even before there is a whole pile, so that it doesn't start and then stop
+            if (protectsExcessItem() && getOutputBusses().isEmpty())
+                return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.dust_bus");
+            dust.stackSize = (int) (since / DUST_LITRES);
+        }
+        ItemStack[] piles = dust == null || dust.stackSize == 0 ? null : new ItemStack[] { dust };
+        if (piles != null && !canOutputAll(piles)) return CheckRecipeResultRegistry.ITEM_OUTPUT_FULL;
+        sinceDust = since % DUST_LITRES;
+        mOutputItems = piles;
         mOutputFluids = out;
         mMaxProgresstime = ticks(tier);
         lEUt = -eut;

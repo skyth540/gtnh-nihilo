@@ -108,6 +108,7 @@ public class NEIGTNHNihiloConfig implements IConfigureNEI {
             item(SkyContent.dust),
             item(SkyContent.rubble));
         group("meshes", SkyContent.mesh);
+        group("tiny_dusts", (Item) Item.itemRegistry.getObject("gtnhnihilo:tiny_dust"));
         group("catalysts", SkyLiving.biomeCatalyst);
         group("beacons", (Item) Item.itemRegistry.getObject("gtnhnihilo:dungeon_beacon"));
     }

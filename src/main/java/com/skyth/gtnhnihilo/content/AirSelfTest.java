@@ -4,8 +4,11 @@ import java.util.Random;
 import java.util.function.Function;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
@@ -20,7 +23,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.mojang.authlib.GameProfile;
 import com.skyth.gtnhnihilo.Check;
-import com.skyth.gtnhnihilo.voidmine.MTEAirCompressor;
+import com.skyth.gtnhnihilo.voidmine.MTEAtmosphericPlant;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
@@ -30,6 +33,7 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.recipe.check.SimpleCheckRecipeResult;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchAirIntake;
@@ -88,7 +92,33 @@ public final class AirSelfTest {
         String free = freePower();
         c.check("burning an air's gases never pays for separating them", free.isEmpty(), free);
         c.check("GT's gas turbine fuels are known", burns(FluidRegistry.getFluidStack("methane", 1000)) == 104_000, "");
-        compressor(x, y, z, c);
+        plant(x, y, z, c);
+        StringBuilder dust = new StringBuilder();
+        int piles = 0;
+        for (DimensionAirs.Air a : DimensionAirs.AIRS) {
+            ItemStack s = ItemTinyDust.of(a.key);
+            if (s == null) continue;
+            piles++;
+            if (!a.thinned()) dust.append(a.key)
+                .append(" has air ");
+            if (s.getItem() != ItemTinyDust.item) continue;
+            InventoryCrafting grid = new InventoryCrafting(new Container() {
+
+                @Override
+                public boolean canInteractWith(EntityPlayer p) {
+                    return true;
+                }
+            }, 3, 3);
+            for (int i = 0; i < 9; i++) grid.setInventorySlotContents(i, s.copy());
+            ItemStack made = CraftingManager.getInstance()
+                .findMatchingRecipe(grid, MinecraftServer.getServer().worldServers[0]);
+            if (made == null || !made.isItemEqual(ItemTinyDust.dust(s.getItemDamage()))) dust.append(a.key)
+                .append(' ');
+        }
+        c.check(
+            "23 airless places have dust, and nine tiny piles of stone dust craft into one",
+            piles == 23 && dust.length() == 0,
+            piles + " " + dust);
         Fluid goo = FluidRegistry.getFluid("endergoo");
         long got = 0;
         for (GTRecipe r : RecipeMaps.distillationTowerRecipes.getAllRecipes())
@@ -138,31 +168,37 @@ public final class AirSelfTest {
         }
     }
 
-    /** The Large Air Compressor: built with IV solenoids, run in the Overworld and on the Moon. */
-    private static void compressor(int x, int y, int z, Check c) {
+    /** The Atmospheric Processing Plant: built with IV solenoids, run in the Overworld and on the Moon. */
+    private static void plant(int x, int y, int z, Check c) {
         int recipes = 0;
         for (GTRecipe.RecipeAssemblyLine r : GTRecipe.RecipeAssemblyLine.sAssemblylineRecipes)
-            if (GTUtility.areStacksEqual(r.mOutput, DimensionAirs.compressor)) recipes++;
-        c.check("Assembly Line recipe for the Large Air Compressor", recipes == 1, recipes + "");
+            if (GTUtility.areStacksEqual(r.mOutput, DimensionAirs.plant)) recipes++;
+        c.check("Assembly Line recipe for the Atmospheric Processing Plant", recipes == 1, recipes + "");
         Fluid moonGas = DimensionAirs.of(DimensionManager.createProviderFor(moon())).gas;
         Fluid air = FluidRegistry.getFluid("air");
-        String ow = runCompressor(0, x, y, z, 7, ItemList.Hatch_Energy_ZPM, air, 1_000_000);
-        String mo = runCompressor(moon(), x, y, z, 7, ItemList.Hatch_Energy_ZPM, moonGas, 10_000);
-        String weak = runCompressor(0, x, y, z, 6, ItemList.Hatch_Energy_ZPM, null, 0);
-        String low = runCompressor(0, x, y, z, 7, ItemList.Hatch_Energy_LuV, null, 0);
-        c.check("Large Air Compressor with ZPM solenoids: 4,000,000 L/s of air in the Overworld", ow.isEmpty(), ow);
-        c.check("Large Air Compressor with ZPM solenoids: 40,000 L/s of Moon Exosphere on the Moon", mo.isEmpty(), mo);
-        c.check("Large Air Compressor: doesn't run on LuV solenoids", weak.isEmpty(), weak);
-        c.check("Large Air Compressor: ZPM solenoids don't run on a LuV energy hatch", low.isEmpty(), low);
+        String ow = runPlant(0, x, y, z, 7, ItemList.Hatch_Energy_ZPM, air, 1_000_000);
+        String mo = runPlant(moon(), x, y, z, 7, ItemList.Hatch_Energy_ZPM, moonGas, 10_000);
+        String weak = runPlant(0, x, y, z, 6, ItemList.Hatch_Energy_ZPM, null, 0);
+        String low = runPlant(0, x, y, z, 7, ItemList.Hatch_Energy_LuV, null, 0);
+        c.check(
+            "Atmospheric Processing Plant with ZPM solenoids: 4,000,000 L/s of air in the Overworld",
+            ow.isEmpty(),
+            ow);
+        c.check(
+            "Atmospheric Processing Plant with ZPM solenoids: 40,000 L/s of Moon Exosphere on the Moon",
+            mo.isEmpty(),
+            mo);
+        c.check("Atmospheric Processing Plant: doesn't run on LuV solenoids", weak.isEmpty(), weak);
+        c.check("Atmospheric Processing Plant: ZPM solenoids don't run on a LuV energy hatch", low.isEmpty(), low);
         upgraded(x, y, z, c);
         StringBuilder off = new StringBuilder();
         for (int t = 7; t <= 9; t++) for (boolean thin : new boolean[] { false, true }) {
-            int b = MTEAirCompressor.batch(t, thin), n = 20 / MTEAirCompressor.ticks(t);
-            if ((long) b * n != MTEAirCompressor.litres(t, thin) || b > 8000 << t) off.append(t)
+            int b = MTEAtmosphericPlant.batch(t, thin), n = 20 / MTEAtmosphericPlant.ticks(t);
+            if ((long) b * n != MTEAtmosphericPlant.litres(t, thin) || b > 8000 << t) off.append(t)
                 .append(thin ? "thin " : " ");
         }
         c.check(
-            "Large Air Compressor: a batch fits an output hatch of its tier, ZPM to UHV",
+            "Atmospheric Processing Plant: a batch fits an output hatch of its tier, ZPM to UHV",
             off.length() == 0,
             "" + off);
     }
@@ -185,8 +221,8 @@ public final class AirSelfTest {
             double frozen = 0;
             for (GTRecipe r : RecipeMaps.vacuumFreezerRecipes.getAllRecipes())
                 if (takes(r, a.gas)) frozen = (double) r.mEUt * r.mDuration / r.mFluidOutputs[0].amount;
-            // the compressor freezes 2 L of gas to 1 L; a full atmosphere is its cheapest
-            double chip = GTValues.VP[7] * 8 * 20d / MTEAirCompressor.litres(7, a.thinned()) * 2;
+            // the plant freezes 2 L of gas to 1 L; a full atmosphere is its cheapest
+            double chip = GTValues.VP[7] * 8 * 20d / MTEAtmosphericPlant.litres(7, a.thinned()) * 2;
             for (RecipeMap<?> map : new RecipeMap<?>[] { RecipeMaps.centrifugeRecipes,
                 RecipeMaps.centrifugeNonCellRecipes, RecipeMaps.distillationTowerRecipes })
                 for (GTRecipe r : map.getAllRecipes()) {
@@ -232,8 +268,8 @@ public final class AirSelfTest {
             if (of != null) most = Math.max(most, of.length);
         }
         c.check(
-            "the Large Air Compressor has room for a hatch for every gas of an air",
-            most >= 10 && most + 2 <= 125 - MTEAirCompressor.MIN_CASINGS,
+            "the Atmospheric Processing Plant has room for a hatch for every gas of an air",
+            most >= 10 && most + 2 <= 125 - MTEAtmosphericPlant.MIN_CASINGS,
             most + " gases");
         FluidStack[] drop = DimensionAirs
             .freeze(DimensionAirs.of(DimensionManager.createProviderFor(moon())).gas, 10, true, new Random(1));
@@ -247,7 +283,7 @@ public final class AirSelfTest {
             drop != null && rare > 9_500 && rare < 10_500,
             rare + " L in 20,000 batches");
         for (int mode = 0; mode <= 2; mode++) {
-            String got = runCompressor(
+            String got = runPlant(
                 1,
                 x,
                 y,
@@ -257,29 +293,29 @@ public final class AirSelfTest {
                 mode == 0 ? end : liquid,
                 mode == 0 ? 1_000_000 : 500_000,
                 mode);
-            c.check("upgraded Large Air Compressor in the End, mode " + mode, got.isEmpty(), got);
+            c.check("upgraded Atmospheric Processing Plant in the End, mode " + mode, got.isEmpty(), got);
         }
-        String low = runCompressor(1, x, y, z, 7, ItemList.Hatch_Energy_ZPM, null, 0, 1);
-        c.check("upgraded Large Air Compressor: a ZPM energy hatch can't freeze", low.isEmpty(), low);
-        String two = runCompressor(1, x, y, z, 7, ItemList.Hatch_Energy_UV, null, 0, 2);
-        c.check("upgraded Large Air Compressor: one UV energy hatch can't separate", two.isEmpty(), two);
+        String low = runPlant(1, x, y, z, 7, ItemList.Hatch_Energy_ZPM, null, 0, 1);
+        c.check("upgraded Atmospheric Processing Plant: a ZPM energy hatch can't freeze", low.isEmpty(), low);
+        String two = runPlant(1, x, y, z, 7, ItemList.Hatch_Energy_UV, null, 0, 2);
+        c.check("upgraded Atmospheric Processing Plant: one UV energy hatch can't separate", two.isEmpty(), two);
     }
 
     /** Builds one, runs a cycle, takes it down. Empty if it made {@code litres} of {@code want}, else what happened. */
-    private static String runCompressor(int dim, int x, int y, int z, int solenoids, ItemList energy, Fluid want,
+    private static String runPlant(int dim, int x, int y, int z, int solenoids, ItemList energy, Fluid want,
         int litres) {
-        return runCompressor(dim, x, y, z, solenoids, energy, want, litres, -1);
+        return runPlant(dim, x, y, z, solenoids, energy, want, litres, -1);
     }
 
     /** {@code mode}: -1 without the chip, else what the upgraded one is set to. */
-    private static String runCompressor(int dim, int x, int y, int z, int solenoids, ItemList energy, Fluid want,
-        int litres, int mode) {
+    private static String runPlant(int dim, int x, int y, int z, int solenoids, ItemList energy, Fluid want, int litres,
+        int mode) {
         WorldServer w = MinecraftServer.getServer()
             .worldServerForDimension(dim);
         clear(w, x, y, z);
         try {
-            IGregTechTileEntity te = place(w, DimensionAirs.compressor, x, y, z);
-            MTEAirCompressor m = (MTEAirCompressor) te.getMetaTileEntity();
+            IGregTechTileEntity te = place(w, DimensionAirs.plant, x, y, z);
+            MTEAtmosphericPlant m = (MTEAtmosphericPlant) te.getMetaTileEntity();
             if (mode >= 0) {
                 EntityPlayer p = FakePlayerFactory.get(w, new GameProfile(null, "[SkyAirTest]"));
                 p.setCurrentItemOrArmor(0, new ItemStack(DimensionAirs.chip, 2));
@@ -298,13 +334,14 @@ public final class AirSelfTest {
                     return "chip: " + left + " left, in the item " + item + ", saved " + saved;
                 m.machineMode = mode;
             }
-            m.construct(DimensionAirs.compressor, false); // with the lowest solenoids that work
-            if (solenoids != MTEAirCompressor.MIN_TIER)
+            m.construct(DimensionAirs.plant, false); // with the lowest solenoids that work
+            if (solenoids != MTEAtmosphericPlant.MIN_TIER)
                 for (int dx = -3; dx <= 3; dx++) for (int dy = 3; dy <= 5; dy++) for (int dz = 1; dz <= 3; dz++)
                     if (w.getBlock(x + dx, y + dy, z + dz) == GregTechAPI.sSolenoidCoilCasings)
                         w.setBlockMetadataWithNotify(x + dx, y + dy, z + dz, solenoids - 2, 3);
             IGregTechTileEntity in = place(w, energy.get(1), x + 1, y, z);
             IGregTechTileEntity out = place(w, ItemList.Hatch_Output_ZPM.get(1), x - 1, y, z);
+            place(w, ItemList.Hatch_Output_Bus_ZPM.get(1), x - 2, y, z);
             IGregTechTileEntity fix = place(w, ItemList.Hatch_Maintenance.get(1), x, y + 1, z);
             m.mWrench = m.mScrewdriver = m.mSoftMallet = m.mHardHammer = m.mSolderingTool = m.mCrowbar = true;
             te.enableWorking();
@@ -336,6 +373,18 @@ public final class AirSelfTest {
                 && m.checkProcessing()
                     .wasSuccessful())
                 return "runs on with a full hatch";
+            if (want != null && DimensionAirs.isThin(w)) {
+                int piles = 0;
+                for (int i = 0; i < 40; i++) if (m.checkProcessing()
+                    .wasSuccessful() && m.mOutputItems != null)
+                    for (ItemStack s : m.mOutputItems) if (s.isItemEqual(DimensionAirs.dust(w))) piles += s.stackSize;
+                w.setBlock(x - 2, y, z, GregTechAPI.sBlockCasings8, 7, 3);
+                m.checkStructure(true, te);
+                boolean stops = m.mMachine && m.checkProcessing()
+                    .equals(SimpleCheckRecipeResult.ofFailure("gtnhnihilo.dust_bus"));
+                if (piles != 40 * litres / MTEAtmosphericPlant.DUST_LITRES || !stops)
+                    return piles + " piles of dust; without a bus " + (stops ? "it stops" : "it runs");
+            }
             boolean ok = m.mMachine
                 && (want == null ? got == null : got != null && got.getFluid() == want && got.amount == litres);
             return ok ? ""

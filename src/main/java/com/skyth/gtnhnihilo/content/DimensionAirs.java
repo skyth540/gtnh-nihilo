@@ -20,7 +20,7 @@ import net.minecraftforge.fluids.FluidStack;
 import com.skyth.gtnhnihilo.GTNHNihilo;
 import com.skyth.gtnhnihilo.recipe.SkyRecipeMaps;
 import com.skyth.gtnhnihilo.voidmine.ItemFreezingChip;
-import com.skyth.gtnhnihilo.voidmine.MTEAirCompressor;
+import com.skyth.gtnhnihilo.voidmine.MTEAtmosphericPlant;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
@@ -98,7 +98,7 @@ public final class DimensionAirs {
     // spotless:off
     /** The planets' gases are the ones their mods list for them. */
     public static final Air[] AIRS = {
-        new Air("ender", "The End", "", 0xB9A3D6).of("nitrogen", 730000).of("oxygen", 230000).of("helium", 20000).of("ender", 5000).of("krypton", 1000).of("endergoo", 1000),
+        new Air("ender", "The End", "", 0xB9A3D6).of("helium", 400000).of("nitrogen", 390000).of("oxygen", 190000).of("ender", 5000).of("krypton", 1000).of("endergoo", 1000),
         new Air("twilight", "Twilight Forest", "WorldProviderTwilightForest", 0x8FB8A0).of("nitrogen", 750000).of("oxygen", 230000).of("argon", 9000).of("carbondioxide", 4000).of("methane", 1000),
         new Air("mars", "Mars", "WorldProviderMars", 0xD9A07A).of("carbondioxide", 953000).of("nitrogen", 27000).of("argon", 16000).of("oxygen", 1300).of("carbonmonoxide", 700),
         new Air("venus", "Venus", "WorldProviderVenus", 0xE0C070).of("carbondioxide", 965000).of("nitrogen", 34500).of("sulfurdioxide", 150).of("argon", 70).of("carbonmonoxide", 17).of("helium", 12).of("neon", 7),
@@ -149,9 +149,9 @@ public final class DimensionAirs {
     /** How much slower a trace of gas comes in: 1 L/s in the basic hatch. */
     private static final int THIN = 5000;
 
-    /** The Large Air Compressor's MetaTileEntity ID: free in the pack, after the Void Excavator's. */
-    public static final int ID_COMPRESSOR = 17426;
-    public static ItemStack compressor;
+    /** The Atmospheric Processing Plant's MetaTileEntity ID: free in the pack, after the Void Excavator's. */
+    public static final int ID_PLANT = 17426;
+    public static ItemStack plant;
     public static ItemFreezingChip chip;
 
     /** NEI: which air an Air Intake Hatch takes in where. */
@@ -175,15 +175,16 @@ public final class DimensionAirs {
             LiquefiedGases.wear(a.liquid, () -> FluidRegistry.getFluid("liquidair"));
         }
         INTAKE = RecipeMapBuilder.of("gtnhnihilo.recipe.airintake")
-            .maxIO(0, 0, 0, 1)
+            .maxIO(0, 1, 0, 1)
             .minInputs(0, 0)
             .neiHandlerInfo(b -> b.setDisplayStack(new ItemStack(GregTechAPI.sBlockMachines, 1, HATCH)))
             .frontend(SkyRecipeMaps.NoLogoFrontend::new)
             .build();
-        compressor = new MTEAirCompressor(
-            ID_COMPRESSOR,
-            "multimachine.gtnhnihilo.aircompressor",
-            "Large Air Compressor").getStackForm(1L);
+        plant = new MTEAtmosphericPlant(
+            ID_PLANT,
+            "multimachine.gtnhnihilo.atmosphericplant",
+            "Atmospheric Processing Plant").getStackForm(1L);
+        ItemTinyDust.register();
         chip = new ItemFreezingChip();
         GameRegistry.registerItem(chip, "freezing_chip");
     }
@@ -206,6 +207,12 @@ public final class DimensionAirs {
     /** Whether this world only has a trace of gas. */
     public static boolean isThin(World w) {
         return of(w.provider).thin;
+    }
+
+    /** The tiny pile of dust that comes in with a trace of gas, or null where there is none. */
+    public static ItemStack dust(World w) {
+        Air a = of(w.provider);
+        return a.thin ? ItemTinyDust.of(a.key) : null;
     }
 
     /** What an Air Intake Hatch takes in here at a time, out of its usual amount. */
@@ -283,23 +290,24 @@ public final class DimensionAirs {
         });
     }
 
-    /** What takes in air: the three Air Intake Hatches and the Large Air Compressor. */
+    /** What takes in air: the three Air Intake Hatches and the Atmospheric Processing Plant. */
     public static List<ItemStack> hatches() {
         List<ItemStack> l = new ArrayList<>();
         for (GregtechItemList i : new GregtechItemList[] { GregtechItemList.Hatch_Air_Intake,
             GregtechItemList.Hatch_Air_Intake_Extreme, GregtechItemList.Hatch_Air_Intake_Atmospheric })
             if (i.hasBeenSet()) l.add(i.get(1));
-        if (compressor != null) l.add(compressor);
+        if (plant != null) l.add(plant);
         return l;
     }
 
     /** postInit: the recipes, at GT's own numbers for air. */
     public static void recipes() {
-        page("Overworld", FluidRegistry.getFluid("air"), 1);
-        page("Nether", FluidRegistry.getFluid("netherair"), 1);
-        page("Everglades", FluidRegistry.getFluid("toxicair"), 1);
+        ItemTinyDust.recipes();
+        page("Overworld", FluidRegistry.getFluid("air"), 1, null);
+        page("Nether", FluidRegistry.getFluid("netherair"), 1, null);
+        page("Everglades", FluidRegistry.getFluid("toxicair"), 1, null);
         for (Air a : AIRS) {
-            page(a.where, a.gas, a.thin ? THIN : 1);
+            page(a.where, a.gas, a.thin ? THIN : 1, a.thin ? ItemTinyDust.of(a.key) : null);
             single(a);
             GTValues.RA.stdBuilder()
                 .fluidInputs(new FluidStack(a.gas, 2000))
@@ -335,7 +343,7 @@ public final class DimensionAirs {
             .fluidInputs(
                 new FluidStack(FluidRegistry.getFluid("molten.indalloy140"), 2304),
                 new FluidStack(FluidRegistry.getFluid("lubricant"), 16000))
-            .itemOutputs(compressor.copy())
+            .itemOutputs(plant.copy())
             .duration(120 * 20)
             .eut(TierEU.RECIPE_ZPM)
             .addTo(GTRecipeConstants.AssemblyLine);
@@ -392,10 +400,11 @@ public final class DimensionAirs {
         return Math.max(gt, (burns * 3 / 2 + ticks - 1) / ticks);
     }
 
-    private static void page(String where, Fluid air, int slower) {
+    private static void page(String where, Fluid air, int slower, ItemStack dust) {
         if (air == null) return;
-        Collection<?> added = GTValues.RA.stdBuilder()
-            .fluidOutputs(new FluidStack(air, 5000 / slower))
+        GTRecipeBuilder b = GTValues.RA.stdBuilder();
+        if (dust != null) b.itemOutputs(dust);
+        Collection<GTRecipe> added = b.fluidOutputs(new FluidStack(air, 5000 / slower))
             .duration(20)
             .eut(0)
             .setNEIDesc(
@@ -407,6 +416,11 @@ public final class DimensionAirs {
             .fake()
             .ignoreCollision()
             .addTo(INTAKE);
+        if (dust != null) SkyRecipeMaps.notes(
+            added,
+            String.format(
+                "Dust only in the Atmospheric Processing Plant: 1 for every %,d L",
+                MTEAtmosphericPlant.DUST_LITRES));
         if (added.isEmpty()) GTNHNihilo.LOG.warn("No Air Intake Hatch page for {}", where);
     }
 }

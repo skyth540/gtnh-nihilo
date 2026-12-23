@@ -8,11 +8,11 @@ navigation:
 
 # Air
 
-An <ItemLink id="gregtech:gt.blockmachines:861" /> takes in the air of the dimension it stands in. From ZPM, the [Large Air Compressor](large_air_compressor.md) does too.
+An <ItemLink id="gregtech:gt.blockmachines:861" /> takes in the air of the dimension it stands in. From ZPM, the [Atmospheric Processing Plant](atmospheric_processing_plant.md) does too.
 
 | Where | Air | Gases |
 | --- | --- | --- |
-| The End | Ender Air | Nitrogen, Oxygen, Helium, Liquid Ender, Krypton, Ender Goo |
+| The End | Ender Air | Helium, Nitrogen, Oxygen, Liquid Ender, Krypton, Ender Goo |
 | Twilight Forest | Twilight Air | Nitrogen, Oxygen, Argon, Carbon Dioxide, Methane |
 | Mars | Mars Air | Carbon Dioxide, Nitrogen, Argon, Oxygen, Carbon Monoxide |
 | Venus | Venus Air | Carbon Dioxide, Nitrogen, Sulfur Dioxide, Argon, Carbon Monoxide, Helium, Neon |
