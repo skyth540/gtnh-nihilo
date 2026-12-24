@@ -81,6 +81,10 @@ public class BlockStringberryBush extends BlockLeavesBase implements IPlantable,
             w.setBlock(x, y + 1, z, this, 0, 3);
     }
 
+    /** Random Things ticks leaves when the block beside them changes, which would ripen a whole hedge at once. */
+    @Override
+    public void onNeighborBlockChange(World w, int x, int y, int z, Block neighbor) {}
+
     /** Bushes in the stack from the ground up to this one. */
     private int height(World w, int x, int y, int z) {
         int h = 1;

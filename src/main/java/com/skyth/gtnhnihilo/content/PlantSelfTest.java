@@ -1,5 +1,6 @@
 package com.skyth.gtnhnihilo.content;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -23,6 +24,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.EnumDifficulty;
+import net.minecraft.world.NextTickListEntry;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.oredict.OreDictionary;
 
@@ -31,6 +33,10 @@ import com.skyth.gtnhnihilo.Check;
 import com.skyth.gtnhnihilo.recipe.Stacks;
 import com.skyth.gtnhnihilo.recipe.VisceraBoneMeal;
 
+import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.relauncher.ReflectionHelper;
+import cpw.mods.fml.relauncher.Side;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
 
@@ -43,6 +49,7 @@ public final class PlantSelfTest {
         stringberryBush(w, p, x, y, z, check);
         stringberry(w, check);
         if (VisceraBoneMeal.viscera() != null) rottenViscera(w, x + 16, y, z, check);
+        tenMinutes(w, p, x + 40, y, z, check);
     }
 
     private static void stringberryBush(WorldServer w, EntityPlayer p, int x, int y, int z, Check check) {
@@ -88,6 +95,15 @@ public final class PlantSelfTest {
             ripened > 330 && ripened < 470,
             ripened + " of 2000");
 
+        w.setBlock(x, y + 3, z + 1, Blocks.leaves);
+        w.setBlock(x, y + 4, z + 1, Blocks.stone); // changes beside the leaves
+        w.setBlock(x, y + 1, z + 1, Blocks.stone); // and beside the bush
+        check.check(
+            "a change beside a Stringberry Bush doesn't tick it, as it does leaves",
+            !ticking(w, x, y + 1, z) && (ticking(w, x, y + 3, z + 1) || !Loader.isModLoaded("RandomThings")),
+            "bush " + ticking(w, x, y + 1, z) + ", leaves " + ticking(w, x, y + 3, z + 1));
+        for (int h = 1; h <= 4; h++) w.setBlockToAir(x, y + h, z + 1);
+
         drops(w, x, y, z);
         p.setPosition(x + 0.5, y + 2, z + 0.5);
         boolean picked = bush.onBlockActivated(w, x, y + 1, z, p, 1, 0, 0, 0);
@@ -119,6 +135,73 @@ public final class PlantSelfTest {
                 .isItemEqual(new ItemStack(item)),
             broken.toString());
         for (int h = 0; h <= 4; h++) for (int dx = 0; dx <= 1; dx++) w.setBlockToAir(x + dx, y + h, z);
+    }
+
+    /**
+     * Ten minutes of the world's own ticks, with whatever other mods add to them: a hedge of 40 bushes, picked as they
+     * ripen, and Viscera lying on the ground.
+     */
+    @SuppressWarnings("unchecked")
+    private static void tenMinutes(WorldServer w, EntityPlayer p, int x, int y, int z, Check check) {
+        Block bush = SkyContent.stringberryBush, viscera = VisceraBoneMeal.viscera();
+        Method ticks = ReflectionHelper.findMethod(WorldServer.class, w, new String[] { "func_147456_g" });
+        for (int dx = 0; dx < 10; dx++) for (int dz = 0; dz < 4; dz++) {
+            w.setBlock(x + dx, y, z + dz, Blocks.glowstone);
+            w.setBlock(x + dx, y + 1, z + dz, bush, BlockStringberryBush.FULL, 3);
+        }
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++) w.setBlock(x + 5 + dx, y, z + 8 + dz, Blocks.stone);
+        EntityItem thrown = viscera == null ? null
+            : new EntityItem(w, x + 5.5, y + 1.2, z + 8.5, new ItemStack(viscera, 5));
+        if (thrown != null) w.spawnEntityInWorld(thrown);
+        RottenViscera.Rotting rotting = new RottenViscera.Rotting();
+        TickEvent.WorldTickEvent end = new TickEvent.WorldTickEvent(Side.SERVER, TickEvent.Phase.END, w);
+        int ripened = 0, rotAt = -1, gone = -1;
+        p.setPosition(x + 0.5, y + 20, z + 0.5);
+        w.playerEntities.add(p); // blocks only tick around players
+        try {
+            for (int t = 1; t <= 12000; t++) {
+                w.getWorldInfo()
+                    .incrementTotalWorldTime(w.getTotalWorldTime() + 1);
+                w.tickUpdates(false);
+                ticks.invoke(w);
+                for (int dx = 0; dx < 10; dx++) for (int dz = 0; dz < 4; dz++)
+                    if (w.getBlockMetadata(x + dx, y + 1, z + dz) == BlockStringberryBush.RIPE) {
+                        ripened++;
+                        w.setBlock(x + dx, y + 1, z + dz, bush, BlockStringberryBush.FULL, 3);
+                    }
+                if (thrown == null || gone > 0) continue;
+                thrown.onUpdate();
+                rotting.onTick(end);
+                if (thrown.isDead) gone = t;
+                else if (rotAt < 0 && thrown.getEntityItem()
+                    .getItemDamage() == RottenViscera.ROTTEN) rotAt = t;
+            }
+        } catch (ReflectiveOperationException e) {
+            check.check("ten minutes of world ticks", false, e.toString());
+        } finally {
+            w.playerEntities.remove(p);
+        }
+        // 40 bushes for 10 minutes at one berry in 5.7 minutes: 70, give or take 8
+        check.check(
+            "a hedge of Stringberry Bushes ripens about every 6 minutes",
+            ripened > 36 && ripened < 104,
+            ripened + " berries from 40 bushes in 10 minutes");
+        if (thrown != null) check.check(
+            "Viscera on the ground rots after 3 minutes and then lies there for 5 more",
+            rotAt >= RottenViscera.ROT_TICKS && rotAt <= RottenViscera.ROT_TICKS + 40
+                && Math.abs(gone - rotAt - 6000) <= 40,
+            "rotten after " + rotAt + " ticks, gone after " + gone);
+        for (int dx = 0; dx < 10; dx++)
+            for (int dz = 0; dz < 10; dz++) for (int dy = 4; dy >= 0; dy--) w.setBlockToAir(x + dx, y + dy, z + dz);
+    }
+
+    /** Is the block waiting for a scheduled tick? */
+    private static boolean ticking(WorldServer w, int x, int y, int z) {
+        List<NextTickListEntry> all = w.getPendingBlockUpdates(w.getChunkFromBlockCoords(x, z), false);
+        if (all != null)
+            for (NextTickListEntry t : all) if (t.xCoord == x && t.yCoord == y && t.zCoord == z) return true;
+        return false;
     }
 
     /** Same food value and ore names as Natura's raspberry, same string recipes as cotton. */
