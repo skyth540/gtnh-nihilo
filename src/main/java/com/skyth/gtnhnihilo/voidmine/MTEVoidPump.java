@@ -177,6 +177,12 @@ public class MTEVoidPump extends MTEEnhancedMultiBlockBase<MTEVoidPump>
         return SkyVoid.VOID_FLUIDS;
     }
 
+    /** The air isn't in any recipe, so an Input Hatch that only takes what the recipes use would keep it out. */
+    @Override
+    protected boolean filtersFluid() {
+        return false;
+    }
+
     /** Programmed circuit in the controller slot or an input bus; 0 if none. */
     private int circuit() {
         ItemStack c = getControllerSlot();

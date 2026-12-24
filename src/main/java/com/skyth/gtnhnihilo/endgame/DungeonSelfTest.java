@@ -206,7 +206,17 @@ public final class DungeonSelfTest {
                 String.valueOf(boss));
             if (s.meta == 0 && boss instanceof EntityLivingBase e) killBoss(s, w, sp, e, ch, n, c);
 
+            if (boss instanceof EntityLivingBase e) reloaded(s, w, sp, n, c);
+
             DungeonBeacons.setDefeated(sp);
+            IInventory inv = (IInventory) ch;
+            if (s.meta != 0) inv.setInventorySlotContents(5, new ItemStack(Blocks.cobblestone));
+            c.check(
+                n + "waking the boss is refused while its chest has something in it",
+                DungeonBeacons.useQuiet(s, p, w, sx, y, sz, 1) == DungeonBeacons.Result.CHEST_FULL
+                    && DungeonBeacons.defeated(sp),
+                "");
+            for (int i = 0; i < inv.getSizeInventory(); i++) inv.setInventorySlotContents(i, null);
             ItemStack wake = s.stack(1);
             wake.getItem()
                 .onItemUse(wake, p, w, sx, y, sz, 1, 0.5f, 1, 0.5f);
@@ -268,6 +278,51 @@ public final class DungeonSelfTest {
             n + "the boss dies, drops its key and fills the chest with a rocket schematic",
             boss.isDead && key && schematic && DungeonBeacons.defeated(sp),
             "dead " + boss.isDead + " key " + key + " chest: " + items);
+    }
+
+    /**
+     * A boss loaded from a save doesn't know its spawner: it has to be told, or leaving the room loses it for good. And
+     * a room it was lost from before that can still be woken.
+     */
+    private static void reloaded(DungeonBeacons.Spec s, WorldServer w, TileEntity sp, String n, Check c)
+        throws Exception {
+        java.lang.reflect.Field spawned = sp.getClass()
+            .getField("spawned"),
+            field = sp.getClass()
+                .getField("boss");
+        EntityLivingBase loaded = (EntityLivingBase) s.bossClass.getConstructor(net.minecraft.world.World.class)
+            .newInstance(w);
+        loaded.setPosition(sp.xCoord + 0.5, sp.yCoord + 1, sp.zCoord + 0.5);
+        w.spawnEntityInWorld(loaded);
+        field.set(sp, loaded);
+        spawned.setBoolean(sp, true);
+        boolean refused = DungeonBeacons.wake(s, sp) == DungeonBeacons.Result.NOT_BEATEN;
+        loaded.ticksExisted = 1;
+        net.minecraftforge.common.ForgeHooks.onLivingUpdate(loaded);
+        loaded.setDead(); // what it does when the players leave
+        c.check(
+            n + "a boss loaded from a save comes back after the players leave the room",
+            refused && !spawned.getBoolean(sp) && field.get(sp) == null,
+            "refused " + refused + " spawned " + spawned.getBoolean(sp));
+        w.removeEntity(loaded);
+        w.loadedEntityList.remove(loaded);
+        // lost before: out, but nowhere
+        spawned.setBoolean(sp, true);
+        field.set(sp, loaded);
+        IInventory chest = null;
+        for (Object o : w.loadedTileEntityList)
+            if (s.chestKind.isInstance(o) && ((TileEntity) o).getDistanceFrom(sp.xCoord, sp.yCoord, sp.zCoord) < 400)
+                chest = (IInventory) o;
+        ItemStack[] kept = new ItemStack[chest.getSizeInventory()];
+        for (int i = 0; i < kept.length; i++) {
+            kept[i] = chest.getStackInSlot(i);
+            chest.setInventorySlotContents(i, null);
+        }
+        c.check(
+            n + "a spawner whose boss is gone for good can be woken",
+            DungeonBeacons.wake(s, sp) == DungeonBeacons.Result.WOKEN && !spawned.getBoolean(sp),
+            "");
+        for (int i = 0; i < kept.length; i++) chest.setInventorySlotContents(i, kept[i]);
     }
 
     /** Clears a room's box beside the test block (tiles and drops included). */

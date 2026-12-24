@@ -2,21 +2,26 @@ package com.skyth.gtnhnihilo.endgame;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.entity.living.LivingEvent;
 
 import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.GTNHNihilo;
@@ -25,6 +30,7 @@ import com.skyth.gtnhnihilo.voidmine.VoidTables;
 import com.skyth.gtnhnihilo.world.PlanetStones;
 
 import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
@@ -189,6 +195,7 @@ public final class DungeonBeacons {
     // Galacticraft's spawner API, looked up once
     private static Class<?> vector3, spawnerBase;
     private static Field fDefeated, fSpawned, fBoss, fLastInRange, fCheated, fRoomCoords;
+    private static Method mBossSpawned;
 
     private DungeonBeacons() {}
 
@@ -280,6 +287,8 @@ public final class DungeonBeacons {
             fCheated = spawnerBase.getField("playerCheated");
             fRoomCoords = spawnerBase.getDeclaredField("roomCoords");
             fRoomCoords.setAccessible(true);
+            mBossSpawned = Class.forName(GC + "core.entities.IBoss")
+                .getMethod("onBossSpawned", spawnerBase);
         } catch (Throwable t) {
             GTNHNihilo.LOG.warn("Galacticraft's dungeon spawner not found, no dungeon beacons", t);
             return;
@@ -328,6 +337,7 @@ public final class DungeonBeacons {
         NO_SPACE,
         CHEST_NEAR,
         NOT_BEATEN,
+        CHEST_FULL,
         ERROR
     }
 
@@ -394,7 +404,7 @@ public final class DungeonBeacons {
         PlanetStones.Body here = PlanetStones.body(w);
         if (here == null || !here.dimName.equals(s.body)) return Result.WRONG_WORLD;
         TileEntity te = w.getTileEntity(x, y, z);
-        if (te != null && te.getClass() == s.spawnerClass) return wake(te);
+        if (te != null && te.getClass() == s.spawnerClass) return wake(s, te);
         ForgeDirection way = side >= 2 && side <= 5 ? ForgeDirection.getOrientation(side) : looking(p);
         int dx = way.offsetX, dz = way.offsetZ;
         // the door goes at the first empty block beside the clicked one (past the landing platform's edge)
@@ -440,10 +450,40 @@ public final class DungeonBeacons {
         int half = OUTER / 2;
         for (int a = 0; a < OUTER; a++) for (int b = -half; b <= half; b++) for (int h = 0; h < OUTER_H; h++)
             if (!w.isAirBlock(room.x(a, b), room.oy + h, room.z(a, b))) return Result.NO_SPACE;
-        double cx = room.spawnerX() + 0.5, cy = room.oy + OUTER_H / 2.0, cz = room.spawnerZ() + 0.5;
+        return chests(s, w, room.spawnerX() + 0.5, room.oy + OUTER_H / 2.0, room.spawnerZ() + 0.5).isEmpty() ? null
+            : Result.CHEST_NEAR;
+    }
+
+    /** The loaded treasure chests around a spot that this body's boss could fill. */
+    private static List<TileEntity> chests(Spec s, World w, double x, double y, double z) {
+        List<TileEntity> l = new ArrayList<>();
         for (Object o : w.loadedTileEntityList) if (o instanceof TileEntity t && s.chestKind.isInstance(t)
             && !t.isInvalid()
-            && t.getDistanceFrom(cx, cy, cz) < (double) CHEST_CLEARANCE * CHEST_CLEARANCE) return Result.CHEST_NEAR;
+            && t.getDistanceFrom(x, y, z) < (double) CHEST_CLEARANCE * CHEST_CLEARANCE) l.add(t);
+        return l;
+    }
+
+    private static boolean empty(TileEntity chest) {
+        if (chest instanceof IInventory inv) for (int i = 0; i < inv.getSizeInventory(); i++) {
+            ItemStack in = inv.getStackInSlot(i);
+            if (in != null && in.stackSize > 0) return false;
+        }
+        return true;
+    }
+
+    /** A living boss of this body in or around the spawner's room, or null. */
+    private static Entity livingBoss(Spec s, TileEntity spawner) {
+        AxisAlignedBB around = AxisAlignedBB
+            .getBoundingBox(
+                spawner.xCoord,
+                spawner.yCoord,
+                spawner.zCoord,
+                spawner.xCoord,
+                spawner.yCoord,
+                spawner.zCoord)
+            .expand(OUTER, OUTER, OUTER);
+        for (Object o : spawner.getWorldObj()
+            .getEntitiesWithinAABB(s.bossClass, around)) if (o instanceof Entity e && !e.isDead) return e;
         return null;
     }
 
@@ -499,10 +539,22 @@ public final class DungeonBeacons {
         }
     }
 
-    /** A beaten boss's spawner: arm it again, so the boss comes back as soon as a player is in the room. */
-    static Result wake(TileEntity spawner) {
+    /**
+     * A beaten boss's spawner: arm it again, so the boss comes back as soon as a player is in the room. So does one
+     * whose boss is out but gone (Galacticraft lost track of it over a restart, before {@link Relink}). The boss
+     * empties the chest when it dies, so the chest has to be empty first.
+     */
+    static Result wake(Spec s, TileEntity spawner) {
         try {
-            if (!fDefeated.getBoolean(spawner) || fBoss.get(spawner) != null) return Result.NOT_BEATEN;
+            if (!fDefeated.getBoolean(spawner) && !fSpawned.getBoolean(spawner) || livingBoss(s, spawner) != null)
+                return Result.NOT_BEATEN;
+            for (TileEntity chest : chests(
+                s,
+                spawner.getWorldObj(),
+                spawner.xCoord + 0.5,
+                spawner.yCoord + 0.5,
+                spawner.zCoord + 0.5)) if (!empty(chest)) return Result.CHEST_FULL;
+            fBoss.set(spawner, null);
             fDefeated.setBoolean(spawner, false);
             fSpawned.setBoolean(spawner, false);
             fCheated.setBoolean(spawner, false);
@@ -517,6 +569,42 @@ public final class DungeonBeacons {
                 spawner.zCoord,
                 t);
             return Result.ERROR;
+        }
+    }
+
+    /**
+     * Galacticraft tells a boss which spawner it belongs to only when it first appears. One loaded from a save doesn't
+     * know: its death never counts, and if the players leave or die it is gone for good. This tells it again.
+     */
+    public static final class Relink {
+
+        @SubscribeEvent
+        public void onLivingUpdate(LivingEvent.LivingUpdateEvent e) {
+            Entity boss = e.entity;
+            // its first second in the world, whether new or loaded
+            if (boss.worldObj.isRemote || boss.ticksExisted > 20 || boss instanceof EntityPlayer) return;
+            for (Spec s : SPECS) if (s.bossClass == boss.getClass()) relink(boss);
+        }
+
+        static void relink(Entity boss) {
+            int x = MathHelper.floor_double(boss.posX), z = MathHelper.floor_double(boss.posZ);
+            TileEntity best = null;
+            for (int cx = (x - OUTER) >> 4; cx <= (x + OUTER) >> 4; cx++)
+                for (int cz = (z - OUTER) >> 4; cz <= (z + OUTER) >> 4; cz++) {
+                    if (!boss.worldObj.blockExists(cx << 4, 64, cz << 4)) continue;
+                    for (Object o : boss.worldObj.getChunkFromChunkCoords(cx, cz).chunkTileEntityMap.values())
+                        if (spawnerBase.isInstance(o) && o instanceof TileEntity t
+                            && !t.isInvalid()
+                            && (best == null || boss.getDistanceSq(t.xCoord, t.yCoord, t.zCoord)
+                                < boss.getDistanceSq(best.xCoord, best.yCoord, best.zCoord)))
+                            best = t;
+                }
+            if (best == null) return;
+            try {
+                mBossSpawned.invoke(boss, best);
+            } catch (ReflectiveOperationException e) {
+                GTNHNihilo.LOG.warn("Could not tell {} its spawner", boss, e);
+            }
         }
     }
 

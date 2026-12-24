@@ -55,7 +55,9 @@ public abstract class MixinMTEHatchFluidGenerator_ThinAir {
         if (in == null || in.amount <= 0 || !gtnhnihilo$takesPiped(in.getFluid())) return;
         MTEBasicTank self = (MTEBasicTank) (Object) this;
         FluidStack held = self.getFillableStack();
-        boolean empty = held == null || held.amount <= 0;
+        // the trace gas it took in itself makes way for piped air, or the first litre would keep all air out
+        boolean empty = held == null || held.amount <= 0
+            || held.getFluid() != in.getFluid() && !DimensionAirs.isAir(held.getFluid());
         if (!empty && !held.isFluidEqual(in)) {
             cir.setReturnValue(0);
             return;

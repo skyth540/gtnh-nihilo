@@ -134,10 +134,17 @@ public class TileSluice extends TileSynced implements ISidedInventory, IFluidHan
             if (contents == null) startBlock();
             if (contents != null) {
                 progress += 1f / ticksPerBatch();
-                if (progress >= 1f) finish();
+                if (progress >= 1f && outletLoaded()) finish();
             }
         }
         flushSync();
+    }
+
+    /** Results thrown into a chunk that isn't loaded would be lost: a finished block waits until it is. */
+    private boolean outletLoaded() {
+        int[] d = BlockSluice.dir(getBlockMetadata());
+        return worldObj.blockExists(xCoord + 2 * d[0], yCoord, zCoord + 2 * d[1])
+            && worldObj.blockExists(xCoord + d[0], yCoord, zCoord + d[1]);
     }
 
     private DropTable table(ItemStack stack) {
@@ -201,6 +208,7 @@ public class TileSluice extends TileSynced implements ISidedInventory, IFluidHan
         int meta = getBlockMetadata();
         int[] d = BlockSluice.dir(meta);
         int fx = xCoord + d[0], fz = zCoord + d[1];
+        if (!worldObj.blockExists(fx, yCoord, fz)) return;
         Block here = getBlockType(), there = worldObj.getBlock(fx, yCoord, fz);
         if (there != here && there.isReplaceable(worldObj, fx, yCoord, fz))
             worldObj.setBlock(fx, yCoord, fz, here, meta | BlockSluice.FOOT, 3);
@@ -212,7 +220,9 @@ public class TileSluice extends TileSynced implements ISidedInventory, IFluidHan
         if (room <= 0) return;
         for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
             if (d == ForgeDirection.DOWN) continue;
-            TileEntity te = worldObj.getTileEntity(xCoord + d.offsetX, yCoord + d.offsetY, zCoord + d.offsetZ);
+            int x = xCoord + d.offsetX, y = yCoord + d.offsetY, z = zCoord + d.offsetZ;
+            if (!worldObj.blockExists(x, y, z)) continue;
+            TileEntity te = worldObj.getTileEntity(x, y, z);
             if (!(te instanceof TileBarrel || te instanceof TileCrucible)) continue;
             IFluidHandler from = (IFluidHandler) te;
             int n = fill(d, from.drain(d.getOpposite(), room, false), true);
@@ -230,7 +240,8 @@ public class TileSluice extends TileSynced implements ISidedInventory, IFluidHan
     private void sweepHopperBowl() {
         int[] d = BlockSluice.dir(getBlockMetadata());
         int ex = xCoord + 2 * d[0], ez = zCoord + 2 * d[1], hy = yCoord - 1;
-        if (!(worldObj.getTileEntity(ex, hy, ez) instanceof TileEntityHopper)) return;
+        if (!worldObj.blockExists(ex, hy, ez) || !(worldObj.getTileEntity(ex, hy, ez) instanceof TileEntityHopper))
+            return;
         List<EntityItem> items = worldObj.getEntitiesWithinAABB(
             EntityItem.class,
             AxisAlignedBB.getBoundingBox(ex, hy + 0.5, ez, ex + 1, hy + 1, ez + 1));

@@ -3,6 +3,7 @@ package com.skyth.gtnhnihilo.living;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockFalling;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
@@ -115,13 +116,17 @@ public final class ShrineBuilder {
         BiomeShrine.Kind[] kinds = BiomeShrine.ring(type);
         int[] plan = plan(t, ring, kinds);
         int placed = 0;
-        boolean missing = false;
+        boolean missing = false, loose = false;
         for (int i = 0; i < plan.length && placed < budget; i++) {
             int[] p = ring.get(i);
             // never breaks the player's blocks
             if (plan[i] < 0 || !w.getBlock(p[0], p[1], p[2])
                 .isReplaceable(w, p[0], p[1], p[2])) continue;
             BiomeShrine.Kind kind = kinds[plan[i]];
+            if (!stays(w, kind.block, p[0], p[1], p[2])) {
+                loose = true;
+                continue;
+            }
             int meta = take(kind, source, actor);
             if (meta < 0) {
                 missing = true;
@@ -131,9 +136,18 @@ public final class ShrineBuilder {
             placed++;
         }
         if (placed > 0) return placed;
+        if (loose) {
+            if (actor != null) actor.addChatMessage(new ChatComponentTranslation("gtnhnihilo.shrine.build_ground"));
+            return 0;
+        }
         if (!missing) return -1;
         if (actor != null) actor.addChatMessage(new ChatComponentTranslation("gtnhnihilo.shrine.build_missing"));
         return 0;
+    }
+
+    /** False where the block would pop off (grass without soil) or fall (sand over the void) and be lost. */
+    private static boolean stays(World w, Block b, int x, int y, int z) {
+        return b instanceof BlockFalling ? !BlockFalling.func_149831_e(w, x, y - 1, z) : b.canBlockStay(w, x, y, z);
     }
 
     /**

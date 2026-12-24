@@ -215,6 +215,10 @@ final class VoidMachineSelfTest {
         if (!m.checkProcessing()
             .wasSuccessful()) return "doesn't run: " + mbState(m);
         int plain = made.getAsInt();
+        in.disableFilter = false; // the hatch's "only what the recipes use" switch
+        m.getStoredFluids();
+        if (!in.isFluidInputAllowed(FluidRegistry.getFluidStack("air", 1))) bad += "a filtering hatch keeps air out; ";
+        in.disableFilter = true;
         for (int i = 0; i < fluids.length; i++) {
             in.mFluid = fluids[i] == null ? null : FluidRegistry.getFluidStack(fluids[i], held[i]);
             boolean ran = m.checkProcessing()

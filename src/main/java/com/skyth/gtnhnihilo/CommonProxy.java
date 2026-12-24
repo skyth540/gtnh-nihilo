@@ -29,6 +29,7 @@ import com.skyth.gtnhnihilo.recipe.BarrelRegistry;
 import com.skyth.gtnhnihilo.recipe.CrucibleRegistry;
 import com.skyth.gtnhnihilo.recipe.InWaterCrafting;
 import com.skyth.gtnhnihilo.recipe.PebblingHandler;
+import com.skyth.gtnhnihilo.recipe.RecipeFitSelfTest;
 import com.skyth.gtnhnihilo.recipe.ReclamationPool;
 import com.skyth.gtnhnihilo.recipe.RockBreakerStones;
 import com.skyth.gtnhnihilo.recipe.SieveRegistry;
@@ -60,6 +61,7 @@ public class CommonProxy {
         Config.synchronizeConfiguration(event.getSuggestedConfigurationFile());
         GTNHNihilo.LOG.info("GTNHNihilo {} loading", Tags.VERSION);
         QuestBook.sync(event.getModConfigurationDirectory()); // before BetterQuesting reads its default quests
+        if (SelfTest.enabled()) RecipeFitSelfTest.trackOwners();
         SkyContent.preInit();
         // blocks the Biome Shrine's lightning throws into the sky; clients run the same flight
         EntityRegistry.registerModEntity(ThrownBlock.class, "thrown_block", 0, GTNHNihilo.instance, 160, 20, false);
@@ -83,7 +85,11 @@ public class CommonProxy {
         MinecraftForge.EVENT_BUS.register(new SpawnIsland());
         MinecraftForge.EVENT_BUS.register(new OceanSpawns());
         MinecraftForge.EVENT_BUS.register(new VisceraBoneMeal());
-        if (Config.stoneGeneration) MinecraftForge.EVENT_BUS.register(new FluidNature.Swim());
+        if (Config.stoneGeneration) {
+            MinecraftForge.EVENT_BUS.register(new FluidNature.Swim());
+            MinecraftForge.EVENT_BUS.register(new SkyFluids.Scoop());
+        }
+        if (DungeonBeacons.item != null) MinecraftForge.EVENT_BUS.register(new DungeonBeacons.Relink());
         if (SkyContent.twilightGravel != null) MinecraftForge.EVENT_BUS.register(new BlockTwilightGravel.Swap());
         if (SkyContent.cobbleGen != null) MinecraftForge.EVENT_BUS.register(new BlockCobbleGen.Pull());
 

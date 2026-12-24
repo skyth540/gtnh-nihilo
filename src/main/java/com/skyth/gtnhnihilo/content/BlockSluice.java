@@ -153,16 +153,32 @@ public class BlockSluice extends BlockShaped {
         return world.getTileEntity(x, y, z) instanceof TileSluice s ? s : null;
     }
 
+    /** The chute points away from whoever places the sluice. */
+    private static int facingFor(EntityLivingBase placer) {
+        return MathHelper.floor_double(placer.rotationYaw * 4f / 360f + 0.5) & 3;
+    }
+
+    /** Whether a sluice this player sets down at x, y, z has room for its chute. */
+    static boolean hasRoom(World world, int x, int y, int z, EntityLivingBase placer) {
+        int[] d = DIRS[facingFor(placer)];
+        int fx = x + d[0], fz = z + d[1];
+        return world.getBlock(fx, y, fz)
+            .isReplaceable(world, fx, y, fz);
+    }
+
+    /** Its two halves can't be pushed apart. */
+    @Override
+    public int getMobilityFlag() {
+        return 2;
+    }
+
     @Override
     public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
-        // the chute points away from the player
-        int facing = MathHelper.floor_double(placer.rotationYaw * 4f / 360f + 0.5) & 3;
-        int meta = tierOf(stack.getItemDamage()) | (facing << 1);
+        int meta = tierOf(stack.getItemDamage()) | (facingFor(placer) << 1);
         int[] d = dir(meta);
         int fx = x + d[0], fz = z + d[1];
-        if (!world.getBlock(fx, y, fz)
-            .isReplaceable(world, fx, y, fz)) {
-            // no room for the chute: give the sluice back
+        if (!hasRoom(world, x, y, z, placer)) {
+            // set down by something other than its item, which checks first: give the sluice back
             world.setBlockToAir(x, y, z);
             InvUtil.spawn(world, x + 0.5, y + 0.5, z + 0.5, new ItemStack(this, 1, tierOf(meta)));
             return;

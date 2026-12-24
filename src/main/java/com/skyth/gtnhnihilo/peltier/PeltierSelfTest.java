@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -130,6 +131,27 @@ public final class PeltierSelfTest {
                 + PeltierSpace.tier(pluto)
                 + ", Ross128b t"
                 + PeltierSpace.tier(ross));
+        StringBuilder stations = new StringBuilder();
+        for (String planet : new String[] { "Mars", "Jupiter", "Venus" }) {
+            try {
+                stations.append(
+                    PeltierSpace.station(
+                        (WorldProvider) Class
+                            .forName(
+                                "galaxyspace.SolarSystem.satellites." + planet.toLowerCase(Locale.ROOT)
+                                    + ".dimension.WorldProvider"
+                                    + planet
+                                    + "SS")
+                            .getConstructor()
+                            .newInstance()));
+            } catch (ReflectiveOperationException e) {
+                stations.append('?');
+            }
+        }
+        c.check(
+            "Peltier distance: a player's space station has its planet's tier (Mars 2, Jupiter 3, Venus 4)",
+            "234".contentEquals(stations),
+            stations.toString());
         c.check(
             "Peltier formulas: Generator 1A at 1,000 less 5% a tier (MV 23, HV 87 at 200; EV 409 at 250, 1,638 at 1,000+); Array diff x slices x 10 x efficiency, coils 5% to 100%",
             PeltierHeat.generatorOutput(200, 2) == 23 && PeltierHeat.generatorOutput(-200, 3) == 87
@@ -251,6 +273,25 @@ public final class PeltierSelfTest {
         place(nether, pn, ItemList.Hatch_Maintenance.get(1L), ax + 1, y, az);
         ao.checkStructure(true, co);
         an.checkStructure(true, cn);
+        // the only maintenance hatch on the end cap, where the row for one more slice is looked for too
+        nether.setBlock(ax + 1, y, az, SkyPeltier.housing, 0, 3);
+        int cap = az + 3 + 4 * an.slices();
+        for (int up : new int[] { 4, 5 }) {
+            nether.setBlockToAir(ax - 2, y + up, cap);
+            nether.setBlockToAir(ax + 2, y + up, cap);
+            int spine = nether.getBlock(ax - 2, y + up, cap - 1) == SkyPeltier.housing ? ax - 2 : ax + 2;
+            for (int sx : new int[] { ax - 2, ax + 2 })
+                if (up == 4 || sx == spine) nether.setBlock(sx, y + up, cap, SkyPeltier.housing, 0, 3);
+            place(nether, pn, ItemList.Hatch_Maintenance.get(1L), spine, y + up, cap);
+            an.checkStructure(true, cn);
+            c.check(
+                "Peltier Array: a Maintenance Hatch on the end cap's spine counts once, row " + up,
+                an.mMachine && an.mMaintenanceHatches.size() == 1 && an.slices() == 3,
+                "formed " + an.mMachine + " hatches " + an.mMaintenanceHatches.size() + " slices " + an.slices());
+            nether.setBlock(spine, y + up, cap, SkyPeltier.housing, 0, 3);
+        }
+        place(nether, pn, ItemList.Hatch_Maintenance.get(1L), ax + 1, y, az);
+        an.checkStructure(true, cn);
         PeltierLink.create(ao, "selftest array");
         PeltierLink.setLink(ao, "selftest array");
         PeltierLink.setLink(an, "selftest array");
@@ -307,8 +348,8 @@ public final class PeltierSelfTest {
         for (int t = 0; t < 41; t++) tick(cn);
         c.check(
             "Peltier Array: checking the structure again leaves the glow alone, switching the array off puts it out",
-            kept == hotMeta && junctionMeta(nether, ax, y, az) == 0,
-            kept + " " + junctionMeta(nether, ax, y, az));
+            kept == hotMeta && junctionMeta(nether, ax, y, az) == 0 && an.warm() == 0,
+            "warm " + an.warm() + " " + kept + " " + junctionMeta(nether, ax, y, az));
         c.check(
             "Peltier Housing and the Interface tell GT's multiblocks to check again when placed or broken",
             GregTechAPI.isMachineBlock(SkyPeltier.housing, 0)

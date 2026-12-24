@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.skyth.gtnhnihilo.peltier.SkyPeltier;
 
+import codechicken.nei.ItemSorter;
 import gregtech.api.GregTechAPI;
 
 /**
@@ -48,6 +49,7 @@ public abstract class MixinItemSorter_NihiloOrder {
         at = @At("HEAD"),
         cancellable = true)
     private void gtnhnihilo$order(ItemStack a, ItemStack b, CallbackInfoReturnable<Integer> cir) {
+        if (!gtnhnihilo$byId()) return;
         // NEI compares the whole item list with this: most pairs stop at the first test
         int ra = gtnhnihilo$rank(a), rb = ra < 0 ? -1 : gtnhnihilo$rank(b);
         if (ra < 0) {
@@ -55,6 +57,15 @@ public abstract class MixinItemSorter_NihiloOrder {
             rb = ra < 0 ? -1 : gtnhnihilo$peltier(b);
         }
         if (rb >= 0 && ra != rb) cir.setReturnValue(Integer.compare(ra, rb));
+    }
+
+    /** Only while NEI sorts by id before name and damage: among items sorted by name an order of our own can't fit. */
+    private static boolean gtnhnihilo$byId() {
+        for (ItemSorter.SortEntry e : ItemSorter.list) {
+            if ("id".equals(e.name)) return true;
+            if ("name".equals(e.name) || "damage".equals(e.name)) return false;
+        }
+        return false;
     }
 
     private static int gtnhnihilo$peltier(ItemStack s) {

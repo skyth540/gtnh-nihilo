@@ -396,10 +396,15 @@ public class MTEPeltierArray extends MTEEnhancedMultiBlockBase<MTEPeltierArray>
         if (!checkPiece(MAIN, 3, 5, 0, errors)) return;
         while (built < MAX_SLICES) {
             int airsBefore = airs.size(), junctionsBefore = junctions.size();
+            int casingsBefore = casings, hatchesBefore = mMaintenanceHatches.size();
             if (!checkPiece(SLICE, 3, 5, sliceDepth(built))) {
                 airs.subList(airsBefore, airs.size())
                     .clear();
                 junctions.subList(junctionsBefore, junctions.size())
+                    .clear();
+                // the end cap's housing and hatch, met here first; it counts them itself below
+                casings = casingsBefore;
+                mMaintenanceHatches.subList(hatchesBefore, mMaintenanceHatches.size())
                     .clear();
                 break;
             }
@@ -439,7 +444,7 @@ public class MTEPeltierArray extends MTEEnhancedMultiBlockBase<MTEPeltierArray>
     @Override
     public boolean doRandomMaintenanceDamage() {
         boolean ok = super.doRandomMaintenanceDamage();
-        if (mMaxProgresstime > 0 && usedDiff > 75 && ++wearTicks >= 1000) {
+        if (shouldCheckMaintenance() && mMaxProgresstime > 0 && usedDiff > 75 && ++wearTicks >= 1000) {
             wearTicks = 0;
             int extra = usedDiff - 75; // GT's roll covers the first 75
             if (getBaseMetaTileEntity().getRandomNumber(6000 * 75) < extra) causeMaintenanceIssue();
@@ -461,9 +466,10 @@ public class MTEPeltierArray extends MTEEnhancedMultiBlockBase<MTEPeltierArray>
 
     private void setJunctions(List<ChunkCoordinates> at, int meta) {
         World w = getBaseMetaTileEntity().getWorld();
-        for (ChunkCoordinates p : at) if (w.getBlock(p.posX, p.posY, p.posZ) == SkyPeltier.junction
-            && w.getBlockMetadata(p.posX, p.posY, p.posZ) != meta)
-            w.setBlockMetadataWithNotify(p.posX, p.posY, p.posZ, meta, 2);
+        for (ChunkCoordinates p : at)
+            if (w.blockExists(p.posX, p.posY, p.posZ) && w.getBlock(p.posX, p.posY, p.posZ) == SkyPeltier.junction
+                && w.getBlockMetadata(p.posX, p.posY, p.posZ) != meta)
+                w.setBlockMetadataWithNotify(p.posX, p.posY, p.posZ, meta, 2);
     }
 
     // ---- the pair ----
@@ -600,7 +606,7 @@ public class MTEPeltierArray extends MTEEnhancedMultiBlockBase<MTEPeltierArray>
         if (coreTier < 1) return idleCold("no_core");
         if (pipeTier < 1) return idleCold("no_solenoid");
         if (coilTier < 1) return idleCold("no_coils");
-        if (mMaintenanceHatches.size() != 1) return idleCold("no_maintenance");
+        if (shouldCheckMaintenance() && mMaintenanceHatches.size() != 1) return idleCold("no_maintenance");
         singularity = coreTier != QUANTUM_CORE || singularityInCore();
         if (!singularity) return idleCold("no_singularity");
         PeltierLink.Pair p = PeltierLink.other(this);
@@ -653,8 +659,10 @@ public class MTEPeltierArray extends MTEEnhancedMultiBlockBase<MTEPeltierArray>
     @Override
     public void onPostTick(IGregTechTileEntity base, long tick) {
         super.onPostTick(base, tick);
-        // switched off: checkProcessing no longer runs to put the glow out
-        if (tinted != 0 && mMaxProgresstime <= 0 && base.isServerSide() && !base.isAllowedToWork()) tint(0);
+        if (!base.isServerSide()) return;
+        // switched off or taken apart: checkProcessing no longer runs to cool it down and put the glow out
+        if (mMaxProgresstime <= 0 && (!base.isAllowedToWork() || !mMachine && mStartUpCheck < 0)) warm = 0;
+        if (tinted != 0 && mMaxProgresstime <= 0 && !base.isAllowedToWork()) tint(0);
     }
 
     @Override

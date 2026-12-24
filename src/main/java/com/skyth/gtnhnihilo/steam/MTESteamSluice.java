@@ -5,7 +5,6 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static gregtech.api.util.GTStructureUtility.chainAllGlasses;
 import static gregtech.api.util.GTStructureUtility.ofAnyWater;
-import static gregtech.api.util.GTUtility.validMTEList;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +38,6 @@ import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.objects.XSTR;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
@@ -192,8 +190,8 @@ public class MTESteamSluice extends MTESteamSkyMulti<MTESteamSluice> {
         // still filling, or boiling dry for the other fluid
         if (fluid != null && !troughsFullOf(fluid))
             return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.steam_troughs_filling");
-        MTEHatchInput hatch = fluid == null ? null : hatchWith(fluid, SieveRegistry.FLUID_PER_BLOCK);
-        if (hatch == null) return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.steam_no_wash");
+        if (fluid == null || !inHatches(fluid, SieveRegistry.FLUID_PER_BLOCK))
+            return SimpleCheckRecipeResult.ofFailure("gtnhnihilo.steam_no_wash");
 
         boolean meshLow = false;
         for (ItemStack s : inputs) {
@@ -201,22 +199,22 @@ public class MTESteamSluice extends MTESteamSkyMulti<MTESteamSluice> {
             DropTable t = SieveRegistry.find(s, fluid);
             if (t == null) continue;
             if (mesh >= t.minTier()) {
-                int n = Math.min(getTrueParallel(), s.stackSize);
-                return wash(t, mesh, s, hatch, Math.min(n, hatch.getFluid().amount / SieveRegistry.FLUID_PER_BLOCK));
+                int n = Math.min(getTrueParallel(), s.stackSize), per = SieveRegistry.FLUID_PER_BLOCK;
+                return wash(t, mesh, s, fluid, depleteInputQuantity(new FluidStack(fluid, n * per), true) / per);
             }
             meshLow = true;
         }
         return SimpleCheckRecipeResult.ofFailure(meshLow ? "gtnhnihilo.steam_mesh_low" : "gtnhnihilo.steam_no_wash");
     }
 
-    private CheckRecipeResult wash(DropTable t, int mesh, ItemStack input, MTEHatchInput hatch, int n) {
+    private CheckRecipeResult wash(DropTable t, int mesh, ItemStack input, Fluid fluid, int n) {
         List<ItemStack> outs = new ArrayList<>();
         for (int i = 0; i < n; i++) for (ItemStack o : t.roll(XSTR.XSTR_INSTANCE, 1f, mesh)) merge(outs, o);
         ItemStack[] out = outs.toArray(new ItemStack[0]);
         if (out.length > 0 && !canOutputAll(out)) return CheckRecipeResultRegistry.ITEM_OUTPUT_FULL;
 
         input.stackSize -= n;
-        hatch.drain(n * SieveRegistry.FLUID_PER_BLOCK, true);
+        depleteInputQuantity(new FluidStack(fluid, n * SieveRegistry.FLUID_PER_BLOCK), false);
         updateSlots();
 
         mOutputItems = out;
@@ -240,9 +238,7 @@ public class MTESteamSluice extends MTESteamSkyMulti<MTESteamSluice> {
     // ---- the troughs: filled from the hatch, boiled dry to switch fluids ----
 
     /** Fluids the troughs can hold: what the sluice washes with. */
-    private static boolean washFluid(Fluid f) {
-        return f == FluidRegistry.WATER || f == FluidRegistry.LAVA;
-    }
+    private static final Fluid[] WASH = { FluidRegistry.WATER, FluidRegistry.LAVA };
 
     private static boolean isSource(World w, int[] p, Fluid f) {
         return w.getBlock(p[0], p[1], p[2]) == f.getBlock() && w.getBlockMetadata(p[0], p[1], p[2]) == 0;
@@ -271,22 +267,9 @@ public class MTESteamSluice extends MTESteamSkyMulti<MTESteamSluice> {
         return true;
     }
 
-    private long hatchAmount(Fluid f) {
-        long n = 0;
-        for (MTEHatchInput h : validMTEList(mInputHatches)) {
-            FluidStack s = h.getFluid();
-            if (s != null && s.getFluid() == f) n += s.amount;
-        }
-        return n;
-    }
-
-    /** The first input hatch with at least this much of the fluid, or null. */
-    private MTEHatchInput hatchWith(Fluid f, int amount) {
-        for (MTEHatchInput h : validMTEList(mInputHatches)) {
-            FluidStack s = h.getFluid();
-            if (s != null && s.getFluid() == f && s.amount >= amount) return h;
-        }
-        return null;
+    /** The input hatches together hold at least this much of the fluid, in any of their slots. */
+    private boolean inHatches(Fluid f, int amount) {
+        return depleteInputQuantity(new FluidStack(f, amount), true) >= amount;
     }
 
     /**
@@ -296,15 +279,22 @@ public class MTESteamSluice extends MTESteamSkyMulti<MTESteamSluice> {
     public void tendTroughs() {
         if (troughs.isEmpty()) return;
         World w = getBaseMetaTileEntity().getWorld();
+        for (int[] p : troughs) if (!w.blockExists(p[0], p[1], p[2])) return;
+        startRecipeProcessing(); // an ME hatch only gives anything in here
+        try {
+            tendTroughs(w);
+        } finally {
+            endRecipeProcessing();
+        }
+    }
+
+    private void tendTroughs(World w) {
         Fluid now = troughFluid();
         Fluid want = now;
-        if (now == null || hatchAmount(now) < SieveRegistry.FLUID_PER_BLOCK) {
-            for (MTEHatchInput h : validMTEList(mInputHatches)) {
-                FluidStack s = h.getFluid();
-                if (s != null && s.getFluid() != now && washFluid(s.getFluid()) && s.amount >= TROUGH_FILL) {
-                    want = s.getFluid();
-                    break;
-                }
+        if (now == null || !inHatches(now, SieveRegistry.FLUID_PER_BLOCK)) {
+            for (Fluid f : WASH) if (f != now && inHatches(f, TROUGH_FILL)) {
+                want = f;
+                break;
             }
         }
         if (want == null) return;
@@ -318,9 +308,8 @@ public class MTESteamSluice extends MTESteamSkyMulti<MTESteamSluice> {
         }
         for (int[] p : troughs) {
             if (isSource(w, p, want)) continue;
-            MTEHatchInput h = hatchWith(want, TROUGH_FILL);
-            if (h == null) break;
-            h.drain(TROUGH_FILL, true);
+            if (!inHatches(want, TROUGH_FILL)) break;
+            depleteInputQuantity(new FluidStack(want, TROUGH_FILL), false);
             w.setBlock(p[0], p[1], p[2], want.getBlock(), 0, 2);
         }
     }

@@ -24,6 +24,7 @@ import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
+import gregtech.api.metatileentity.implementations.MTEHatchMultiInput;
 import gregtech.api.util.GTUtility;
 import gtPlusPlus.xmod.gregtech.api.enums.GregtechItemList;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase;
@@ -247,6 +248,32 @@ public final class SteamSelfTest {
             "Steam Sluice switches its troughs between water and lava by what's in the hatch",
             lava && m.troughsFullOf(FluidRegistry.WATER),
             "lava full=" + lava + " then " + m.troughFluid());
+
+        // a Quadruple Input Hatch with the water in its second slot, behind another fluid
+        w.setBlockToAir(x - 1, y - 1, z);
+        t[4] = place(w, p, ItemList.Hatch_Input_Multi_2x2_EV.get(1L), x - 1, y - 1, z);
+        MTEHatchMultiInput quad = (MTEHatchMultiInput) t[4].getMetaTileEntity();
+        m.checkStructure(true, t[0]);
+        quad.setFluid(new FluidStack(FluidRegistry.LAVA, 500), 0);
+        quad.setFluid(new FluidStack(FluidRegistry.WATER, 8000), 1);
+        t[2].setInventorySlotContents(2, new ItemStack(Blocks.gravel, 8));
+        for (int i = 0; i < 2 * MTESteamSluice.TICKS_LP && count(t[2], Item.getItemFromBlock(Blocks.gravel)) > 0; i++) {
+            tick(t);
+            takeAll(t[3]);
+        }
+        FluidStack behind = quad.getFluid(1);
+        c.check(
+            "Steam Sluice washes with water from any slot of a Quadruple Input Hatch",
+            m.mMachine && count(t[2], Item.getItemFromBlock(Blocks.gravel)) == 0
+                && behind != null
+                && behind.amount == 8000 - 8 * 100
+                && quad.getFluid(0).amount == 500,
+            "formed=" + m.mMachine
+                + " gravel="
+                + count(t[2], Item.getItemFromBlock(Blocks.gravel))
+                + " water="
+                + (behind == null ? 0 : behind.amount)
+                + state(m));
     }
 
     /** Tops the hatch up with {@code f} and lets the sluice tend its troughs until they are full of it. */

@@ -153,9 +153,8 @@ public class MTESteamStoneGenerator extends MTESteamSkyMulti<MTESteamStoneGenera
 
     /** Whether the input hatches hold at least {@link SkySteam#KEPT_FLUID} L of this fluid between them. */
     private boolean has(FluidStack need) {
-        long n = 0;
-        for (FluidStack f : getStoredFluids()) if (f != null && f.getFluid() == need.getFluid()) n += f.amount;
-        return n >= SkySteam.KEPT_FLUID;
+        FluidStack kept = new FluidStack(need.getFluid(), SkySteam.KEPT_FLUID);
+        return depleteInputQuantity(kept, true) >= kept.amount;
     }
 
     @Override

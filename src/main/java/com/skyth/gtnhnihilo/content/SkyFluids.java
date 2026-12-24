@@ -29,6 +29,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.entity.player.FillBucketEvent;
 import net.minecraftforge.fluids.BlockFluidClassic;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidContainerRegistry;
@@ -42,6 +43,7 @@ import com.skyth.gtnhnihilo.recipe.StoneGenTable;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
@@ -176,6 +178,28 @@ public final class SkyFluids {
             0.5f,
             2.6f + (w.rand.nextFloat() - w.rand.nextFloat()) * 0.8f);
         smoke(w, x, y, z, 8);
+    }
+
+    /** An empty bucket picks up a source of our fluid blocks; vanilla's only takes water and lava. */
+    public static final class Scoop {
+
+        @SubscribeEvent
+        public void onFill(FillBucketEvent e) {
+            if (e.world.isRemote || e.getResult() != Event.Result.DEFAULT
+                || e.current == null
+                || e.current.getItem() != Items.bucket
+                || e.target == null
+                || e.target.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) return;
+            int x = e.target.blockX, y = e.target.blockY, z = e.target.blockZ;
+            if (!(e.world.getBlock(x, y, z) instanceof BlockSkyFluid b) || e.world.getBlockMetadata(x, y, z) != 0
+                || !e.world.canMineBlock(e.entityPlayer, x, y, z)
+                || !e.entityPlayer.canPlayerEdit(x, y, z, e.target.sideHit, e.current)) return;
+            ItemStack full = filledBucket(b.getFluid());
+            if (full == null) return;
+            e.world.setBlockToAir(x, y, z);
+            e.result = full;
+            e.setResult(Event.Result.ALLOW);
+        }
     }
 
     // ---- the world block ----

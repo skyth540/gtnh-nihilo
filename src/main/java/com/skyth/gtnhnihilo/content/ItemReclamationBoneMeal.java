@@ -14,7 +14,9 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.IPlantable;
+import net.minecraftforge.common.util.BlockSnapshot;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.ForgeEventFactory;
 
 import com.skyth.gtnhnihilo.Config;
 import com.skyth.gtnhnihilo.recipe.ReclamationPool;
@@ -114,7 +116,7 @@ public class ItemReclamationBoneMeal extends Item {
      * with air above within 2 blocks. The ground is never changed: a plant that wouldn't grow there (cactus, lily
      * pads...) is put there anyway. False only for something that isn't a block at all.
      */
-    private static boolean plant(World world, EntityPlayer player, int x, int y, int z, ItemStack s, boolean first,
+    static boolean plant(World world, EntityPlayer player, int x, int y, int z, ItemStack s, boolean first,
         boolean nether, boolean planet) {
         Plant p = Plant.of(world, s);
         if (p == null) return false;
@@ -128,13 +130,13 @@ public class ItemReclamationBoneMeal extends Item {
             Block ground = world.getBlock(gx, gy, gz);
             boolean same = nether ? netherSoil(ground) : soil(ground, planet);
             if (!same || !world.isAirBlock(gx, gy + 1, gz)) continue;
+            if (p.block == Blocks.double_plant && !world.isAirBlock(gx, gy + 2, gz)) continue; // no room for its top
             // only where the ground holds it: a plant Forge says can't stand there pops off at the next block update
             if (p.block instanceof IPlantable pl && !ground.canSustainPlant(world, gx, gy, gz, ForgeDirection.UP, pl)) {
                 // Forge says no; the plant's own rule may still allow it (BOP's flowers): try it and take it back
                 p.set(world, gx, gy + 1, gz);
                 boolean stays = p.block.canBlockStay(world, gx, gy + 1, gz);
-                if (world.getBlock(gx, gy + 2, gz) == p.block) world.setBlock(gx, gy + 2, gz, Blocks.air, 0, 2);
-                world.setBlock(gx, gy + 1, gz, Blocks.air, 0, 2);
+                p.clear(world, gx, gy + 1, gz);
                 if (!stays) continue;
             }
             // the way a player would place it (double plants get their top half)
@@ -145,11 +147,16 @@ public class ItemReclamationBoneMeal extends Item {
                 && !world.isAirBlock(gx, gy + 1, gz)) {
                 if (world.getBlock(gx, gy + 1, gz)
                     .canBlockStay(world, gx, gy + 1, gz)) return done(world, gx, gy, gz);
-                world.setBlock(gx, gy + 2, gz, Blocks.air, 0, 2);
-                world.setBlock(gx, gy + 1, gz, Blocks.air, 0, 2);
+                p.clear(world, gx, gy + 1, gz);
             }
             // the ground stays what it is: the plant is put there even if it would not grow there
+            BlockSnapshot air = BlockSnapshot.getBlockSnapshot(world, gx, gy + 1, gz);
             p.set(world, gx, gy + 1, gz);
+            if (ForgeEventFactory.onPlayerBlockPlace(player, air, ForgeDirection.UP)
+                .isCanceled()) {
+                p.clear(world, gx, gy + 1, gz); // someone else's claim
+                continue;
+            }
             return done(world, gx, gy, gz);
         }
         return false;
@@ -191,8 +198,18 @@ public class ItemReclamationBoneMeal extends Item {
             return p == null || p.block == null || p.block == Blocks.air ? null : p;
         }
 
-        /** Two-block plants (BOP's eyebulb) get their top half too. */
+        /** Takes it away again, with its top half if it has one. */
+        void clear(World world, int x, int y, int z) {
+            if (world.getBlock(x, y + 1, z) == block) world.setBlock(x, y + 1, z, Blocks.air, 0, 2);
+            world.setBlock(x, y, z, Blocks.air, 0, 2);
+        }
+
+        /** Two-block plants (sunflowers, BOP's eyebulb) get their top half too. */
         void set(World world, int x, int y, int z) {
+            if (block == Blocks.double_plant) {
+                Blocks.double_plant.func_149889_c(world, x, y, z, meta, 2);
+                return;
+            }
             world.setBlock(x, y, z, block, meta, 2);
             if (meta == 13 && "BiomesOPlenty:flowers".equals(Block.blockRegistry.getNameForObject(block))
                 && world.isAirBlock(x, y + 1, z)) world.setBlock(x, y + 1, z, block, 14, 2);

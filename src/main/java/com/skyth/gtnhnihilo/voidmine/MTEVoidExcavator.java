@@ -177,6 +177,12 @@ public class MTEVoidExcavator extends MTEEnhancedMultiBlockBase<MTEVoidExcavator
         return SkyVoid.VOID_ORES;
     }
 
+    /** The air isn't in any recipe, so an Input Hatch that only takes what the recipes use would keep it out. */
+    @Override
+    protected boolean filtersFluid() {
+        return false;
+    }
+
     @Override
     public @NotNull CheckRecipeResult checkProcessing() {
         World w = getBaseMetaTileEntity().getWorld();

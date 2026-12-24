@@ -63,17 +63,19 @@ public final class ChunkBiomes {
     }
 
     /**
-     * Sets only the columns that have biome {@code from} to {@code to}, then resends the chunk to the players who see
+     * Sets only the columns that have biome {@code from} to {@code to}, or to their own id in {@code each} (z * 16 + x)
+     * unless that is null, then resends the chunk to the players who see
      * it (the biome packet covers whole chunks only).
      */
-    public static void setColumns(World w, int cx, int cz, BiomeGenBase from, BiomeGenBase to) {
+    public static void setColumns(World w, int cx, int cz, BiomeGenBase from, BiomeGenBase to, int[] each) {
         Chunk c = w.getChunkFromChunkCoords(cx, cz);
         short[] wide = shortArray(c);
         byte[] narrow = wide == null ? c.getBiomeArray() : null;
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
             if (w.getBiomeGenForCoords((cx << 4) + x, (cz << 4) + z) != from) continue;
-            if (wide != null) wide[z << 4 | x] = (short) to.biomeID;
-            else narrow[z << 4 | x] = (byte) to.biomeID;
+            int i = z << 4 | x, id = each == null ? to.biomeID : each[i];
+            if (wide != null) wide[i] = (short) id;
+            else narrow[i] = (byte) id;
         }
         c.setChunkModified();
         if (w instanceof WorldServer ws)

@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
@@ -157,7 +158,7 @@ public final class DimensionAirs {
     /** NEI: which air an Air Intake Hatch takes in where. */
     public static RecipeMap<RecipeMapBackend> INTAKE;
 
-    private static final Map<Class<?>, Air> BY_PROVIDER = new HashMap<>();
+    private static final Map<Class<?>, Air> BY_PROVIDER = new ConcurrentHashMap<>();
     private static final Air NONE = new Air("", "", "", 0);
 
     private DimensionAirs() {}

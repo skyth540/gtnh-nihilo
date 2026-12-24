@@ -25,6 +25,7 @@ import net.minecraftforge.common.util.FakePlayerFactory;
 
 import com.mojang.authlib.GameProfile;
 import com.skyth.gtnhnihilo.content.AirSelfTest;
+import com.skyth.gtnhnihilo.content.PlacementSelfTest;
 import com.skyth.gtnhnihilo.content.PlantSelfTest;
 import com.skyth.gtnhnihilo.content.SluiceSelfTest;
 import com.skyth.gtnhnihilo.endgame.DungeonSelfTest;
@@ -38,6 +39,7 @@ import com.skyth.gtnhnihilo.recipe.AE2SelfTest;
 import com.skyth.gtnhnihilo.recipe.GapSelfTest;
 import com.skyth.gtnhnihilo.recipe.NeiLayoutSelfTest;
 import com.skyth.gtnhnihilo.recipe.PoolSelfTest;
+import com.skyth.gtnhnihilo.recipe.RecipeFitSelfTest;
 import com.skyth.gtnhnihilo.recipe.ReclamationPool;
 import com.skyth.gtnhnihilo.recipe.SkyRecipeMaps;
 import com.skyth.gtnhnihilo.steam.SteamSelfTest;
@@ -91,6 +93,7 @@ public final class SelfTest {
             BlockSelfTest.testCrucibles(w, p, x + 12, y, z);
             BlockSelfTest.testReclamation(w, p, x + 15, y, z + 30); // its own 5x5 of grass
             PlantSelfTest.run(w, p, x + 180, y, z + 200, SelfTest::check);
+            PlacementSelfTest.run(w, p, x + 400, y, z + 1200, SelfTest::check);
             PoolSelfTest.run(w, p, x + 18, y, z, SelfTest::check);
             GapSelfTest.run(w, x + 300, y, z + 800, SelfTest::check); // rubble, soul sand
             CraftingSelfTest.testCrafting(w);
@@ -115,6 +118,7 @@ public final class SelfTest {
             if (Config.dimensionAirs) AirSelfTest.run(x + 140, y, z + 60, SelfTest::check);
             if (Config.peltier) PeltierSelfTest.run(w, x + 120, y, z + 60, SelfTest::check);
             AE2SelfTest.run(SelfTest::check);
+            RecipeFitSelfTest.run(SelfTest::check);
             if (Config.nodeSeeds && SkyMagic.thaumcraft)
                 NodeSeedSelfTest.run(w, p, x + 60, y, z + 320, SelfTest::check);
             MagicSelfTest.run(w, p, x + 60, y, z + 260, SelfTest::check);

@@ -175,12 +175,12 @@ public final class AirSelfTest {
             FluidStack held = h.getFillableStack();
             boolean slow = held != null && held.amount == 2 && held.getFluid() == h.getFluidToGenerate();
             Fluid air = FluidRegistry.getFluid("air");
-            boolean full = h.fill(ForgeDirection.DOWN, new FluidStack(air, 500), true) == 0;
+            boolean replaces = h.fill(ForgeDirection.DOWN, new FluidStack(air, 500), false) == 500;
             h.setFillableStack(null);
             boolean piped = h.fill(ForgeDirection.DOWN, new FluidStack(air, 500), true) == 500
                 && h.fill(ForgeDirection.DOWN, new FluidStack(air, 200_000), true) == h.getCapacity() - 500
                 && h.fill(ForgeDirection.DOWN, new FluidStack(FluidRegistry.WATER, 500), true) == 0;
-            return amounts && slow && full && piped;
+            return amounts && slow && replaces && piped;
         } finally {
             w.setBlockToAir(x, y, z);
         }

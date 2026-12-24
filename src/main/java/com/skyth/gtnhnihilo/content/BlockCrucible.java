@@ -1,6 +1,7 @@
 package com.skyth.gtnhnihilo.content;
 
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
@@ -24,6 +25,12 @@ public class BlockCrucible extends BlockShaped {
         setBlockName("gtnhnihilo.crucible");
         setHarvestLevel("axe", 0, 0);
         setHarvestLevel("pickaxe", 0, 1);
+    }
+
+    /** The wooden and the unfired one come off by hand, like the Wooden Barrel. */
+    @Override
+    public boolean canHarvestBlock(EntityPlayer player, int meta) {
+        return meta == 0 || meta == UNFIRED || super.canHarvestBlock(player, meta);
     }
 
     @Override

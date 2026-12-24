@@ -45,13 +45,20 @@ public final class ShrineDecay {
 
         public final int cx, cz, biome, original;
         public final long expires;
+        /** The biome of each column from before, if they weren't all the same; else null. */
+        final int[] columns;
 
         Change(int cx, int cz, int biome, int original, long expires) {
+            this(cx, cz, biome, original, expires, null);
+        }
+
+        Change(int cx, int cz, int biome, int original, long expires, int[] columns) {
             this.cx = cx;
             this.cz = cz;
             this.biome = biome;
             this.original = original;
             this.expires = expires;
+            this.columns = columns;
         }
     }
 
@@ -76,7 +83,8 @@ public final class ShrineDecay {
                     c.getInteger("cz"),
                     c.getInteger("biome"),
                     c.getInteger("original"),
-                    c.getLong("expires"));
+                    c.getLong("expires"),
+                    c.getIntArray("columns").length == 256 ? c.getIntArray("columns") : null);
                 changes.put(key(ch.cx, ch.cz), ch);
             }
         }
@@ -91,6 +99,7 @@ public final class ShrineDecay {
                 c.setInteger("biome", ch.biome);
                 c.setInteger("original", ch.original);
                 c.setLong("expires", ch.expires);
+                if (ch.columns != null) c.setIntArray("columns", ch.columns);
                 l.appendTag(c);
             }
             t.setTag("changes", l);
@@ -134,11 +143,26 @@ public final class ShrineDecay {
         Data d = data(w);
         Change old = d.changes.get(key(cx, cz));
         int now = w.getBiomeGenForCoords((cx << 4) + 8, (cz << 4) + 8).biomeID;
-        int original = old != null && old.biome == now ? old.original : now;
-        if (original == target.biomeID) d.changes.remove(key(cx, cz)); // back to the old biome: nothing to wear off
-        else d.changes
-            .put(key(cx, cz), new Change(cx, cz, target.biomeID, original, w.getTotalWorldTime() + lifetimeTicks()));
+        boolean again = old != null && old.biome == now;
+        int original = again ? old.original : now;
+        int[] columns = again ? old.columns : mixed(w, cx, cz);
+        if (original == target.biomeID && columns == null) d.changes.remove(key(cx, cz)); // back to the old biome:
+                                                                                          // nothing to wear off
+        else d.changes.put(
+            key(cx, cz),
+            new Change(cx, cz, target.biomeID, original, w.getTotalWorldTime() + lifetimeTicks(), columns));
         d.markDirty();
+    }
+
+    /** The biome of every column (z * 16 + x), or null if they are all the same. */
+    private static int[] mixed(World w, int cx, int cz) {
+        int[] columns = new int[256];
+        boolean mixed = false;
+        for (int i = 0; i < 256; i++) {
+            columns[i] = w.getBiomeGenForCoords((cx << 4) + (i & 15), (cz << 4) + (i >> 4)).biomeID;
+            mixed |= columns[i] != columns[0];
+        }
+        return mixed ? columns : null;
     }
 
     /** The change on this chunk, or null. */
@@ -171,8 +195,8 @@ public final class ShrineDecay {
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++)
             if (w.getBiomeGenForCoords((ch.cx << 4) + x, (ch.cz << 4) + z) == from) still++;
         if (still == 0) return; // changed again since (Witchery): leave it
-        if (still == 256) ChunkBiomes.setChunkBiome(w, ch.cx, ch.cz, to);
-        else ChunkBiomes.setColumns(w, ch.cx, ch.cz, from, to);
+        if (still == 256 && ch.columns == null) ChunkBiomes.setChunkBiome(w, ch.cx, ch.cz, to);
+        else ChunkBiomes.setColumns(w, ch.cx, ch.cz, from, to, ch.columns);
         GTNHNihilo.LOG.info(
             "Biome Shrine change at chunk {},{} wore off: {} back to {}",
             ch.cx,

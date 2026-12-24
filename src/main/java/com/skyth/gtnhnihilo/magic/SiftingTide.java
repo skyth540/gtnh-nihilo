@@ -45,9 +45,10 @@ public final class SiftingTide {
     private static final class Watch {
 
         ItemStack washing;
-        float progress;
         Fluid fluid;
         int tier;
+        /** World time of the last look. */
+        long seen;
     }
 
     private static final Map<TileSluice, Watch> WATCH = new WeakHashMap<>();
@@ -81,8 +82,11 @@ public final class SiftingTide {
     static int watch(TileSluice s, Payer payer) {
         Watch o = WATCH.computeIfAbsent(s, k -> new Watch());
         int bonus = 0;
-        float step = 1f / s.ticksPerBatch();
-        if (o.washing != null && s.contents != o.washing && o.progress >= 1f - step * (INTERVAL + 1)) {
+        long now = s.getWorldObj()
+            .getTotalWorldTime();
+        // the block on the mesh only changes when it is done; one from before the ritual last stopped doesn't count
+        boolean fresh = now - o.seen <= 2 * INTERVAL;
+        if (o.washing != null && s.contents != o.washing && fresh) {
             DropTable table = SieveRegistry.find(o.washing, o.fluid);
             Random r = chance != null ? chance : s.getWorldObj().rand;
             for (int k = 0; table != null && o.tier >= 0 && k < o.washing.stackSize; k++) {
@@ -93,7 +97,7 @@ public final class SiftingTide {
             }
         }
         o.washing = s.contents;
-        o.progress = s.progress;
+        o.seen = now;
         FluidStack f = s.tank.getFluid();
         o.fluid = f == null ? null : f.getFluid();
         o.tier = ItemMesh.tier(s.mesh);

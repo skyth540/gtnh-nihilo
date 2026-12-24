@@ -176,7 +176,8 @@ public final class SkyLiving {
 
     /**
      * Biome catalysts (MV Mixer): the biome's own blocks and plants, Reclamation Bone Meal and a fluid (Biomass for
-     * living land, Salt Water for the sea). {@link #catalyst} adds 4 each of two infused dusts (Twilight Forest's deep
+     * living land, Salt Water for the sea). At most four, as an MV Mixer has six slots: {@link #catalyst} adds 4 each
+     * of two infused dusts (Twilight Forest's deep
      * Thaumcraft veins) for the biome's aspects.
      */
     private static void catalystRecipes() {
@@ -188,7 +189,6 @@ public final class SkyLiving {
             ItemBiomeCatalyst.PLAINS,
             biomass,
             new ItemStack(Blocks.dirt, 32),
-            new ItemStack(Items.wheat_seeds, 16),
             new ItemStack(Blocks.tallgrass, 16, 1),
             new ItemStack(Blocks.red_flower, 8),
             rbm(4));
@@ -198,7 +198,6 @@ public final class SkyLiving {
             new ItemStack(Blocks.sapling, 8, 0),
             new ItemStack(Blocks.sapling, 8, 2),
             new ItemStack(Blocks.log, 16, 0),
-            ore(OrePrefixes.dust, Materials.Wood, 16),
             rbm(4));
         catalyst(
             ItemBiomeCatalyst.BIRCH_FOREST,
@@ -213,7 +212,6 @@ public final class SkyLiving {
             new ItemStack(Blocks.sapling, 16, 5),
             new ItemStack(Blocks.log2, 16, 1),
             new ItemStack(Blocks.red_mushroom, 8),
-            new ItemStack(Blocks.brown_mushroom, 8),
             rbm(4));
         catalyst(
             ItemBiomeCatalyst.TAIGA,
@@ -228,8 +226,6 @@ public final class SkyLiving {
             new ItemStack(Blocks.sapling, 32, 1),
             new ItemStack(Blocks.log, 32, 1),
             new ItemStack(Blocks.mossy_cobblestone, 8),
-            new ItemStack(Blocks.tallgrass, 8, 2),
-            new ItemStack(Blocks.brown_mushroom, 8),
             rbm(4));
         catalyst(
             ItemBiomeCatalyst.COLD_TAIGA,
@@ -250,7 +246,6 @@ public final class SkyLiving {
             water,
             new ItemStack(Blocks.stone, 32),
             new ItemStack(Blocks.gravel, 16),
-            new ItemStack(Blocks.sapling, 8, 1),
             ore(OrePrefixes.dust, Materials.Emerald, 1),
             rbm(4));
         catalyst(
@@ -258,18 +253,14 @@ public final class SkyLiving {
             biomass2,
             new ItemStack(Blocks.sapling, 16, 3),
             new ItemStack(Blocks.log, 16, 3),
-            new ItemStack(Blocks.vine, 16),
             new ItemStack(Items.dye, 8, 3),
-            new ItemStack(Blocks.melon_block, 4),
             rbm(4));
         catalyst(
             ItemBiomeCatalyst.SWAMP,
             biomass2,
             mud != null ? mud : new ItemStack(Blocks.dirt, 16),
-            new ItemStack(Blocks.vine, 16),
             new ItemStack(Blocks.waterlily, 8),
             new ItemStack(Items.slime_ball, 4),
-            new ItemStack(Blocks.brown_mushroom, 4),
             rbm(4));
         catalyst(
             ItemBiomeCatalyst.SAVANNA,
@@ -277,7 +268,6 @@ public final class SkyLiving {
             new ItemStack(Blocks.sapling, 16, 4),
             new ItemStack(Blocks.log2, 16, 0),
             new ItemStack(Blocks.tallgrass, 16, 1),
-            new ItemStack(Blocks.hardened_clay, 8),
             rbm(4));
         // 500 L of any oil: one recipe, NEI cycles the oils
         List<FluidStack> oils = new ArrayList<>();
@@ -289,7 +279,6 @@ public final class SkyLiving {
             ItemBiomeCatalyst.DESERT,
             new SubstituteFluidStack(oils.toArray(new FluidStack[0])),
             new ItemStack(Blocks.sand, 32),
-            new ItemStack(Blocks.sandstone, 16),
             new ItemStack(Blocks.cactus, 8),
             new ItemStack(Blocks.deadbush, 4),
             rbm(4));
@@ -298,8 +287,6 @@ public final class SkyLiving {
             null,
             new ItemStack(Blocks.hardened_clay, 32),
             new ItemStack(Blocks.stained_hardened_clay, 16, 1),
-            new ItemStack(Blocks.stained_hardened_clay, 8, 4),
-            new ItemStack(Blocks.deadbush, 4),
             ore(OrePrefixes.dust, Materials.Gold, 2),
             rbm(4));
         catalyst(
@@ -315,13 +302,11 @@ public final class SkyLiving {
             new ItemStack(Items.clay_ball, 16),
             new ItemStack(Blocks.gravel, 16),
             new ItemStack(Items.reeds, 8),
-            new ItemStack(Items.fish, 4),
             rbm(4));
         catalyst(
             ItemBiomeCatalyst.OCEAN,
             salt8,
             new ItemStack(Blocks.sand, 16),
-            new ItemStack(Blocks.gravel, 16),
             new ItemStack(Items.clay_ball, 16),
             new ItemStack(Items.dye, 4, 0),
             rbm(4));

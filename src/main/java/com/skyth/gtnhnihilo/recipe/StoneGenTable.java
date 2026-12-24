@@ -239,8 +239,8 @@ public final class StoneGenTable {
     };
     // spotless:on
 
-    /** Rows per dimension id; asked from liquid updates on the client and the server thread. */
-    private static final Map<Integer, List<Row>> IN_WORLD = new ConcurrentHashMap<>();
+    /** Rows per world, by provider and dimension id; asked from liquid updates on the client and the server thread. */
+    private static final Map<Class<?>, Map<Integer, List<Row>>> IN_WORLD = new ConcurrentHashMap<>();
 
     private StoneGenTable() {}
 
@@ -255,14 +255,15 @@ public final class StoneGenTable {
         return null;
     }
 
-    /** Rows this mod forms in the world of {@code w} (cached per dimension id). */
+    /** Rows this mod forms in the world of {@code w} (cached). */
     public static List<Row> inWorldRows(World w) {
         int id = w.provider.dimensionId;
-        List<Row> l = IN_WORLD.get(id);
+        Map<Integer, List<Row>> known = IN_WORLD.computeIfAbsent(w.provider.getClass(), k -> new ConcurrentHashMap<>());
+        List<Row> l = known.get(id);
         if (l == null) {
             l = new ArrayList<>();
             for (Row r : ROWS) if (r.formsInWorld() && r.enabled() && r.worksIn(w)) l.add(r);
-            IN_WORLD.put(id, l);
+            known.put(id, l);
         }
         return l;
     }

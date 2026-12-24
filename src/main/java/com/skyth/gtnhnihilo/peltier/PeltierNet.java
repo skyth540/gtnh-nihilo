@@ -33,6 +33,7 @@ public final class PeltierNet {
     }
 
     private static void send(PeltierLink.End e, EntityPlayerMP p, boolean open) {
+        if (p.playerNetServerHandler == null) return; // a fake player: nobody to show it to
         IGregTechTileEntity b = e.base();
         Screen s = new Screen();
         s.x = b.getXCoord();

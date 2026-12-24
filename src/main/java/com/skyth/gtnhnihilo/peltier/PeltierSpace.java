@@ -3,6 +3,7 @@ package com.skyth.gtnhnihilo.peltier;
 import java.util.HashMap;
 import java.util.Map;
 
+import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraftforge.common.DimensionManager;
 
@@ -36,7 +37,26 @@ public final class PeltierSpace {
     /** The rocket tier a dimension takes, or 1 for one not in space. */
     public static int tier(int dim) {
         Integer t = all().get(dim);
-        return t == null ? EARTH : t;
+        if (t != null) return t;
+        World w = DimensionManager.getWorld(dim);
+        return w == null ? EARTH : station(w.provider);
+    }
+
+    /** A space station has a dimension of its own, not the one its kind is registered with: ask its world. */
+    static int station(WorldProvider p) {
+        try {
+            Class<?> space = Class.forName("micdoodle8.mods.galacticraft.api.world.IGalacticraftWorldProvider");
+            if (!space.isInstance(p)) return EARTH;
+            Object body = space.getMethod("getCelestialBody")
+                .invoke(p);
+            return Math.max(
+                EARTH,
+                (Integer) body.getClass()
+                    .getMethod("getTierRequirement")
+                    .invoke(body));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return EARTH;
+        }
     }
 
     /** A dimension's id from the name the game gives it, or 0 (the Overworld) if there is none. */

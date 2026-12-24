@@ -7,6 +7,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
 
 import com.skyth.gtnhnihilo.recipe.SieveRegistry;
 
@@ -18,6 +19,17 @@ public class ItemBlockSluice extends ItemBlockVariants {
 
     public ItemBlockSluice(Block block) {
         super(block);
+    }
+
+    /**
+     * No room for the chute: not placed at all, like a bed. Placing it and handing it back would give a second one when
+     * a claim cancels the placing, which returns the item too.
+     */
+    @Override
+    public boolean placeBlockAt(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hx, float hy, float hz, int meta) {
+        return BlockSluice.hasRoom(world, x, y, z, player)
+            && super.placeBlockAt(stack, player, world, x, y, z, side, hx, hy, hz, meta);
     }
 
     @Override

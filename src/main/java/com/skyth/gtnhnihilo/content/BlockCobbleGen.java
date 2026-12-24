@@ -93,12 +93,17 @@ public class BlockCobbleGen extends Block {
 
     @Override
     public void updateTick(World world, int x, int y, int z, Random rand) {
+        // it looks two blocks out: at a chunk edge that must not load the next chunk
+        if (!world.checkChunksExist(x - 2, y, z - 2, x + 2, y, z + 2)) {
+            world.scheduleBlockUpdate(x, y, z, this, RECHECK_TICKS);
+            return;
+        }
         // lava two blocks out doesn't wake the frame, so while a spot waits for lava it keeps looking
         regrow(world, x, y, z);
         if (gap(world, x, y, z)) world.scheduleBlockUpdate(x, y, z, this, RECHECK_TICKS);
     }
 
-    /** A lava source beside this ring spot; flowing lava doesn't count. The 3x3's own blocks are never lava. */
+    /** A lava source beside this ring spot; flowing lava doesn't count. */
     private static boolean hot(World world, int x, int y, int z) {
         return source(world, x + 1, y, z) || source(world, x - 1, y, z)
             || source(world, x, y, z + 1)
@@ -126,7 +131,8 @@ public class BlockCobbleGen extends Block {
         int n = 0;
         for (int[] o : RING) {
             int bx = x + o[0], bz = z + o[1];
-            if (!empty(world, bx, y, bz) || !hot(world, bx, y, bz)) continue;
+            // a lava source in the ring may be the next frame's: it stays
+            if (!empty(world, bx, y, bz) || source(world, bx, y, bz) || !hot(world, bx, y, bz)) continue;
             world.setBlock(bx, y, bz, Blocks.cobblestone);
             world.playAuxSFX(2000, bx, y, bz, 4); // smoke
             n++;
@@ -141,9 +147,16 @@ public class BlockCobbleGen extends Block {
         return n;
     }
 
+    /** Whether the cobblestone is in a frame's ring; also has the frame look, as a corner going doesn't wake it. */
     private static boolean besideFrame(World world, int x, int y, int z) {
-        for (int[] o : RING) if (world.getBlock(x + o[0], y, z + o[1]) == SkyContent.cobbleGen) return true;
-        return false;
+        boolean beside = false;
+        for (int[] o : RING) {
+            int fx = x + o[0], fz = z + o[1];
+            if (!world.blockExists(fx, y, fz) || world.getBlock(fx, y, fz) != SkyContent.cobbleGen) continue;
+            world.scheduleBlockUpdate(fx, y, fz, SkyContent.cobbleGen, REGROW_TICKS);
+            beside = true;
+        }
+        return beside;
     }
 
     /** Hammered cobblestone around a frame flies to the player. */
@@ -151,8 +164,8 @@ public class BlockCobbleGen extends Block {
 
         @SubscribeEvent
         public void onHarvest(BlockEvent.HarvestDropsEvent e) {
-            if (e.world.isRemote || e.harvester == null || e.block != Blocks.cobblestone) return;
-            if (!isTinkersHammer(e.harvester.getHeldItem()) || !besideFrame(e.world, e.x, e.y, e.z)) return;
+            if (e.world.isRemote || e.block != Blocks.cobblestone || !besideFrame(e.world, e.x, e.y, e.z)) return;
+            if (e.harvester == null || !isTinkersHammer(e.harvester.getHeldItem())) return;
             for (ItemStack s : e.drops) toss(e.world, e.x, e.y, e.z, s, e.harvester);
             e.drops.clear();
         }
